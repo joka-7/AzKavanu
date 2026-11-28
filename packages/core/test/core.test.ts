@@ -8,6 +8,7 @@ import {
   googleCalendarUrl,
   parashaRef,
   repeatFromRecurrence,
+  parseDoneHash,
   resolveAppLinks,
   rruleOf,
   buildIcs,
@@ -476,6 +477,24 @@ describe('links to the user\'s own apps', () => {
       `https://shas-radar.vercel.app/#/daf/${encodeURIComponent('מגילה')}/3/a`,
     );
   });
+
+  it('carries the track and day when asked, and reads them back from the done hash', () => {
+    const origin = { trackId: 't_a b', date: '2026-11-28' };
+    expect(resolveAppLinks({ appRef: { kind: 'talmud', tractate: 'ברכות', daf: 2, amud: 'a' } }, origin)[0]!.url).toBe(
+      `https://shas-radar.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/daf/${encodeURIComponent('ברכות')}/2/a`,
+    );
+    expect(resolveAppLinks({ appRef: { kind: 'tanakh', book: 'בראשית', chapter: 1 } }, origin)[0]!.url).toBe(
+      `https://ot-va-ot.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/read/${encodeURIComponent('בראשית')}/1`,
+    );
+    expect(parseDoneHash('#done=t_a%20b&day=2026-11-28')).toEqual(origin);
+  });
+
+  it.each(['', '#join=abc', '#done=&day=2026-11-28', '#done=t_1&day=28-11-2026', '#done=%E0%A4%A&day=2026-11-28', '#done=t_1&day=2026-11-28&x=1'])(
+    'ignores a hash that is not a well-formed done: %s',
+    (hash) => {
+      expect(parseDoneHash(hash)).toBeNull();
+    },
+  );
 });
 
 describe('calendar events with recurrence', () => {
