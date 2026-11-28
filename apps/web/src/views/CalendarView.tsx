@@ -189,7 +189,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
               const done = repo.isDone(track.id, selected);
               const url = resolveLink(track, s, locale);
               const extra = resolveExtraLinks(track, s, locale);
-              const appLinks = resolveAppLinks(s);
+              const appLinks = resolveAppLinks(s, { trackId: track.id, date: selected });
               const run = s.optional ? 0 : streak(repo, track, today);
               const quota = periodProgress(track.schedule, selected, repo.doneDates(track.id));
               const open = panel?.trackId === track.id ? panel.kind : null;
