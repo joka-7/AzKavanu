@@ -422,9 +422,14 @@ function GroupCard({ group }: { group: GroupView }) {
         </div>
         {group.members.map((m) => (
           <div className="member" role="row" key={m.memberId}>
-            <span className="member-name" role="cell">
-              {m.displayName}
-              {m.isMe && <span className="muted"> ({t.you})</span>}
+            <span className="member-who" role="cell">
+              <span className="avatar" aria-hidden="true">
+                {Array.from(m.displayName.trim())[0]?.toUpperCase() ?? '?'}
+              </span>
+              <span className="member-name">
+                {m.displayName}
+                {m.isMe && <span className="muted"> ({t.you})</span>}
+              </span>
             </span>
             <span className="week" role="cell">
               {m.lastDays.map((d) => (
