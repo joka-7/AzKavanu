@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Serif:wght@400;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;min-height:100vh;margin:0;padding:0;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-container": "#622f00", "inverse-primary": "#445b9e", "surface-bright": "#363942", "surface-container-low": "#181b24", "surface-dim": "#10131b", "surface-tint": "#b4c5ff", "outline": "#8f909b", "secondary-fixed": "#68fcbf", "on-error": "#690005", "on-primary-fixed": "#00174a", "outline-variant": "#444650", "tertiary-fixed": "#ffdcc5", "on-secondary-container": "#00452e", "surface-container-highest": "#32353d", "surface-container-high": "#272a32", "on-error-container": "#ffdad6", "on-primary": "#0f2c6d", "primary-container": "#8fa6ee", "on-primary-container": "#203a7a", "on-tertiary-fixed-variant": "#713700", "on-secondary-fixed": "#002114", "primary-fixed": "#dbe1ff", "tertiary-fixed-dim": "#ffb783", "secondary-container": "#00bd85", "error": "#ffb4ab", "surface-container-lowest": "#0b0e16", "on-secondary": "#003825", "on-tertiary": "#4f2500", "surface-container": "#1c1f28", "tertiary-container": "#f68e38", "on-surface-variant": "#c5c6d2", "on-secondary-fixed-variant": "#005137", "surface-variant": "#32353d", "on-tertiary-fixed": "#301400", "primary-fixed-dim": "#b4c5ff", "secondary": "#45dfa4", "error-container": "#93000a", "inverse-on-surface": "#2d3039", "tertiary": "#ffb783", "on-background": "#e0e2ed", "surface": "#10131b", "background": "#10131b", "on-primary-fixed-variant": "#2b4384", "inverse-surface": "#e0e2ed", "primary": "#b4c5ff", "on-surface": "#e0e2ed", "secondary-fixed-dim": "#45dfa4" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-xl": "2rem", "gutter-md": "1.5rem", "gutter": "1rem", "margin": "1rem", "space-md": "1rem", "margin-md": "1.5rem", "space-xs": "0.25rem", "margin-lg": "2.5rem", "space-sm": "0.5rem", "space-lg": "1.5rem", "gutter-lg": "2rem" }, "fontFamily": { "sacred-text-lg": ["Noto Serif"], "body-lg": ["Inter"], "headline-lg": ["Noto Serif"], "sacred-text-md": ["Noto Serif"], "headline-md": ["Noto Serif"], "body-md": ["Inter"], "display-lg-mobile": ["Noto Serif"], "label-md": ["Inter"], "display-lg": ["Noto Serif"], "headline-lg-mobile": ["Noto Serif"], "label-sm": ["Inter"] }, "fontSize": { "sacred-text-lg": ["22px", { "lineHeight": "36px", "fontWeight": "400" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-lg": ["28px", { "lineHeight": "38px", "fontWeight": "600" }], "sacred-text-md": ["18px", { "lineHeight": "30px", "fontWeight": "400" }], "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "display-lg-mobile": ["28px", { "lineHeight": "38px", "fontWeight": "600" }], "label-md": ["13px", { "lineHeight": "18px", "fontWeight": "500" }], "display-lg": ["36px", { "lineHeight": "48px", "fontWeight": "600" }], "headline-lg-mobile": ["22px", { "lineHeight": "30px", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "16px", "fontWeight": "600" }] } } } }</script></head><body class="bg-surface text-on-surface antialiased flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.15)]"><div class="h-28 px-gutter flex flex-col justify-between py-2"><div class="flex items-center justify-between gap-2 h-14"><div class="flex items-center gap-2.5 min-w-0"><div class="w-11 h-11 rounded-lg bg-surface-container flex items-center justify-center text-primary shadow-inner shrink-0"><span class="material-symbols-outlined text-[22px]">auto_stories</span></div><div class="flex flex-col min-w-0"><div class="flex items-center gap-2"><span class="font-headline-md text-headline-md tracking-tight text-on-surface leading-none truncate">Az Kavanu</span><div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-high shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span><span class="font-label-sm text-label-sm text-secondary tracking-wide uppercase">Synced</span></div></div><span class="font-label-sm text-label-sm text-on-surface-variant truncate mt-0.5">Tracks</span></div></div><div class="flex items-center gap-1 shrink-0"><a aria-label="Settings" class="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[20px]">settings</span></a><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center ml-1"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div><div class="h-11 flex items-center"><div class="w-full grid grid-cols-3 p-1 bg-surface-container-lowest rounded-xl"><a class="h-9 flex items-center justify-center rounded-lg font-label-md text-label-md text-on-surface-variant transition-all hover:text-on-surface" data-path="calendar" href="#">Calendar</a><a class="h-9 flex items-center justify-center rounded-lg font-label-md text-label-md text-on-surface-variant transition-all hover:text-on-surface" data-path="tracks" href="#">Tracks</a><a class="h-9 flex items-center justify-center rounded-lg font-label-md text-label-md text-on-surface-variant transition-all hover:text-on-surface" data-path="groups" href="#">Groups</a></div></div></div></header><main class="flex-1 flex flex-col relative w-full px-gutter pt-28 pb-24 bg-surface"><div class="flex flex-col w-full pb-8 space-y-5">
+<!-- Header & Status Area -->
+<div class="flex items-start justify-between gap-3 pt-1">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface tracking-tight">Study Tracks</h1>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+          3 active
+        </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5 truncate">
+        Lifelong Commitments • <span class="font-sacred-text-md">קביעת עתים לתורה</span>
+</p>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-lg bg-primary text-on-primary font-label-md text-label-md shadow-md active:scale-95 transition-all shrink-0 hover:bg-primary-fixed" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>New track</span>
+</button>
+</div>
+<!-- Daily Target Summary Card -->
+<div class="relative overflow-hidden rounded-xl bg-surface-container p-4 shadow-sm">
+<div class="absolute -right-8 -top-8 w-28 h-28 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-center justify-between mb-3.5 relative z-10">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]" style="font-variation-settings: 'FILL' 1;">target</span>
+<span class="font-headline-md text-headline-md text-on-surface">Your Daily Goal</span>
+</div>
+<div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tertiary-container/20 text-tertiary font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[16px] text-tertiary" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+        18 days streak
+      </div>
+</div>
+<!-- 3 Metrics Grid -->
+<div class="grid grid-cols-3 gap-2 relative z-10">
+<div class="flex flex-col items-center justify-center p-2.5 rounded-lg bg-surface-container-high/70 text-center">
+<span class="font-headline-lg-mobile text-headline-lg-mobile text-primary tracking-tight font-bold">1/3</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">Completed</span>
+</div>
+<div class="flex flex-col items-center justify-center p-2.5 rounded-lg bg-surface-container-high/70 text-center">
+<span class="font-headline-lg-mobile text-headline-lg-mobile text-secondary tracking-tight font-bold">~32</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">Mins left</span>
+</div>
+<div class="flex flex-col items-center justify-center p-2.5 rounded-lg bg-surface-container-high/70 text-center">
+<span class="font-headline-lg-mobile text-headline-lg-mobile text-tertiary tracking-tight font-bold">100%</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">Consistency</span>
+</div>
+</div>
+<!-- Continuity Indicator Bar -->
+<div class="mt-3.5 pt-3 flex items-center justify-between gap-2 relative z-10 bg-surface-container-lowest/40 -mx-4 -mb-4 px-4 py-2.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="material-symbols-outlined text-[16px] text-secondary">cloud_done</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Steady Continuity • 3 tracks synced</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary shrink-0 flex items-center gap-0.5">
+        Live sync
+        <span class="material-symbols-outlined text-[14px]">sensors</span>
+</span>
+</div>
+</div>
+<!-- Active Programs Section -->
+<div class="flex flex-col space-y-3">
+<div class="flex items-center justify-between px-0.5">
+<h2 class="font-headline-md text-headline-md text-on-surface flex items-center gap-1.5">
+<span>Active Programs</span>
+<span class="text-on-surface-variant font-body-md text-body-md">(3)</span>
+</h2>
+<button class="text-primary font-label-md text-label-md flex items-center gap-0.5 hover:underline" type="button">
+        Manage
+        <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</button>
+</div>
+<!-- Track 1: Daf Yomi (Periwinkle Accent) -->
+<div class="relative rounded-xl bg-surface-container overflow-hidden p-4 shadow-sm transition-all hover:bg-surface-container-high">
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-primary"></div>
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px]">menu_book</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-semibold">Bavli</span>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Chavruta
+              </span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface truncate mt-0.5">Masechet Berakhot 12a</h3>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Open track" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</button>
+<button aria-label="More options" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="text-right mt-1 mb-2">
+<span class="font-sacred-text-md text-sacred-text-md text-on-surface-variant">מסכת ברכות דף י״ב ע״א</span>
+</div>
+<!-- Progress Track -->
+<div class="space-y-1.5 mt-2">
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>12 of 64 pages (19%)</span>
+<span>Cycle 14</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full transition-all" style="width: 19%;"></div>
+</div>
+</div>
+<!-- Bottom Card Status -->
+<div class="mt-3 pt-2.5 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-primary">alarm</span>
+<span>Daily at 07:30</span>
+</div>
+<div class="inline-flex items-center gap-1 text-secondary font-medium">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>Done today</span>
+</div>
+</div>
+</div>
+<!-- Track 2: Mishnah Yomit (Emerald Accent) -->
+<div class="relative rounded-xl bg-surface-container overflow-hidden p-4 shadow-sm transition-all hover:bg-surface-container-high">
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-secondary"></div>
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px]">history_edu</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm font-semibold">Seder Nezikin</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface truncate mt-0.5">Sanhedrin Chapter 4</h3>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Open track" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</button>
+<button aria-label="More options" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="text-right mt-1 mb-2">
+<span class="font-sacred-text-md text-sacred-text-md text-on-surface-variant">סנהדרין פרק ד׳ • 2 Halakhot</span>
+</div>
+<!-- Progress Track -->
+<div class="space-y-1.5 mt-2">
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>48% completed</span>
+<span>Seder Nezikin</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-secondary rounded-full transition-all" style="width: 48%;"></div>
+</div>
+</div>
+<!-- Bottom Card Status -->
+<div class="mt-3 pt-2.5 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">schedule</span>
+<span>Daily at 20:00 • ~8 min</span>
+</div>
+<button class="inline-flex items-center gap-1 text-primary hover:text-primary-fixed font-semibold" type="button">
+<span>Start study</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Track 3: Daily Rambam (Terracotta Accent) -->
+<div class="relative rounded-xl bg-surface-container overflow-hidden p-4 shadow-sm transition-all hover:bg-surface-container-high">
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-tertiary"></div>
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px]">balance</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-tertiary/10 text-tertiary font-label-sm text-label-sm font-semibold">3 Perakim</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface truncate mt-0.5">Sefer Mada • Hilkhot De'ot</h3>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Open track" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</button>
+<button aria-label="More options" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<div class="text-right mt-1 mb-2">
+<span class="font-sacred-text-md text-sacred-text-md text-on-surface-variant">ספר המדע • הלכות דעות פרקים א׳–ג׳</span>
+</div>
+<!-- Progress Track -->
+<div class="space-y-1.5 mt-2">
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Cycle 43 • 12%</span>
+<span>14 books</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-tertiary rounded-full transition-all" style="width: 12%;"></div>
+</div>
+</div>
+<!-- Bottom Card Status -->
+<div class="mt-3 pt-2.5 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-tertiary">notifications_off</span>
+<span>Silent reminder • Yad HaChazakah</span>
+</div>
+<button class="inline-flex items-center gap-1 text-primary hover:text-primary-fixed font-semibold" type="button">
+<span>Start study</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Quote Banner (Kevi'at Ittim) -->
+<div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-surface-container-high via-surface-container to-surface-container-low p-4 shadow-sm">
+<div class="flex items-start gap-3 relative z-10">
+<div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">format_quote</span>
+</div>
+<div class="space-y-1 min-w-0">
+<p class="font-headline-md text-headline-md text-on-surface italic">
+          “Fix a set time for your Torah study.”
+        </p>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+          Steadiness transforms brief daily passages into vast libraries of living wisdom.
+        </p>
+<div class="pt-0.5">
+<span class="font-sacred-text-md text-sacred-text-md text-primary/80">עשה תורתך קבע • אבות א׳:ט״ו</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Preset Study Categories Grid -->
+<div class="space-y-3">
+<div class="flex items-center justify-between px-0.5">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface">Explore Cycles</h2>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Standardized worldwide study schedules</p>
+</div>
+<span class="font-label-sm text-label-sm text-primary font-medium">Browse all (16)</span>
+</div>
+<div class="grid grid-cols-2 gap-2.5">
+<!-- Tanakh 929 -->
+<div class="flex flex-col justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-all">
+<div>
+<div class="w-8 h-8 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center mb-2">
+<span class="material-symbols-outlined text-[18px]">collections_bookmark</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Tanakh 929</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Daily chapter with modern &amp; classical commentaries.</p>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">5x / week</span>
+<button aria-label="Add Tanakh 929" class="w-7 h-7 rounded-lg bg-surface-container-highest hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+</div>
+</div>
+<!-- Halakha Yomit -->
+<div class="flex flex-col justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-all">
+<div>
+<div class="w-8 h-8 rounded-lg bg-surface-container-highest text-secondary flex items-center justify-center mb-2">
+<span class="material-symbols-outlined text-[18px]">gavel</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Halakha Yomit</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Shulchan Arukh &amp; Mishna Berura concise daily halakhot.</p>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">~10 min</span>
+<button aria-label="Add Halakha Yomit" class="w-7 h-7 rounded-lg bg-surface-container-highest hover:bg-secondary hover:text-on-secondary text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+</div>
+</div>
+<!-- Yerushalmi -->
+<div class="flex flex-col justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-all">
+<div>
+<div class="w-8 h-8 rounded-lg bg-surface-container-highest text-tertiary flex items-center justify-center mb-2">
+<span class="material-symbols-outlined text-[18px]">swipe_right</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Yerushalmi</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Vilna Edition cycle covering Talmud of the Land of Israel.</p>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Daily Daf</span>
+<button aria-label="Add Yerushalmi" class="w-7 h-7 rounded-lg bg-surface-container-highest hover:bg-tertiary hover:text-on-tertiary text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+</div>
+</div>
+<!-- Custom Track -->
+<div class="flex flex-col justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-all">
+<div>
+<div class="w-8 h-8 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center mb-2">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Custom Track</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Any sefer, custom schedule, personal pacing or chabura.</p>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Flexible</span>
+<button aria-label="Configure Custom Track" class="w-7 h-7 rounded-lg bg-surface-container-highest hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Global Learner Sync Banner -->
+<div class="rounded-xl bg-surface-container-low p-3.5 flex items-center justify-center gap-2 text-center">
+<span class="material-symbols-outlined text-secondary text-[18px]">public</span>
+<span class="font-body-md text-body-md text-on-surface-variant">
+      Synchronized worldwide with millions of learners
+    </span>
+</div>
+</div>
+<script>
+  (function() {
+    // Interactive active track card clicks
+    const cards = document.querySelectorAll('.hover\\:bg-surface-container-high');
+    cards.forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (!e.target.closest('button')) {
+          card.classList.add('scale-[0.99]');
+          setTimeout(() => card.classList.remove('scale-[0.99]'), 150);
+        }
+      });
+    });
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/85 backdrop-blur-xl shadow-[0_-4px_20px_rgba(0,0,0,0.35)]" data-active-classes="text-primary font-semibold"><div class="flex justify-around items-center h-16 px-gutter"><a class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 text-on-surface-variant transition-all hover:text-on-surface" data-path="calendar" href="#"><span class="material-symbols-outlined text-[22px]">calendar_today</span><span class="font-label-sm text-label-sm">Calendar</span></a><a aria-current="page" class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 transition-all text-primary font-semibold" data-path="tracks" href="#"><span class="material-symbols-outlined text-[22px]">library_books</span><span class="font-label-sm text-label-sm">Tracks</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 text-on-surface-variant transition-all hover:text-on-surface" data-path="groups" href="#"><span class="material-symbols-outlined text-[22px]">groups</span><span class="font-label-sm text-label-sm">Groups</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 text-on-surface-variant transition-all hover:text-on-surface" data-path="settings" href="#"><span class="material-symbols-outlined text-[22px]">tune</span><span class="font-label-sm text-label-sm">Schedule</span></a></div></nav></body></html>

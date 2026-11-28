@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="he"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Serif:wght@400;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100%;margin:0;padding:0;min-height:100%;background-color:#fdf9f2;text-align:right;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "surface-container-high": "#ebe8e1", "paper-elevated": "#ece9e0", "track-amethyst": "#6f4299", "on-primary-container": "#9ab0ff", "tertiary": "#4e2200", "surface-bright": "#fdf9f2", "inverse-on-surface": "#f4f0ea", "secondary": "#445b9e", "inverse-primary": "#b5c4ff", "secondary-container": "#a0b6ff", "secondary-fixed": "#dbe1ff", "error-container": "#ffdad6", "text-secondary-light": "#585a62", "paper-border": "#e2ded5", "slate-surface": "#1d222e", "tertiary-fixed": "#ffdbc7", "text-secondary-dark": "#a2a8b8", "on-secondary-container": "#2d4687", "track-copper": "#8c4d28", "text-primary-light": "#1d1f24", "on-secondary-fixed": "#00174a", "on-surface-variant": "#444651", "inverse-surface": "#31302c", "text-primary-dark": "#f0f2f7", "track-olive": "#436a3e", "slate-dark": "#14171f", "track-forest": "#256858", "on-primary-fixed": "#00164e", "tertiary-container": "#703400", "primary-fixed": "#dce1ff", "surface-tint": "#435aa6", "surface-container-highest": "#e6e2dc", "track-azur": "#1d69a6", "primary-fixed-dim": "#b5c4ff", "on-primary": "#ffffff", "paper-surface": "#ffffff", "on-tertiary": "#ffffff", "primary-container": "#27408b", "error": "#ba1a1a", "outline": "#757682", "outline-variant": "#c5c5d3", "on-primary-fixed-variant": "#29428d", "on-secondary": "#ffffff", "background": "#fdf9f2", "surface-dim": "#dddad3", "surface": "#fdf9f2", "track-indigo": "#3f4eb5", "surface-container-low": "#f7f3ed", "surface-container": "#f1ede7", "on-tertiary-container": "#f49e64", "primary": "#082874", "slate-border": "#31384c", "on-error-container": "#93000a", "tertiary-fixed-dim": "#ffb688", "on-background": "#1c1c18", "on-surface": "#1c1c18", "slate-elevated": "#262c3c", "track-terracotta": "#c05621", "surface-variant": "#e6e2dc", "on-secondary-fixed-variant": "#2b4384", "on-tertiary-fixed-variant": "#723601", "on-tertiary-fixed": "#311300", "surface-container-lowest": "#ffffff", "secondary-fixed-dim": "#b4c5ff", "paper-light": "#f6f4ef", "track-pomegranate": "#b83232", "on-error": "#ffffff" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "gutter": "1rem", "space-2xl": "2rem", "space-sm": "0.5rem", "space-md": "0.75rem", "space-xl": "1.5rem", "space-lg": "1rem", "space-xs": "0.25rem", "margin-tablet": "1.5rem", "margin": "1rem" }, fontFamily: { "headline-sm": ["Noto Serif"], "label-lg": ["Inter"], "body-sm": ["Inter"], "headline-md": ["Noto Serif"], "headline-lg": ["Noto Serif"], "headline-lg-mobile": ["Noto Serif"], "label-md": ["Inter"], "label-sm": ["Inter"], "hebrew-subtext": ["Noto Serif"], "body-lg": ["Inter"], "body-md": ["Inter"] }, fontSize: { "headline-sm": ["17px", { lineHeight: "24px", fontWeight: "600" }], "label-lg": ["14px", { lineHeight: "20px", fontWeight: "600" }], "body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }], "headline-md": ["20px", { lineHeight: "28px", fontWeight: "600" }], "headline-lg": ["30px", { lineHeight: "38px", fontWeight: "600" }], "headline-lg-mobile": ["24px", { lineHeight: "32px", fontWeight: "600" }], "label-md": ["12px", { lineHeight: "16px", fontWeight: "500" }], "label-sm": ["11px", { lineHeight: "14px", fontWeight: "500" }], "hebrew-subtext": ["13px", { lineHeight: "18px", fontWeight: "400" }], "body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }], "body-md": ["14px", { lineHeight: "20px", fontWeight: "400" }] } } } }</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed"><div class="min-h-screen flex flex-col justify-between max-w-[480px] mx-auto relative shadow-[0_0_32px_rgba(28,28,24,0.03)]"><header class="fixed top-0 max-w-[480px] w-full z-50 bg-surface/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-28 px-margin flex flex-col justify-between py-space-sm"><div class="flex items-center justify-between w-full h-11"><div class="flex items-center gap-space-sm"><div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">auto_stories</span></div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-primary tracking-tight leading-none">אז קבענו</span><div class="flex items-center gap-1 mt-0.5"><span class="inline-block w-1.5 h-1.5 rounded-full bg-track-olive"></span><span class="font-label-sm text-label-sm text-track-olive">מסונכרן</span></div></div></div><div class="flex items-center gap-space-xs"><a aria-label="הגדרות" class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[22px]">settings</span></a><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div><div class="w-full"><nav class="w-full bg-surface-container-low p-1 rounded-xl flex items-center justify-between" data-active-classes="bg-surface text-primary shadow-[0_1px_4px_rgba(0,0,0,0.06)] font-semibold"><a aria-current="page" class="flex-1 py-1.5 rounded-lg transition-all min-h-[36px] flex items-center justify-center gap-1 bg-surface text-primary shadow-[0_1px_4px_rgba(0,0,0,0.06)] font-semibold" data-path="calendar" href="#">לוח שנה</a><a class="flex-1 py-1.5 text-center font-label-md text-label-md text-on-surface-variant rounded-lg transition-all min-h-[36px] flex items-center justify-center gap-1" data-path="tracks" href="#">מסלולים</a><a class="flex-1 py-1.5 text-center font-label-md text-label-md text-on-surface-variant rounded-lg transition-all min-h-[36px] flex items-center justify-center gap-1" data-path="groups" href="#">חברותות</a></nav></div></div></header><main class="flex-1 flex flex-col relative w-full px-margin pt-28 pb-safe bg-surface"><div class="flex flex-col w-full pb-10 space-y-space-lg select-none">
+<!-- Header Banner: Date & Halakhic State -->
+<section class="bg-surface-container-low rounded-xl p-space-md shadow-sm relative overflow-hidden">
+<div class="absolute -top-6 -left-6 w-24 h-24 rounded-full bg-secondary-fixed/30 pointer-events-none blur-xl"></div>
+<div class="flex items-start justify-between relative z-10">
+<div class="space-y-1">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">candle</span>
+            היום • שבת קודש
+          </span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-semibold">
+            פרשת וישב
+          </span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[13px] text-track-copper">wb_twilight</span>
+            הבדלה 17:24
+          </span>
+</div>
+<h1 class="font-headline-md text-headline-md text-primary pt-1 tracking-tight">
+          י״ח כסלו תשפ״ז
+        </h1>
+<p class="font-hebrew-subtext text-hebrew-subtext text-text-secondary-light">
+          28 בנובמבר 2026 • 18th of Kislev, 5787
+        </p>
+</div>
+<!-- Navigation Arrows for Daily Stepping -->
+<div class="flex items-center gap-1">
+<button aria-label="יום קודם" class="w-8 h-8 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</button>
+<button class="px-2 h-8 rounded-lg bg-surface-container hover:bg-surface-container-high font-label-sm text-label-sm text-primary font-semibold transition-colors" type="button">
+          היום
+        </button>
+<button aria-label="יום הבא" class="w-8 h-8 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Study Section Header & Daily Counter -->
+<section class="space-y-space-sm">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-track-indigo"></div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">
+          לימוד יומי
+        </h2>
+</div>
+<div class="flex items-center gap-1.5 bg-surface-container-high px-2.5 py-1 rounded-full text-text-primary-light">
+<span class="w-2 h-2 rounded-full bg-track-olive"></span>
+<span class="font-label-sm text-label-sm font-semibold">1 מתוך 3 הושלמו</span>
+</div>
+</div>
+<!-- Study Cards Stack -->
+<div class="space-y-space-sm" id="study-cards-container">
+<!-- Card 1: Daf Yomi (Completed) -->
+<div class="relative bg-paper-surface rounded-xl p-space-md shadow-sm overflow-hidden flex items-center justify-between transition-all duration-300">
+<!-- RTL color stripe on start edge (right side) -->
+<div class="absolute inset-y-0 right-0 w-1.5 bg-track-indigo"></div>
+<div class="pr-3 pl-2 flex flex-col space-y-1.5 flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm text-track-indigo font-semibold bg-secondary-fixed/50 px-2 py-0.5 rounded-md">
+              דף יומי • בבלי
+            </span>
+<span class="font-label-sm text-label-sm text-text-secondary-light">
+              2 דפים
+            </span>
+<span class="font-label-sm text-label-sm text-track-copper flex items-center gap-0.5 bg-tertiary-fixed/60 px-1.5 py-0.5 rounded-md">
+<span class="material-symbols-outlined text-[13px] text-track-terracotta" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+              42 ימים ברצף
+            </span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-text-secondary-light line-through decoration-track-indigo/60">
+              מסכת ברכות דף י״ב ע״א
+            </h3>
+</div>
+<div class="flex items-center gap-3 pt-0.5 text-text-secondary-light">
+<a class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[14px]">open_in_new</span>
+              פתח בספריא
+            </a>
+<span class="font-label-sm text-label-sm text-track-olive flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+              הושלם ב-08:15
+            </span>
+</div>
+</div>
+<!-- Generous Checkbox -->
+<button aria-label="סימון הושלם" class="w-11 h-11 shrink-0 rounded-xl bg-track-indigo text-on-primary flex items-center justify-center shadow-sm hover:opacity-90 active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[24px]">check</span>
+</button>
+</div>
+<!-- Card 2: Mishnah Yomit (Active / Pending) -->
+<div class="relative bg-paper-surface rounded-xl p-space-md shadow-sm overflow-hidden flex items-center justify-between transition-all duration-300">
+<!-- RTL color stripe on start edge (right side) -->
+<div class="absolute inset-y-0 right-0 w-1.5 bg-track-forest"></div>
+<div class="pr-3 pl-2 flex flex-col space-y-1.5 flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm text-track-forest font-semibold bg-surface-container-high px-2 py-0.5 rounded-md">
+              משנה יומית • סדר נזיקין
+            </span>
+<span class="font-label-sm text-label-sm text-track-copper flex items-center gap-0.5 bg-tertiary-fixed/60 px-1.5 py-0.5 rounded-md">
+<span class="material-symbols-outlined text-[13px] text-track-terracotta" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+              15 ימים ברצף
+            </span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-text-primary-light">
+              סנהדרין ד׳:א׳–ב׳
+            </h3>
+</div>
+<div class="flex items-center gap-3 pt-0.5 text-text-secondary-light">
+<a class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[14px]">menu_book</span>
+              טקסט וברטנורא
+            </a>
+<span class="font-label-sm text-label-sm text-text-secondary-light flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+              משוער: 7 דק׳
+            </span>
+</div>
+</div>
+<!-- Generous Checkbox -->
+<button aria-label="סמן כהושלם" class="w-11 h-11 shrink-0 rounded-xl bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant flex items-center justify-center transition-all active:scale-95" type="button">
+<span class="w-5 h-5 rounded-md bg-paper-surface"></span>
+</button>
+</div>
+<!-- Card 3: Rambam / Mishneh Torah (Pending) -->
+<div class="relative bg-paper-surface rounded-xl p-space-md shadow-sm overflow-hidden flex items-center justify-between transition-all duration-300">
+<!-- RTL color stripe on start edge (right side) -->
+<div class="absolute inset-y-0 right-0 w-1.5 bg-track-terracotta"></div>
+<div class="pr-3 pl-2 flex flex-col space-y-1.5 flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-label-sm text-label-sm text-track-terracotta font-semibold bg-surface-container-high px-2 py-0.5 rounded-md">
+              משנה תורה • ספר המדע
+            </span>
+<span class="font-label-sm text-label-sm text-track-copper flex items-center gap-0.5 bg-tertiary-fixed/60 px-1.5 py-0.5 rounded-md">
+<span class="material-symbols-outlined text-[13px] text-track-terracotta" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+              8 ימים ברצף
+            </span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-text-primary-light">
+              הלכות דעות פרק ב׳
+            </h3>
+</div>
+<div class="flex items-center gap-3 pt-0.5 text-text-secondary-light">
+<span class="font-label-sm text-label-sm text-text-secondary-light">
+              פרק אחד ביום
+            </span>
+<span class="font-label-sm text-label-sm text-text-secondary-light flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+              משוער: 12 דק׳
+            </span>
+</div>
+</div>
+<!-- Generous Checkbox -->
+<button aria-label="סמן כהושלם" class="w-11 h-11 shrink-0 rounded-xl bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant flex items-center justify-center transition-all active:scale-95" type="button">
+<span class="w-5 h-5 rounded-md bg-paper-surface"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- Interactive Dual Monthly Calendar Grid -->
+<section class="bg-paper-surface rounded-xl p-space-md shadow-sm space-y-space-md">
+<!-- Calendar Controls Header -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary">
+            כסלו תשפ״ז
+          </h2>
+<p class="font-body-sm text-body-sm text-text-secondary-light">
+            נובמבר – דצמבר 2026
+          </p>
+</div>
+<!-- Navigation Buttons -->
+<div class="flex items-center gap-1">
+<button aria-label="חודש קודם" class="w-8 h-8 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</button>
+<button class="px-2 h-8 rounded-lg bg-surface-container-low hover:bg-surface-container-high font-label-sm text-label-sm text-primary font-semibold transition-colors" type="button">
+            החודש
+          </button>
+<button aria-label="חודש הבא" class="w-8 h-8 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+</button>
+</div>
+</div>
+<!-- Emphasis Switcher -->
+<div class="flex items-center justify-between pt-1">
+<div class="bg-surface-container-low p-0.5 rounded-lg flex items-center text-label-sm font-label-sm">
+<button class="px-2.5 py-1 rounded-md bg-paper-surface text-primary font-semibold shadow-xs" type="button">
+            עברי תחילה
+          </button>
+<button class="px-2.5 py-1 rounded-md text-text-secondary-light hover:text-on-surface transition-colors" type="button">
+            לועזי תחילה
+          </button>
+</div>
+<div class="flex items-center gap-2">
+<span class="flex items-center gap-1 font-label-sm text-label-sm text-text-secondary-light">
+<span class="w-1.5 h-1.5 rounded-full bg-track-indigo"></span>
+            בבלי
+          </span>
+<span class="flex items-center gap-1 font-label-sm text-label-sm text-text-secondary-light">
+<span class="w-1.5 h-1.5 rounded-full bg-track-forest"></span>
+            משנה
+          </span>
+<span class="flex items-center gap-1 font-label-sm text-label-sm text-text-secondary-light">
+<span class="w-1.5 h-1.5 rounded-full bg-track-terracotta"></span>
+            רמב״ם
+          </span>
+</div>
+</div>
+</div>
+<!-- 7-Column Hebrew Days Matrix -->
+<div class="grid grid-cols-7 gap-1 text-center">
+<!-- Weekday Headers (RTL: א to ש) -->
+<div class="py-1 font-label-sm text-label-sm text-text-secondary-light">א׳</div>
+<div class="py-1 font-label-sm text-label-sm text-text-secondary-light">ב׳</div>
+<div class="py-1 font-label-sm text-label-sm text-text-secondary-light">ג׳</div>
+<div class="py-1 font-label-sm text-label-sm text-text-secondary-light">ד׳</div>
+<div class="py-1 font-label-sm text-label-sm text-text-secondary-light">ה׳</div>
+<div class="py-1 font-label-sm text-label-sm text-text-secondary-light">ו׳</div>
+<div class="py-1 font-label-sm text-label-sm text-primary font-bold bg-secondary-fixed/30 rounded">ש׳</div>
+<!-- Week 1: Kislev starts on Tuesday (דוגמה) -->
+<div class="h-10 rounded-lg flex flex-col items-center justify-center opacity-30 text-text-secondary-light">
+<span class="font-label-sm text-label-sm">כח</span>
+<span class="text-[9px] leading-none">8</span>
+</div>
+<div class="h-10 rounded-lg flex flex-col items-center justify-center opacity-30 text-text-secondary-light">
+<span class="font-label-sm text-label-sm">כט</span>
+<span class="text-[9px] leading-none">9</span>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">א</span>
+<span class="text-[9px] leading-none text-text-secondary-light">11</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ב</span>
+<span class="text-[9px] leading-none text-text-secondary-light">12</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ג</span>
+<span class="text-[9px] leading-none text-text-secondary-light">13</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ד</span>
+<span class="text-[9px] leading-none text-text-secondary-light">14</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-low flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-primary font-bold">ה</span>
+<span class="text-[9px] leading-none text-text-secondary-light">15</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+</div>
+</div>
+<!-- Week 2 -->
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ו</span>
+<span class="text-[9px] leading-none text-text-secondary-light">16</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ז</span>
+<span class="text-[9px] leading-none text-text-secondary-light">17</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ח</span>
+<span class="text-[9px] leading-none text-text-secondary-light">18</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">ט</span>
+<span class="text-[9px] leading-none text-text-secondary-light">19</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">י</span>
+<span class="text-[9px] leading-none text-text-secondary-light">20</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">יא</span>
+<span class="text-[9px] leading-none text-text-secondary-light">21</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-low flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-primary font-bold">יב</span>
+<span class="text-[9px] leading-none text-text-secondary-light">22</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+</div>
+</div>
+<!-- Week 3: containing Today (Day 18 / י"ח) -->
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">יג</span>
+<span class="text-[9px] leading-none text-text-secondary-light">23</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">יד</span>
+<span class="text-[9px] leading-none text-text-secondary-light">24</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">טו</span>
+<span class="text-[9px] leading-none text-text-secondary-light">25</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">טז</span>
+<span class="text-[9px] leading-none text-text-secondary-light">26</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+<span class="w-1 h-1 rounded-full bg-track-terracotta"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">יז</span>
+<span class="text-[9px] leading-none text-text-secondary-light">27</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+<span class="w-1 h-1 rounded-full bg-track-forest"></span>
+</div>
+</div>
+<!-- TODAY: 18 Kislev (י״ח) -->
+<div class="h-10 rounded-lg bg-primary text-on-primary flex flex-col items-center justify-center relative shadow-sm scale-105 z-10">
+<span class="font-label-sm text-label-sm font-bold">יח</span>
+<span class="text-[9px] leading-none text-primary-fixed-dim">28</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-on-primary"></span>
+<span class="w-1 h-1 rounded-full bg-secondary-container"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-low flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-primary font-bold">יט</span>
+<span class="text-[9px] leading-none text-text-secondary-light">29</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+</div>
+</div>
+<!-- Week 4 -->
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">כ</span>
+<span class="text-[9px] leading-none text-text-secondary-light">30</span>
+<div class="flex gap-0.5 mt-0.5">
+<span class="w-1 h-1 rounded-full bg-track-indigo"></span>
+</div>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">כא</span>
+<span class="text-[9px] leading-none text-text-secondary-light">1</span>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">כב</span>
+<span class="text-[9px] leading-none text-text-secondary-light">2</span>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">כג</span>
+<span class="text-[9px] leading-none text-text-secondary-light">3</span>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">כד</span>
+<span class="text-[9px] leading-none text-text-secondary-light">4</span>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-lowest flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-text-primary-light font-medium">כה</span>
+<span class="text-[9px] leading-none text-text-secondary-light">5</span>
+</div>
+<div class="h-10 rounded-lg bg-surface-container-low flex flex-col items-center justify-center relative">
+<span class="font-label-sm text-label-sm text-primary font-bold">כו</span>
+<span class="text-[9px] leading-none text-text-secondary-light">6</span>
+</div>
+</div>
+</section>
+<!-- Classical Jewish Quote Card -->
+<footer class="bg-surface-container-low rounded-xl p-space-md text-center flex flex-col items-center justify-center space-y-1">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed/40 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">menu_book</span>
+</div>
+<blockquote class="font-headline-sm text-headline-sm text-primary tracking-tight">
+      ״עֲשֵׂה תוֹרָתְךָ קֶבַע, אֱמֹר מְעַט וַעֲשֵׂה הַרְבֵּה״
+    </blockquote>
+<cite class="font-hebrew-subtext text-hebrew-subtext text-text-secondary-light not-italic">
+      מסכת אבות, פרק א׳, משנה ט״ו
+    </cite>
+</footer>
+</div>
+<script>
+  // Simple micro-interaction for ticking study checkboxes
+  document.querySelectorAll('#study-cards-container button[aria-label^="סמן"]').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const parentCard = this.closest('.relative');
+      const title = parentCard.querySelector('h3');
+      const innerCheck = this.querySelector('span');
+
+      const isCompleted = this.classList.contains('bg-track-indigo') || this.classList.contains('bg-track-forest') || this.classList.contains('bg-track-terracotta');
+
+      if (!isCompleted) {
+        this.className = 'w-11 h-11 shrink-0 rounded-xl bg-track-forest text-on-primary flex items-center justify-center shadow-sm hover:opacity-90 active:scale-95 transition-all';
+        this.innerHTML = '<span class="material-symbols-outlined text-[24px]">check</span>';
+        title.classList.add('line-through', 'text-text-secondary-light');
+        title.classList.remove('text-text-primary-light');
+      }
+    });
+  });
+</script></main></div></body></html>
