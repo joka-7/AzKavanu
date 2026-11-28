@@ -5,6 +5,7 @@ import { describeSchedule } from '../describe';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import { isNative } from '../platform/notifications';
+import { canShare, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
@@ -477,16 +478,11 @@ function GroupCard({ group }: { group: GroupView }) {
       <div className="actions">
         {owner && (
           <>
-            {typeof navigator.share === 'function' && (
+            {canShare && (
               <button
                 className="btn"
                 onClick={() =>
-                  void navigator
-                    .share({ title: group.name, text: t.inviteMessage(group.name, link) })
-                    .catch((err: unknown) => {
-                      // Dismissing the share sheet is not an error.
-                      if (!(err instanceof DOMException && err.name === 'AbortError')) setError(String(err));
-                    })
+                  void run(() => shareText({ title: group.name, text: t.inviteMessage(group.name, link) }))
                 }
               >
                 {t.shareLink}
