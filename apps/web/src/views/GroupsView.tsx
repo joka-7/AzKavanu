@@ -14,8 +14,12 @@ interface Props {
   onOpenSettings: () => void;
 }
 
+/** The Android app is served from https://localhost, which nobody else can open; links point at the hosted web app. */
+const HOSTED_APP_URL = 'https://kavanu-yahad.vercel.app/';
+
 function inviteLink(fileId: string): string {
-  return `${location.origin}${location.pathname}#join=${fileId}`;
+  const base = isNative ? HOSTED_APP_URL : `${location.origin}${location.pathname}`;
+  return `${base}#join=${fileId}`;
 }
 
 export function GroupsView({ joinFile, onJoinHandled, onOpenSettings }: Props) {
@@ -418,9 +422,14 @@ function GroupCard({ group }: { group: GroupView }) {
         </div>
         {group.members.map((m) => (
           <div className="member" role="row" key={m.memberId}>
-            <span className="member-name" role="cell">
-              {m.displayName}
-              {m.isMe && <span className="muted"> ({t.you})</span>}
+            <span className="member-who" role="cell">
+              <span className="avatar" aria-hidden="true">
+                {Array.from(m.displayName.trim())[0]?.toUpperCase() ?? '?'}
+              </span>
+              <span className="member-name">
+                {m.displayName}
+                {m.isMe && <span className="muted"> ({t.you})</span>}
+              </span>
             </span>
             <span className="week" role="cell">
               {m.lastDays.map((d) => (
@@ -468,6 +477,21 @@ function GroupCard({ group }: { group: GroupView }) {
       <div className="actions">
         {owner && (
           <>
+            {typeof navigator.share === 'function' && (
+              <button
+                className="btn"
+                onClick={() =>
+                  void navigator
+                    .share({ title: group.name, text: t.inviteMessage(group.name, link) })
+                    .catch((err: unknown) => {
+                      // Dismissing the share sheet is not an error.
+                      if (!(err instanceof DOMException && err.name === 'AbortError')) setError(String(err));
+                    })
+                }
+              >
+                {t.shareLink}
+              </button>
+            )}
             <button
               className="btn"
               onClick={() => void navigator.clipboard.writeText(link).then(() => setNotice(t.linkCopied))}

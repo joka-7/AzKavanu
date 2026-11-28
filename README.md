@@ -4,6 +4,17 @@ Study tracking and scheduling with no backend: your data lives in your own Googl
 
 Docs: [HLD](docs/HLD.md) (how it is built), [LLD](docs/LLD.md) (module contracts), [STRUCTURE](docs/STRUCTURE.md) (which file to open), and [ARCHITECTURE](docs/ARCHITECTURE.md) (the original design and the reasons behind it).
 
+## Screenshots
+
+Phone width, English (left to right) and Hebrew (right to left), light and dark. Fonts (Inter, Heebo, Noto Serif Hebrew) are bundled with the app, so nothing is fetched from a font server.
+
+| | Calendar | Tracks | Groups | Settings |
+|---|---|---|---|---|
+| English, light | <img src="docs/screenshots/en-light-calendar.png" width="150"> | <img src="docs/screenshots/en-light-tracks.png" width="150"> | <img src="docs/screenshots/en-light-groups.png" width="150"> | <img src="docs/screenshots/en-light-settings.png" width="150"> |
+| English, dark | <img src="docs/screenshots/en-dark-calendar.png" width="150"> | <img src="docs/screenshots/en-dark-tracks.png" width="150"> | <img src="docs/screenshots/en-dark-groups.png" width="150"> | <img src="docs/screenshots/en-dark-settings.png" width="150"> |
+| Hebrew, light | <img src="docs/screenshots/he-light-calendar.png" width="150"> | <img src="docs/screenshots/he-light-tracks.png" width="150"> | <img src="docs/screenshots/he-light-groups.png" width="150"> | <img src="docs/screenshots/he-light-settings.png" width="150"> |
+| Hebrew, dark | <img src="docs/screenshots/he-dark-calendar.png" width="150"> | <img src="docs/screenshots/he-dark-tracks.png" width="150"> | <img src="docs/screenshots/he-dark-groups.png" width="150"> | <img src="docs/screenshots/he-dark-settings.png" width="150"> |
+
 ## Status
 
 Implemented (architecture phases 1a and 1b):

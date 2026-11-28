@@ -3,6 +3,24 @@ import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import type { Locale } from '../i18n';
 import { isNative, type NotifPermission } from '../platform/notifications';
 
+interface AppLink {
+  readonly label: 'linkGithub' | 'linkWebsite' | 'linkCode' | 'privacy' | 'linkEmail' | 'linkFeedback';
+  readonly href: (locale: Locale) => string;
+  readonly external: boolean;
+  readonly icon: string;
+}
+
+const STROKE_ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+const APP_LINKS: readonly AppLink[] = [
+  { label: 'linkGithub', href: () => 'https://github.com/joka-7', external: true, icon: 'M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z' },
+  { label: 'linkWebsite', href: () => 'https://jk-dev-7.vercel.app', external: true, icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' },
+  { label: 'linkCode', href: () => 'https://github.com/joka-7/AzKavanu', external: true, icon: 'M16 18l6-6-6-6M8 6l-6 6 6 6' },
+  { label: 'privacy', href: (l) => (l === 'he' ? './privacy.html#he' : './privacy.html'), external: false, icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
+  { label: 'linkEmail', href: () => 'mailto:joka.dev.7@gmail.com', external: false, icon: 'M3 5h18v14H3zM3 6l9 7 9-7' },
+  { label: 'linkFeedback', href: () => 'https://github.com/joka-7/AzKavanu/issues/new', external: true, icon: 'M3 4h18v13H8l-5 4z' },
+];
+
 export function SettingsView() {
   const repo = useRepo();
   const { sync, notifier, replanReminders } = useServices();
@@ -168,6 +186,25 @@ export function SettingsView() {
             {t.deleteLocal}
           </button>
         </div>
+      </section>
+
+      <section className="card">
+        <p className="settings-credit">{t.builtBy}</p>
+        <nav className="settings-links">
+          {APP_LINKS.map((l) => (
+            <a
+              key={l.label}
+              href={l.href(locale)}
+              {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              aria-label={t[l.label]}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...STROKE_ICON}>
+                <path d={l.icon} />
+              </svg>
+              {t[l.label]}
+            </a>
+          ))}
+        </nav>
       </section>
     </div>
   );
