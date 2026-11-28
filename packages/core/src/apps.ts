@@ -1,3 +1,5 @@
+import type { ISODate } from './dates';
+
 /** Where the user's own study apps live. Change here if either moves to another address. */
 export const APP_BASE = {
   shasRadar: 'https://shas-radar.vercel.app',
@@ -70,11 +72,32 @@ export function hasParashaStart(parasha: string): boolean {
   return parasha in PARASHA_START;
 }
 
-/** Links that open the day's page directly in the user's own apps. */
-export function resolveAppLinks(session: { appRef?: AppRef }): AppLink[] {
+/** Which day of which track a link was followed from, so the app can send "done" back. */
+export interface LinkOrigin {
+  trackId: string;
+  date: ISODate;
+}
+
+/**
+ * Links that open the day's page directly in the user's own apps. With an `origin`, the link
+ * carries it (`?kavanu=<track>&day=<date>`) and the app offers a button that returns here.
+ */
+export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigin): AppLink[] {
   const ref = session.appRef;
   if (!ref) return [];
+  const from = origin ? `?kavanu=${encodeURIComponent(origin.trackId)}&day=${origin.date}` : '';
   return ref.kind === 'talmud'
-    ? [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}` }]
-    : [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
+    ? [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}` }]
+    : [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
+}
+
+/** What the apps send back: `#done=<track>&day=<date>`, read when Az Kavanu opens. */
+export function parseDoneHash(hash: string): LinkOrigin | null {
+  const match = /^#done=([^&]{1,100})&day=(\d{4}-\d{2}-\d{2})$/.exec(hash);
+  if (!match) return null;
+  try {
+    return { trackId: decodeURIComponent(match[1]!), date: match[2]! };
+  } catch {
+    return null; // a malformed %-escape
+  }
 }

@@ -276,6 +276,23 @@ AzKavanu/
 │       ├── vercel.json                           # Vercel build settings when apps/web is the project root
 │       └── vite.config.ts
 ├── docs/
+│   ├── screenshots/
+│   │   ├── en-dark-calendar.png
+│   │   ├── en-dark-groups.png
+│   │   ├── en-dark-settings.png
+│   │   ├── en-dark-tracks.png
+│   │   ├── en-light-calendar.png
+│   │   ├── en-light-groups.png
+│   │   ├── en-light-settings.png
+│   │   ├── en-light-tracks.png
+│   │   ├── he-dark-calendar.png
+│   │   ├── he-dark-groups.png
+│   │   ├── he-dark-settings.png
+│   │   ├── he-dark-tracks.png
+│   │   ├── he-light-calendar.png
+│   │   ├── he-light-groups.png
+│   │   ├── he-light-settings.png
+│   │   └── he-light-tracks.png
 │   ├── .structure-notes.toml
 │   ├── ARCHITECTURE.md                           # Kavanu — Architecture Document
 │   ├── HLD.md                                    # High-level design

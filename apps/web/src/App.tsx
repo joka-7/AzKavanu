@@ -1,3 +1,4 @@
+import { parseDoneHash } from '@kavanu/core';
 import { useEffect, useState } from 'react';
 import { useLocale, useRepo, useSyncStatus } from './context';
 import { GroupsView } from './views/GroupsView';
@@ -19,6 +20,18 @@ export function App() {
   const [tab, setTab] = useState<Tab>(joinFile ? 'groups' : 'calendar');
   const status = useSyncStatus();
   const repo = useRepo();
+  const [doneNote, setDoneNote] = useState<string | null>(null);
+
+  // One of the author's study apps sends "done" back as `#done=<track>&day=<date>`.
+  useEffect(() => {
+    const back = parseDoneHash(location.hash);
+    if (!back) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const track = repo.track(back.trackId);
+    if (!track) return setDoneNote(t.doneFromAppUnknown);
+    void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
+    // Once, on arrival: the hash is gone after this.
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -85,6 +98,11 @@ export function App() {
           </svg>
         </button>
       </header>
+      {doneNote && (
+        <p className="done-note" role="status">
+          {doneNote} <button className="btn" onClick={() => setDoneNote(null)}>{t.dismiss}</button>
+        </p>
+      )}
       <main className="main">
         {tab === 'calendar' && <CalendarView onAddTrack={() => setTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
