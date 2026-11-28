@@ -251,7 +251,8 @@ AzKavanu/
 │       │   │   ├── idbStore.ts                   # LocalStorePort over one IndexedDB object store
 │       │   │   ├── nativeGoogleAuth.ts           # Android: Drive tokens from the OS through @joka-07/capacitor-auth
 │       │   │   ├── notifications.ts              # Reminder schedulers: timers in the browser, local notifications on Android
-│       │   │   └── picker.ts                     # Google Picker: the one explicit grant needed to join someone else's group
+│       │   │   ├── picker.ts                     # Google Picker: the one explicit grant needed to join someone else's group
+│       │   │   └── share.ts
 │       │   ├── views/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
