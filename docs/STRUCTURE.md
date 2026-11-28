@@ -4,7 +4,7 @@ Every file in this repo and what is inside it. The tree below is **generated** �
 run `python .ai/skills/repo-tree/gen_tree.py --project . --output docs/STRUCTURE.md`
 to refresh it, and never edit between the markers by hand.
 
-<!-- BEGIN GENERATED TREE (depth=6 entries=all) -->
+<!-- BEGIN GENERATED TREE (depth=all entries=all) -->
 ```text
 AzKavanu/
 ├── .claude/                                      # Copied from .ai by ai-sync; regenerate, don't edit
@@ -103,6 +103,10 @@ AzKavanu/
 │       │   ├── template/                         # Scaffold template
 │       │   │   ├── src/
 │       │   │   │   └── example_service/
+│       │   │   │       ├── __init__.py           # TODO: one-line package summary.
+│       │   │   │       ├── errors.py             # Custom exception hierarchy, rooted at one base class per the Python rules.
+│       │   │   │       ├── logging_config.py     # Called once, from the application entry point only.
+│       │   │   │       └── main.py               # Typed FastAPI entrypoint.
 │       │   │   ├── tests/
 │       │   │   │   └── test_smoke.py             # One real smoke test exercising the entrypoint end to end, per the skill's…
 │       │   │   ├── README.md                     # Scaffold template
@@ -130,8 +134,88 @@ AzKavanu/
 │       │   ├── app/
 │       │   │   ├── src/
 │       │   │   │   ├── androidTest/
+│       │   │   │   │   └── java/
+│       │   │   │   │       └── com/
+│       │   │   │   │           └── getcapacitor/
+│       │   │   │   │               └── myapp/
+│       │   │   │   │                   └── ExampleInstrumentedTest.java
 │       │   │   │   ├── main/
+│       │   │   │   │   ├── java/
+│       │   │   │   │   │   └── app/
+│       │   │   │   │   │       └── kavanu/
+│       │   │   │   │   │           └── MainActivity.java
+│       │   │   │   │   ├── res/
+│       │   │   │   │   │   ├── drawable/
+│       │   │   │   │   │   │   ├── ic_launcher_background.xml
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-land-hdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-land-mdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-land-xhdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-land-xxhdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-land-xxxhdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-port-hdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-port-mdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-port-xhdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-port-xxhdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-port-xxxhdpi/
+│       │   │   │   │   │   │   └── splash.png
+│       │   │   │   │   │   ├── drawable-v24/
+│       │   │   │   │   │   │   └── ic_launcher_foreground.xml
+│       │   │   │   │   │   ├── layout/
+│       │   │   │   │   │   │   └── activity_main.xml
+│       │   │   │   │   │   ├── mipmap-anydpi-v26/
+│       │   │   │   │   │   │   ├── ic_launcher.xml
+│       │   │   │   │   │   │   └── ic_launcher_round.xml
+│       │   │   │   │   │   ├── mipmap-hdpi/
+│       │   │   │   │   │   │   ├── ic_launcher.png
+│       │   │   │   │   │   │   ├── ic_launcher_background.png
+│       │   │   │   │   │   │   ├── ic_launcher_foreground.png
+│       │   │   │   │   │   │   └── ic_launcher_round.png
+│       │   │   │   │   │   ├── mipmap-mdpi/
+│       │   │   │   │   │   │   ├── ic_launcher.png
+│       │   │   │   │   │   │   ├── ic_launcher_background.png
+│       │   │   │   │   │   │   ├── ic_launcher_foreground.png
+│       │   │   │   │   │   │   └── ic_launcher_round.png
+│       │   │   │   │   │   ├── mipmap-xhdpi/
+│       │   │   │   │   │   │   ├── ic_launcher.png
+│       │   │   │   │   │   │   ├── ic_launcher_background.png
+│       │   │   │   │   │   │   ├── ic_launcher_foreground.png
+│       │   │   │   │   │   │   └── ic_launcher_round.png
+│       │   │   │   │   │   ├── mipmap-xxhdpi/
+│       │   │   │   │   │   │   ├── ic_launcher.png
+│       │   │   │   │   │   │   ├── ic_launcher_background.png
+│       │   │   │   │   │   │   ├── ic_launcher_foreground.png
+│       │   │   │   │   │   │   └── ic_launcher_round.png
+│       │   │   │   │   │   ├── mipmap-xxxhdpi/
+│       │   │   │   │   │   │   ├── ic_launcher.png
+│       │   │   │   │   │   │   ├── ic_launcher_background.png
+│       │   │   │   │   │   │   ├── ic_launcher_foreground.png
+│       │   │   │   │   │   │   └── ic_launcher_round.png
+│       │   │   │   │   │   ├── values/
+│       │   │   │   │   │   │   ├── strings.xml
+│       │   │   │   │   │   │   └── styles.xml
+│       │   │   │   │   │   ├── values-he/
+│       │   │   │   │   │   │   └── strings.xml
+│       │   │   │   │   │   └── xml/
+│       │   │   │   │   │       ├── backup_rules.xml
+│       │   │   │   │   │       ├── data_extraction_rules.xml
+│       │   │   │   │   │       └── file_paths.xml
+│       │   │   │   │   └── AndroidManifest.xml
 │       │   │   │   └── test/
+│       │   │   │       └── java/
+│       │   │   │           └── com/
+│       │   │   │               └── getcapacitor/
+│       │   │   │                   └── myapp/
+│       │   │   │                       └── ExampleUnitTest.java
 │       │   │   ├── .gitignore
 │       │   │   ├── build.gradle
 │       │   │   ├── capacitor.build.gradle
