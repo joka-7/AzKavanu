@@ -299,3 +299,5 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .chip-streak { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); font-weight: 600; }
 .session-meta { font-size: 0.8rem; color: var(--muted); }
 .weekday-he { display: block; font-size: 0.7rem; opacity: 0.8; }
+
+.stack > .list-head { margin-bottom: 0; }
