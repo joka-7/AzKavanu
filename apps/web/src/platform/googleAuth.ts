@@ -2,7 +2,9 @@
  * Google Identity Services token model. A browser-only app cannot hold a
  * refresh token, so access tokens last about an hour. The token lives in memory and in
  * `sessionStorage`, so a reload keeps sync going; it is never put in `localStorage` (which
- * outlives the tab) or in logs.
+ * outlives the tab) or in logs. A tab with no token asks the other open tabs of this app for
+ * theirs over a same-origin BroadcastChannel, so a link that opens the app in a new tab (coming back
+ * from another study app) does not ask to sign in again.
  */
 /** The hidden per-app folder: everything sync needs. */
 export const SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -113,10 +115,25 @@ function writeStored(value: StoredToken | null): void {
   }
 }
 
+const CHANNEL_NAME = 'kavanu:google-token';
+/** How long a new tab waits for another open tab to hand over its token. */
+const HANDOVER_WAIT_MS = 400;
+
+type ChannelMessage = { type: 'request' } | { type: 'token'; value: StoredToken };
+
+function isChannelMessage(v: unknown): v is ChannelMessage {
+  if (typeof v !== 'object' || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return r.type === 'request' || (r.type === 'token' && isStoredToken(r.value));
+}
+
 export class GoogleAuth implements AccessTokenSource {
   private token: string | null = null;
   private expiresAt = 0;
   private granted = new Set<string>();
+  private channel: BroadcastChannel | null = null;
+  /** Settles once a token from another tab has been adopted, or none came. */
+  private handover: Promise<void> = Promise.resolve();
 
   constructor(private readonly clientId: string) {
     const stored = readStored();
@@ -127,6 +144,41 @@ export class GoogleAuth implements AccessTokenSource {
     } else if (stored) {
       writeStored(null);
     }
+    this.openChannel();
+  }
+
+  private hasValidToken(): boolean {
+    return this.token !== null && Date.now() < this.expiresAt - EXPIRY_MARGIN_MS;
+  }
+
+  /** Answers other tabs' requests, and, with no token of its own, asks them for one. */
+  private openChannel(): void {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(CHANNEL_NAME);
+    this.channel = channel;
+    let adopt: (() => void) | null = null;
+    channel.onmessage = (e: MessageEvent<unknown>) => {
+      if (!isChannelMessage(e.data)) return;
+      if (e.data.type === 'request') {
+        if (this.token && this.hasValidToken()) {
+          channel.postMessage({ type: 'token', value: { token: this.token, expiresAt: this.expiresAt, granted: [...this.granted] } } satisfies ChannelMessage);
+        }
+        return;
+      }
+      const offered = e.data.value;
+      if (this.hasValidToken() || Date.now() >= offered.expiresAt - EXPIRY_MARGIN_MS) return;
+      this.token = offered.token;
+      this.expiresAt = offered.expiresAt;
+      this.granted = new Set(offered.granted);
+      writeStored(offered);
+      adopt?.();
+    };
+    if (this.hasValidToken()) return;
+    this.handover = new Promise<void>((resolve) => {
+      adopt = resolve;
+      window.setTimeout(resolve, HANDOVER_WAIT_MS);
+      channel.postMessage({ type: 'request' } satisfies ChannelMessage);
+    });
   }
 
   invalidate(): void {
@@ -141,7 +193,8 @@ export class GoogleAuth implements AccessTokenSource {
    * token a background call fails with AuthRequiredError and the app asks for a reconnect instead.
    */
   async getAccessToken(interactive: boolean): Promise<string> {
-    if (this.token && Date.now() < this.expiresAt - EXPIRY_MARGIN_MS) return this.token;
+    await this.handover;
+    if (this.token && this.hasValidToken()) return this.token;
     if (!interactive) throw new AuthRequiredError('Google sign-in expired');
     return this.request(`${SYNC_SCOPE} ${GROUP_SCOPE}`);
   }
