@@ -252,14 +252,30 @@ describe('schedule-only groups', () => {
     if (access?.kind === 'accounts') expect(files.shares.map((s) => s.message)).toEqual([`Join: ${fileId}`, `Join: ${fileId}`]);
   });
 
-  it('refuses access options on a shared-progress group until they are supported there', async () => {
+  it.each([
+    { name: 'link access lets anyone with the link edit', access: { kind: 'link' as const }, link: 'writer', accounts: {}, recorded: 'link' },
+    {
+      name: 'listed accounts can edit',
+      access: { kind: 'accounts' as const, emails: ['eli@example.com'] },
+      link: null,
+      accounts: { 'eli@example.com': 'writer' },
+      recorded: 'accounts',
+    },
+    { name: 'no access given shares with nobody yet', access: undefined, link: null, accounts: {}, recorded: undefined },
+  ])('shared-progress group: $name', async ({ access, link, accounts, recorded }) => {
     const files = new MemoryGroupFiles();
     const dana = await user('Dana', files);
     const track = await dana.repo.saveTrack(daf);
-    await expect(
-      dana.groups.createGroup({ name: 'Morning Daf', displayName: 'Dana', trackId: track.id, mode: 'progress', access: { kind: 'link' } }),
-    ).rejects.toThrow(/schedule-only/);
-    expect(files.files.size).toBe(0);
+    const groupId = await dana.groups.createGroup({
+      name: 'Morning Daf',
+      displayName: 'Dana',
+      trackId: track.id,
+      mode: 'progress',
+      ...(access ? { access } : {}),
+    });
+    const fileId = dana.groups.groups().find((g) => g.id === groupId)!.driveFileId;
+    expect(files.access(fileId)).toEqual({ link, accounts });
+    expect(dana.groups.groups().find((g) => g.id === groupId)?.access).toBe(recorded);
   });
 });
 

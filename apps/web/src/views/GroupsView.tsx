@@ -135,6 +135,11 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [maxMembers, setMaxMembers] = useState('');
   const [mode, setMode] = useState<GroupMode>('schedule');
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
+  // Shared progress is edited by everyone who can open it, so it starts closed to the link.
+  const chooseMode = (m: GroupMode) => {
+    setMode(m);
+    setAccess(m === 'progress' ? 'accounts' : 'link');
+  };
   const [emailsText, setEmailsText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +174,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         description,
         mode,
         inviteMessage: (fileId) => t.inviteMessage(name.trim(), inviteLink(fileId)),
-        ...(mode === 'schedule' ? { access: access === 'link' ? { kind: 'link' as const } : { kind: 'accounts' as const, emails } } : {}),
+        ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
       onDone(id);
@@ -197,7 +202,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         <div className="choice-rows">
           {(['schedule', 'progress'] as const).map((m) => (
             <label key={m} className="choice-row">
-              <input type="radio" name="group-mode" checked={mode === m} onChange={() => setMode(m)} />
+              <input type="radio" name="group-mode" checked={mode === m} onChange={() => chooseMode(m)} />
               <span>
                 <strong>{m === 'schedule' ? t.modeSchedule : t.modeProgress}</strong>
                 <br />
@@ -227,7 +232,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         <span>{t.groupDescription}</span>
         <textarea rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      {mode === 'progress' ? (
+      {mode === 'progress' && (
         <>
           <label className="field narrow">
             <span>{t.groupMax}</span>
@@ -235,33 +240,34 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           </label>
           <p className="muted small">{t.groupPrivacy}</p>
         </>
-      ) : (
-        <fieldset className="field">
-          <legend>{t.joinWho}</legend>
-          <div className="choice-rows">
-            {(['link', 'accounts'] as const).map((a) => (
-              <label key={a} className="choice-row">
-                <input type="radio" name="group-access" checked={access === a} onChange={() => setAccess(a)} />
-                <span>
-                  <strong>{a === 'link' ? t.accessLink : t.accessAccounts}</strong>
-                  <br />
-                  <span className="muted small">{a === 'link' ? t.accessLinkHelp : t.accessAccountsHelp}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          {access === 'accounts' && (
-            <textarea
-              rows={3}
-              dir="ltr"
-              aria-label={t.accountsLabel}
-              placeholder="name@example.com"
-              value={emailsText}
-              onChange={(e) => setEmailsText(e.target.value)}
-            />
-          )}
-        </fieldset>
       )}
+      <fieldset className="field">
+        <legend>{t.joinWho}</legend>
+        <div className="choice-rows">
+          {(['link', 'accounts'] as const).map((a) => (
+            <label key={a} className="choice-row">
+              <input type="radio" name="group-access" checked={access === a} onChange={() => setAccess(a)} />
+              <span>
+                <strong>{a === 'link' ? t.accessLink : mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
+                <br />
+                <span className="muted small">
+                  {a === 'link' ? (mode === 'progress' ? t.accessLinkEditHelp : t.accessLinkHelp) : mode === 'progress' ? t.accessInvitedHelp : t.accessAccountsHelp}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {mode === 'schedule' && access === 'accounts' && (
+          <textarea
+            rows={3}
+            dir="ltr"
+            aria-label={t.accountsLabel}
+            placeholder="name@example.com"
+            value={emailsText}
+            onChange={(e) => setEmailsText(e.target.value)}
+          />
+        )}
+      </fieldset>
       {error && <p className="error">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
@@ -421,9 +427,17 @@ function GroupCard({ group }: { group: GroupView }) {
   const link = inviteLink(group.driveFileId);
   const inviteText = t.inviteMessage(group.name, link);
   // Email invitations matter wherever the link alone does not open the file: a link-open group needs none.
-  const emailInvites = group.mode === 'progress' || group.access !== 'link';
+  const emailInvites = group.access !== 'link';
   const accessNote =
-    group.mode === 'progress' ? t.accessNoteInvited : group.access === 'link' ? t.accessNoteLink : group.access === 'accounts' ? t.accessNoteAccounts : null;
+    group.access === 'link'
+      ? group.mode === 'progress'
+        ? t.accessNoteLinkEdit
+        : t.accessNoteLink
+      : group.mode === 'progress'
+        ? t.accessNoteInvited
+        : group.access === 'accounts'
+          ? t.accessNoteAccounts
+          : null;
   const dayFmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {

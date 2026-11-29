@@ -123,18 +123,19 @@ A group has a `mode` in its `meta` record, chosen at creation (`createGroup({ mo
 | Mode | File holds | Members write | Sharing | File version |
 |---|---|---|---|---|
 | `schedule` | `meta` only | nothing; `syncGroup` only pulls | link or listed accounts, as `reader` (`createGroup({ access })`) | `GROUP_SCHEMA_VERSION` = 2 |
-| `progress` | `meta` plus a `member:` section each | their own section | named accounts, as `writer` | `SCHEMA_VERSION` = 1 |
+| `progress` | `meta` plus a `member:` section each | their own section | named accounts or the link, as `writer` (`createGroup({ access })`) | `SCHEMA_VERSION` = 1 |
 
 A schedule-only file has its own version so that an app which predates it throws
 `SchemaTooNewError` instead of trying to write a member section into it, while version 1 files
 (every group made before the mode existed, which parse as `progress`) stay readable everywhere.
 In a schedule-only group a size limit and a display name mean nothing, so `createGroup` drops
 `maxMembers` and `joinGroup` neither checks the limit nor saves the name. `access` is accepted
-only for `schedule`; `createGroup` throws for `progress`.
+for both modes; the role it grants is `reader` for `schedule` and `writer` for `progress`, where link access
+lets anyone with the link edit the file, so the creation form says so.
 
 A schedule-only group records who the owner let open it in `meta.access` (`link` or `accounts`,
 absent if unrecorded), so the owner's card offers "Invite by email" only where the link alone
-does not open the file (`accounts`, unrecorded, and every shared-progress group) and shows a
+does not open the file (`accounts`, and unrecorded, which includes older shared-progress groups) and shows a
 note saying who can join. "Share invite link" opens a panel with the device's share sheet where
 the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
 itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
