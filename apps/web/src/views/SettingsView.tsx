@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import type { Locale } from '../i18n';
+import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 
 interface AppLink {
@@ -21,11 +22,15 @@ const APP_LINKS: readonly AppLink[] = [
   { label: 'linkFeedback', href: () => 'https://github.com/joka-7/AzKavanu/issues/new', external: true, icon: 'M3 4h18v13H8l-5 4z' },
 ];
 
+/** The signed Android build the release workflow publishes on every push to main. */
+const APK_URL = 'https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk';
+
 export function SettingsView() {
   const repo = useRepo();
   const { sync, notifier, replanReminders } = useServices();
   const status = useSyncStatus();
   const { locale, t } = useLocale();
+  const installState = useInstallState();
   const [permission, setPermission] = useState<NotifPermission>('default');
   useEffect(() => {
     void notifier.permission().then(setPermission);
@@ -187,6 +192,26 @@ export function SettingsView() {
           </button>
         </div>
       </section>
+
+      {!isNative && (
+        <section className="card">
+          <h2>{t.installTitle}</h2>
+          {installState.kind === 'installed' && <p>{t.installedNote}</p>}
+          {installState.kind === 'manual' && <p>{t.installManual}</p>}
+          {installState.kind === 'unavailable' && <p className="muted small">{t.installUnavailable}</p>}
+          <div className="actions">
+            {installState.kind === 'promptable' && (
+              <button className="btn primary" onClick={() => void installState.install()}>
+                {t.installApp}
+              </button>
+            )}
+            <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
+              {t.downloadApk}
+            </a>
+          </div>
+          <p className="muted small">{t.apkHint}</p>
+        </section>
+      )}
 
       <section className="card">
         <p className="settings-credit">{t.builtBy}</p>
