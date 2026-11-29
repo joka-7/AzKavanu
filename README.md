@@ -28,7 +28,7 @@ Implemented (architecture phases 1a and 1b):
 - Daily links: built-in Sefaria links for the fixed cycles, URL templates for everything else
 - Local-first storage in IndexedDB, installable as a PWA, English and Hebrew (RTL)
 - Google Drive sync into the hidden app-data folder, with per-record merge between devices
-- Every day's study has a Done button, an add-or-change link control (for when no link is found or you prefer your own page) and a quick reminder
+- Every day's study has a large check to mark it done, its links as plain links, and a ⋯ menu with an add-or-change link control (for when no link is found or you prefer your own page), a quick reminder and add-to-calendar
 - Direct links into the author's own study apps: Talmud days (Daf Yomi, Amud Yomi, Daf Weekly, own-pace Talmud) open the page in Shas Radar; Nach Yomi, 929, Tanakh Yomi, Tehillim and the weekly parasha open the chapter in אות ואות. The two addresses are set in `packages/core/src/apps.ts`. Each link carries the track and day (`?kavanu=<track>&day=<date>`); the app then offers a "Done · back to Az Kavanu" button that marks its page done and returns here as `#done=<track>&day=<date>`, which marks that day done (`parseDoneHash`, shown as a banner).
 - Add a study to your own calendar with details, a repeat rule (the track's own schedule, daily, weekly, monthly; ends never, on a date or after N times) and an alert, either as one repeating event (Google Calendar link or calendar file) or as a separate event per day carrying that day's study and link
 - Reminders: while the app is open, or as a downloadable calendar file that fires with the app closed on any phone or computer (the Android app schedules them itself)
