@@ -32,6 +32,8 @@ function isSefaria(url: string): boolean {
   return ['sefaria.org', 'sefaria.org.il'].some((site) => host === site || host.endsWith(`.${site}`));
 }
 
+const HEBREW_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] as const;
+
 function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
   let n = 0;
   for (let i = 0; i < 730; i++) {
@@ -163,6 +165,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
 
   return (
     <div className="calendar-layout">
+      <div className="day-col">
       <section className="card day" aria-labelledby="day-title">
         <div className="day-nav">
           <button className="btn icon" aria-label={t.prevDay} onClick={() => moveDay(-1)}>
@@ -183,6 +186,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
         </h2>
         <p className="day-sub">{selectedOther}</p>
         {holidays && <p className="holiday">{holidays}</p>}
+      </section>
         {tracks.length > 0 && (
           <div className="study-head">
             <h3>{t.dayStudy}</h3>
@@ -191,12 +195,14 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
         )}
 
         {tracks.length === 0 ? (
-          <div className="empty">
-            <p>{t.noTracksYet}</p>
-            <button className="btn primary" onClick={onAddTrack}>
-              {t.addFirstTrack}
-            </button>
-          </div>
+          <section className="card">
+            <div className="empty">
+              <p>{t.noTracksYet}</p>
+              <button className="btn primary" onClick={onAddTrack}>
+                {t.addFirstTrack}
+              </button>
+            </div>
+          </section>
         ) : sessions.length === 0 ? (
           <p className="empty">{t.nothingScheduled}</p>
         ) : (
@@ -211,6 +217,12 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
               const quota = periodProgress(track.schedule, selected, repo.doneDates(track.id));
               const open = panel?.trackId === track.id ? panel.kind : null;
               const times = track.reminders.map((r) => r.time).sort().join(', ');
+              const doneAt = done ? repo.progress(track.id, selected)?.doneAt : undefined;
+              const doneAtDate = doneAt ? new Date(doneAt) : null;
+              const completedText =
+                doneAtDate && !Number.isNaN(doneAtDate.getTime())
+                  ? new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' }).format(doneAtDate)
+                  : null;
               const togglePanel = (kind: 'link' | 'reminder' | 'event') => {
                 setMessage(null);
                 if (open === kind) return setPanel(null);
@@ -220,42 +232,27 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
               };
               return (
                 <li key={track.id} className={done ? 'session done' : 'session'} style={{ '--track': track.color } as React.CSSProperties}>
-                  <div className="session-text">
-                    <span className="session-title">{track.title}</span>
-                    {track.time && (
-                      <span className="session-time" dir="ltr">
-                        {track.time.start}
-                        {track.time.end ? `–${track.time.end}` : ''}
-                      </span>
-                    )}
-                    <span className="session-unit">{(locale === 'he' && s.labelHe) || s.label}</span>
+                  <div className="session-main">
+                    <div className="chips">
+                      <span className="chip chip-track">{track.title}</span>
+                      {run > 1 && <span className="chip chip-streak">{t.streak(run)}</span>}
+                      {track.time && (
+                        <span className="chip" dir="ltr">
+                          {track.time.start}
+                          {track.time.end ? `–${track.time.end}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <span className="session-title">{(locale === 'he' && s.labelHe) || s.label}</span>
                     {quota && (
                       <span className={quota.done >= quota.target ? 'session-streak' : 'session-quota'}>
                         {t.quota(quota.done, quota.target, quota.per)}
                       </span>
                     )}
-                    {run > 1 && <span className="session-streak">{t.streak(run)}</span>}
                     {track.notes && <span className="session-notes">{track.notes}</span>}
                   </div>
 
                   <div className="session-side">
-                    <button
-                      className="more-btn"
-                      aria-label={`${t.moreActions}: ${track.title}`}
-                      aria-expanded={moreFor === track.id}
-                      aria-controls={`more-${track.id}`}
-                      onClick={() => {
-                        setMessage(null);
-                        if (moreFor === track.id) setPanel(null);
-                        setMoreFor(moreFor === track.id ? null : track.id);
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-                        <circle cx="5" cy="12" r="1.8" />
-                        <circle cx="12" cy="12" r="1.8" />
-                        <circle cx="19" cy="12" r="1.8" />
-                      </svg>
-                    </button>
                     <button
                       className="done-toggle"
                       aria-pressed={done}
@@ -289,6 +286,24 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         {t.addLink}
                       </button>
                     )}
+                    {completedText && <span className="session-meta">{t.completedAt(completedText)}</span>}
+                    <button
+                      className="more-btn"
+                      aria-label={`${t.moreActions}: ${track.title}`}
+                      aria-expanded={moreFor === track.id}
+                      aria-controls={`more-${track.id}`}
+                      onClick={() => {
+                        setMessage(null);
+                        if (moreFor === track.id) setPanel(null);
+                        setMoreFor(moreFor === track.id ? null : track.id);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="1.8" />
+                        <circle cx="12" cy="12" r="1.8" />
+                        <circle cx="19" cy="12" r="1.8" />
+                      </svg>
+                    </button>
                   </div>
 
                   {moreFor === track.id && (
@@ -406,7 +421,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
             })}
           </ul>
         )}
-      </section>
+      </div>
 
       <section className="card month" aria-label={month.title}>
         <div className="month-head">
@@ -441,15 +456,16 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
           </div>
         )}
         <div className="grid" role="grid" id="month-grid" hidden={!monthOpen}>
-          {weekdayNames.map((w) => (
+          {weekdayNames.map((w, i) => (
             <div key={w} className="weekday" role="columnheader">
               {w}
+              {locale === 'en' && <span className="weekday-he">{HEBREW_WEEKDAYS[i]}</span>}
             </div>
           ))}
           {month.cells.map((date) => {
             const { d } = parseISODate(date);
             const hDay = new HDate(toLocalDate(date)).getDate();
-            const hText = locale === 'he' ? gematriya(hDay) : String(hDay);
+            const hText = gematriya(hDay);
             // A flexible track has no assigned days, so the grid marks only the days it was done.
             const daySessions = repo.sessions(date).filter((x) => !x.optional || repo.isDone(x.trackId, date));
             const classes = ['cell'];

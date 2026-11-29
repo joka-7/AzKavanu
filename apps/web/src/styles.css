@@ -101,9 +101,8 @@ button, input, select { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 12px; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: 14px; border-inline-start: 4px solid var(--track); background: var(--surface);
 }
-.session-text, .track-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.track-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .session-title { font-family: var(--font-serif); font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
-.session-unit { color: var(--muted); overflow-wrap: anywhere; }
 .session-streak { font-size: 0.8rem; color: var(--warn); font-weight: 600; }
 .session.done .session-title { text-decoration: line-through; text-decoration-color: var(--muted); }
 .track-mark { display: none; }
@@ -207,12 +206,10 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
 .row.times { grid-template-columns: repeat(2, minmax(0, 180px)); }
 .extra-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; margin-bottom: 8px; }
-.session-time { font-size: 0.85rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; align-self: flex-start; }
 @media (max-width: 480px) { .extra-link { grid-template-columns: minmax(0, 1fr); } }
 
 /* Day actions */
 .session { flex-wrap: wrap; }
-.session-text { flex: 1 1 200px; }
 .session-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 /* Card controls: a large check at the end, an icon-only overflow, and links that read as links, not buttons. */
 .session { align-items: flex-start; }
@@ -221,7 +218,8 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .more-btn:hover, .more-btn[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .done-toggle { width: 48px; height: 48px; display: grid; place-items: center; border: 2px solid var(--track); border-radius: 14px; background: transparent; color: transparent; cursor: pointer; transition: background 0.12s; }
 .done-toggle[aria-pressed='true'] { background: var(--track); color: #fff; }
-.session-links { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.session-links { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+.session-links .more-btn { margin-inline-start: auto; }
 .session-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .session-link:hover { text-decoration: underline; }
 .session-panel { flex-basis: 100%; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -291,3 +289,13 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .choice-row, .row-btn { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .choice-row:has(input:checked) { border-color: var(--accent); }
 .row-btn.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+
+/* Study cards sit on the page, not inside the date card */
+.day-col { display: grid; gap: 16px; align-content: start; }
+.day-col .study-head { margin: 4px 0 -4px; }
+.session-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.session-main .chips { margin-bottom: 2px; }
+.session-main .session-title { font-size: 1.3rem; line-height: 1.25; }
+.chip-streak { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); font-weight: 600; }
+.session-meta { font-size: 0.8rem; color: var(--muted); }
+.weekday-he { display: block; font-size: 0.7rem; opacity: 0.8; }
