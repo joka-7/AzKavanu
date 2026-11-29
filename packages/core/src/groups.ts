@@ -200,7 +200,7 @@ export class GroupManager {
     maxMembers?: number;
     /** `schedule`: the file holds only the plan and members keep their progress private. Default `progress`. */
     mode?: GroupMode;
-    /** Who may open a schedule-only group. Without it the file is shared with nobody yet. */
+    /** Who may open the group: view-only in a schedule-only group, able to edit in a shared-progress one. Without it the file is shared with nobody yet. */
     access?: GroupAccess;
     /** The text of the email Drive sends to each listed account, given the new file's id. */
     inviteMessage?: (fileId: string) => string;
@@ -208,7 +208,6 @@ export class GroupManager {
     const track = this.repo.track(input.trackId);
     if (!track) throw new Error('Track not found');
     const mode = input.mode ?? 'progress';
-    if (input.access && mode !== 'schedule') throw new Error('Access options are only available for schedule-only groups');
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
     const meta: GroupMeta = {
@@ -230,13 +229,13 @@ export class GroupManager {
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false });
     await this.setCache(id, { doc, version: file.version });
     // The group exists from here on, so a failure while sharing leaves it in place for the owner to retry.
-    if (input.access) await this.applyAccess(file.id, input.access, input.inviteMessage?.(file.id) ?? '');
+    if (input.access) await this.applyAccess(file.id, input.access, mode === 'schedule' ? 'reader' : 'writer', input.inviteMessage?.(file.id) ?? '');
     return id;
   }
 
-  private async applyAccess(fileId: string, access: GroupAccess, message: string): Promise<void> {
-    if (access.kind === 'link') return this.files.setLinkAccess(fileId, 'reader');
-    for (const email of access.emails) await this.files.share(fileId, email, 'reader', message);
+  private async applyAccess(fileId: string, access: GroupAccess, role: GroupRole, message: string): Promise<void> {
+    if (access.kind === 'link') return this.files.setLinkAccess(fileId, role);
+    for (const email of access.emails) await this.files.share(fileId, email, role, message);
   }
 
   /** Read a group file before joining, to show what is being joined. */
