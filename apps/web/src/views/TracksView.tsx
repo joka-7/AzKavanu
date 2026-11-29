@@ -1,6 +1,8 @@
 import {
   FIXED_CYCLES,
+  findDuplicateTracks,
   getCurriculum,
+  mergeDuplicateTracks,
   recurrenceOf,
   toISODate,
   type FixedCycle,
@@ -229,7 +231,19 @@ export function TracksView() {
   const [groupIndex, setGroupIndex] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mergeError, setMergeError] = useState<string | null>(null);
+  const duplicateCount = findDuplicateTracks(repo).reduce((n, set) => n + set.extras.length, 0);
   const dayNames = weekdayNames(locale);
+
+  const mergeDuplicates = async () => {
+    if (!confirm(t.confirmMergeDuplicates)) return;
+    setMergeError(null);
+    try {
+      await mergeDuplicateTracks(repo);
+    } catch (err) {
+      setMergeError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
@@ -720,6 +734,15 @@ export function TracksView() {
           {t.newTrack}
         </button>
       </div>
+      {duplicateCount > 0 && (
+        <div className="notice" role="status">
+          <p>{t.duplicatesFound(duplicateCount)}</p>
+          <button className="btn primary" onClick={() => void mergeDuplicates()}>
+            {t.mergeDuplicates}
+          </button>
+          {mergeError && <p className="error">{mergeError}</p>}
+        </div>
+      )}
       {tracks.length === 0 ? (
         <p className="empty">{t.noTracksYet}</p>
       ) : (

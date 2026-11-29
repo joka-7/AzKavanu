@@ -153,6 +153,36 @@ export class Repository {
     return track;
   }
 
+  /**
+   * Copies one track's per-day records onto another, for merging duplicates. A day the target
+   * already has is kept as it is, except that a day the source finished becomes finished.
+   */
+  async adoptProgress(fromTrackId: string, toTrackId: string): Promise<void> {
+    const prefix = `${fromTrackId}|`;
+    for (const [name, doc] of [...this.docs]) {
+      if (docKind(name) !== 'progress') continue;
+      for (const [key, rec] of Object.entries(doc.records as Record<string, ProgressRecord>)) {
+        if (!key.startsWith(prefix)) continue;
+        const date = key.slice(prefix.length);
+        const mine = this.progress(toTrackId, date);
+        const done = (mine?.done ?? false) || rec.done;
+        const note = mine?.note ?? rec.note;
+        const link = mine?.link ?? rec.link;
+        const doneAt = mine?.done ? mine.doneAt : rec.done ? rec.doneAt : mine?.doneAt;
+        const unchanged = mine !== undefined && mine.done === done && mine.note === note && mine.link === link;
+        if (unchanged) continue;
+        const merged: ProgressRecord = {
+          done,
+          ...(done && doneAt ? { doneAt } : {}),
+          ...(note ? { note } : {}),
+          ...(link ? { link } : {}),
+          hlc: this.clock.tick(),
+        };
+        await this.put(name, progressKey(toTrackId, date), merged);
+      }
+    }
+  }
+
   async deleteTrack(id: string): Promise<void> {
     const existing = this.docs.get('tracks')?.records[id] as StudyTrack | undefined;
     if (!existing) return;

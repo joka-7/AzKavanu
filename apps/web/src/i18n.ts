@@ -11,6 +11,10 @@ const en = {
   linkEmail: 'Email',
   linkFeedback: 'Feedback',
   builtBy: 'Built by joka-7',
+  duplicatesFound: (n: number) =>
+    `${n === 1 ? '1 duplicate track' : `${n} duplicate tracks`} found: the same study created twice, probably on two devices before they synced.`,
+  mergeDuplicates: 'Merge duplicates',
+  confirmMergeDuplicates: 'Keep one copy of each duplicated track? Done days, notes and links from the others are moved to it first.',
   installTitle: 'Get the app',
   installApp: 'Install as an app',
   installedNote: 'Az Kavanu is installed on this device.',
@@ -306,6 +310,10 @@ const he: Strings = {
   linkEmail: 'אימייל',
   linkFeedback: 'משוב',
   builtBy: 'נבנה על ידי joka-7',
+  duplicatesFound: (n) =>
+    `${n === 1 ? 'נמצא מסלול כפול אחד' : `נמצאו ${n} מסלולים כפולים`}: אותו לימוד נוצר פעמיים, כנראה בשני מכשירים לפני שהסתנכרנו.`,
+  mergeDuplicates: 'איחוד כפילויות',
+  confirmMergeDuplicates: 'להשאיר עותק אחד מכל מסלול כפול? ימים שסומנו, הערות וקישורים מהעותקים האחרים יועברו אליו קודם.',
   installTitle: 'הורדת האפליקציה',
   installApp: 'התקנה כאפליקציה',
   installedNote: 'אז קבענו מותקנת במכשיר זה.',

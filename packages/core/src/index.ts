@@ -8,6 +8,7 @@ export * from './links';
 export * from './reminders';
 export * from './ports';
 export * from './repository';
+export * from './dedupe';
 export * from './sync';
 export * from './memory';
 export * from './groups';
