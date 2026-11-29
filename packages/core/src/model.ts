@@ -2,6 +2,12 @@ import { z } from 'zod';
 import type { RecordDoc } from './crdt';
 
 export const SCHEMA_VERSION = 1;
+/**
+ * Group files have their own version so that a schedule-only group (version 2) is refused by an
+ * app that predates it, rather than being written to as if members shared their progress.
+ * Shared-progress groups stay at `SCHEMA_VERSION` and remain readable everywhere.
+ */
+export const GROUP_SCHEMA_VERSION = 2;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hlc = z.string().min(23);
@@ -154,6 +160,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Chosen by the owner; clients refuse to join a full group. */
     maxMembers: z.number().int().min(2).max(100).optional(),
     track: trackTemplateSchema,
+    /** `schedule`: the file holds only the plan and members keep their progress to themselves. */
+    mode: z.enum(['schedule', 'progress']).default('progress'),
     hlc,
   }),
   z.object({
@@ -167,6 +175,7 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
 ]);
 export type GroupRecord = z.infer<typeof groupRecordSchema>;
 export type GroupMeta = Extract<GroupRecord, { kind: 'meta' }>;
+export type GroupMode = GroupMeta['mode'];
 export type GroupMember = Extract<GroupRecord, { kind: 'member' }>;
 
 const groupDocSchema = z.object({
@@ -177,7 +186,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError('group', version);
+  if (typeof version === 'number' && version > GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
@@ -211,8 +220,8 @@ export function progressKey(trackId: string, date: string): string {
 }
 
 export class SchemaTooNewError extends Error {
-  constructor(readonly name_: string, readonly version: number) {
-    super(`Document ${name_} uses schema ${version}, newer than this client supports (${SCHEMA_VERSION}).`);
+  constructor(readonly name_: string, readonly version: number, supported: number = SCHEMA_VERSION) {
+    super(`Document ${name_} uses schema ${version}, newer than this client supports (${supported}).`);
   }
 }
 

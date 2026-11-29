@@ -1,4 +1,4 @@
-import { GroupFullError, toISODate, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GroupFullError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -133,6 +133,9 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [trackId, setTrackId] = useState(tracks[0]?.id ?? '');
   const [description, setDescription] = useState('');
   const [maxMembers, setMaxMembers] = useState('');
+  const [mode, setMode] = useState<GroupMode>('schedule');
+  const [access, setAccess] = useState<'link' | 'accounts'>('link');
+  const [emailsText, setEmailsText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -148,17 +151,26 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   }
 
   const submit = async () => {
-    setBusy(true);
     setError(null);
+    const emails = emailsText.split(/[\s,;]+/).filter(Boolean);
+    const invalid = emails.filter((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+    if (mode === 'schedule' && access === 'accounts') {
+      if (emails.length === 0) return setError(t.emailsNeeded);
+      if (invalid.length > 0) return setError(t.emailsInvalid(invalid.join(', ')));
+    }
+    setBusy(true);
     try {
-      await repo.setSetting('displayName', displayName.trim());
+      if (mode === 'progress') await repo.setSetting('displayName', displayName.trim());
       const max = Math.floor(Number(maxMembers));
       const id = await groups.createGroup({
         name,
         displayName,
         trackId,
         description,
-        ...(max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
+        mode,
+        inviteMessage: (fileId) => t.inviteMessage(name.trim(), inviteLink(fileId)),
+        ...(mode === 'schedule' ? { access: access === 'link' ? { kind: 'link' as const } : { kind: 'accounts' as const, emails } } : {}),
+        ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
       onDone(id);
     } catch (err) {
@@ -180,10 +192,27 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         <span>{t.groupName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <label className="field">
-        <span>{t.yourName}</span>
-        <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-      </label>
+      <fieldset className="field">
+        <legend>{t.groupModeTitle}</legend>
+        <div className="choice-rows">
+          {(['schedule', 'progress'] as const).map((m) => (
+            <label key={m} className="choice-row">
+              <input type="radio" name="group-mode" checked={mode === m} onChange={() => setMode(m)} />
+              <span>
+                <strong>{m === 'schedule' ? t.modeSchedule : t.modeProgress}</strong>
+                <br />
+                <span className="muted small">{m === 'schedule' ? t.modeScheduleHelp : t.modeProgressHelp}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {mode === 'progress' && (
+        <label className="field">
+          <span>{t.yourName}</span>
+          <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </label>
+      )}
       <label className="field">
         <span>{t.groupTrack}</span>
         <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
@@ -198,11 +227,41 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         <span>{t.groupDescription}</span>
         <textarea rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <label className="field narrow">
-        <span>{t.groupMax}</span>
-        <input type="number" min={2} max={100} value={maxMembers} onChange={(e) => setMaxMembers(e.target.value)} />
-      </label>
-      <p className="muted small">{t.groupPrivacy}</p>
+      {mode === 'progress' ? (
+        <>
+          <label className="field narrow">
+            <span>{t.groupMax}</span>
+            <input type="number" min={2} max={100} value={maxMembers} onChange={(e) => setMaxMembers(e.target.value)} />
+          </label>
+          <p className="muted small">{t.groupPrivacy}</p>
+        </>
+      ) : (
+        <fieldset className="field">
+          <legend>{t.joinWho}</legend>
+          <div className="choice-rows">
+            {(['link', 'accounts'] as const).map((a) => (
+              <label key={a} className="choice-row">
+                <input type="radio" name="group-access" checked={access === a} onChange={() => setAccess(a)} />
+                <span>
+                  <strong>{a === 'link' ? t.accessLink : t.accessAccounts}</strong>
+                  <br />
+                  <span className="muted small">{a === 'link' ? t.accessLinkHelp : t.accessAccountsHelp}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {access === 'accounts' && (
+            <textarea
+              rows={3}
+              dir="ltr"
+              aria-label={t.accountsLabel}
+              placeholder="name@example.com"
+              value={emailsText}
+              onChange={(e) => setEmailsText(e.target.value)}
+            />
+          )}
+        </fieldset>
+      )}
       {error && <p className="error">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
@@ -274,7 +333,8 @@ function JoinPanel({ fileId, onDone, onJoined }: { fileId: string; onDone: () =>
       ) : (
         <>
           <p>
-            <strong>{info.name}</strong> · {t.groupMembers(info.memberCount, info.maxMembers)}
+            <strong>{info.name}</strong>
+            {info.mode === 'progress' && <> · {t.groupMembers(info.memberCount, info.maxMembers)}</>}
             <br />
             <span className="muted">
               {info.track.title} · {describeSchedule(info.track.schedule, t, cycles, locale)}
@@ -286,10 +346,12 @@ function JoinPanel({ fileId, onDone, onJoined }: { fileId: string; onDone: () =>
               </>
             )}
           </p>
-          <label className="field">
-            <span>{t.yourName}</span>
-            <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-          </label>
+          {info.mode === 'progress' && (
+            <label className="field">
+              <span>{t.yourName}</span>
+              <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            </label>
+          )}
           <label className="field">
             <span>{t.joinTrackChoice}</span>
             <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
@@ -301,7 +363,7 @@ function JoinPanel({ fileId, onDone, onJoined }: { fileId: string; onDone: () =>
               ))}
             </select>
           </label>
-          <p className="muted small">{t.groupPrivacy}</p>
+          <p className="muted small">{info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
         </>
       )}
       {error && <p className="error">{error}</p>}
@@ -372,7 +434,7 @@ function GroupCard({ group }: { group: GroupView }) {
 
   const invite = () =>
     run(async () => {
-      await sync.groupFiles!.share(group.driveFileId, email.trim(), t.inviteMessage(group.name, link));
+      await sync.groupFiles!.share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', t.inviteMessage(group.name, link));
       setNotice(t.inviteSent(email.trim()));
       setEmail('');
     });
@@ -400,13 +462,17 @@ function GroupCard({ group }: { group: GroupView }) {
         <h2>{group.name}</h2>
         <div className="chips">
           <span className="chip chip-track">{group.track.title}</span>
-          <span className="chip">{t.groupMembers(group.members.length, group.maxMembers)}</span>
+          <span className="chip">
+            {group.mode === 'schedule' ? t.scheduleOnlyChip : t.groupMembers(group.members.length, group.maxMembers)}
+          </span>
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
+        {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
       {group.error && <p className="error">{t.groupError(group.error)}</p>}
 
+      {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
         <div className="member head" role="row">
           <span role="columnheader" />
@@ -448,6 +514,7 @@ function GroupCard({ group }: { group: GroupView }) {
           </div>
         ))}
       </div>
+      )}
 
       {owner && (
         <form
@@ -489,7 +556,7 @@ function GroupCard({ group }: { group: GroupView }) {
             )}
             <button
               className="session-link"
-              onClick={() => void navigator.clipboard.writeText(link).then(() => setNotice(t.linkCopied))}
+              onClick={() => void navigator.clipboard.writeText(link).then(() => setNotice(group.mode === 'schedule' ? t.linkCopiedSchedule : t.linkCopied))}
             >
               {t.copyLink}
             </button>

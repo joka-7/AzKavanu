@@ -1,4 +1,4 @@
-import type { GroupFilePort } from '@kavanu/core';
+import type { GroupFilePort, GroupRole } from '@kavanu/core';
 import { API, UPLOAD, driveFetch, multipartBody } from './googleDrive';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -62,13 +62,28 @@ export class GoogleGroupFiles implements GroupFilePort {
     return (await res.json()) as { version: string };
   }
 
-  /** Grant one named Google account edit access. Drive emails them the invitation with `message`. */
-  async share(id: string, email: string, message: string): Promise<void> {
+  /** Grant one named Google account access at `role`. Drive emails them the invitation with `message`. */
+  async share(id: string, email: string, role: GroupRole, message: string): Promise<void> {
     const q = new URLSearchParams({ sendNotificationEmail: 'true', emailMessage: message, fields: 'id' });
     await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }),
+      body: JSON.stringify({ type: 'user', role, emailAddress: email }),
+    });
+  }
+
+  /** Let anyone with the file's link open it at `role`; `null` removes that, leaving only named accounts. */
+  async setLinkAccess(id: string, role: GroupRole | null): Promise<void> {
+    const file = encodeURIComponent(id);
+    if (role === null) {
+      // Drive gives the "anyone with the link" permission this fixed id.
+      await this.call(`${API}/files/${file}/permissions/anyoneWithLink`, { method: 'DELETE' });
+      return;
+    }
+    await this.call(`${API}/files/${file}/permissions?fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'anyone', role, allowFileDiscovery: false }),
     });
   }
 
