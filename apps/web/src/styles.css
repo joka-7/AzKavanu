@@ -272,3 +272,13 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .current-unit .eyebrow { margin: 0; font-size: 0.68rem; }
 .current-unit .unit { font-family: var(--font-serif); font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
 .track-text .chip { align-self: flex-start; margin-top: 4px; }
+
+/* Group cards */
+.group-head h2 { margin-bottom: 4px; }
+.group-head p { margin: 4px 0 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-track { background: color-mix(in srgb, var(--track) 16%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--track) 35%, transparent); }
+.member-streak { color: var(--warn); font-weight: 600; }
+.group-actions { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
+.session-link.danger { color: var(--danger); margin-inline-start: auto; }
+.session-link:disabled { opacity: 0.6; cursor: default; }

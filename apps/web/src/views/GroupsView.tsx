@@ -396,16 +396,14 @@ function GroupCard({ group }: { group: GroupView }) {
 
   return (
     <section className="card group" style={{ '--track': group.track.color } as React.CSSProperties}>
-      <div className="list-head">
-        <div>
-          <h2>{group.name}</h2>
-          <p className="muted small">
-            {group.track.title} · {describeSchedule(group.track.schedule, t, cycles, locale)}
-            <br />
-            {t.groupMembers(group.members.length, group.maxMembers)}
-          </p>
-          {group.description && <p>{group.description}</p>}
+      <div className="group-head">
+        <h2>{group.name}</h2>
+        <div className="chips">
+          <span className="chip chip-track">{group.track.title}</span>
+          <span className="chip">{t.groupMembers(group.members.length, group.maxMembers)}</span>
         </div>
+        <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
+        {group.description && <p>{group.description}</p>}
       </div>
       {group.error && <p className="error">{t.groupError(group.error)}</p>}
 
@@ -443,7 +441,8 @@ function GroupCard({ group }: { group: GroupView }) {
               ))}
             </span>
             <span className="member-stats muted small" role="cell">
-              {m.streak > 1 ? `${t.streak(m.streak)} · ` : ''}
+              {m.streak > 1 && <span className="member-streak">{t.streak(m.streak)}</span>}
+              {m.streak > 1 ? ' · ' : ''}
               {t.last30(m.doneLast30)}
             </span>
           </div>
@@ -475,12 +474,12 @@ function GroupCard({ group }: { group: GroupView }) {
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error">{error}</p>}
 
-      <div className="actions">
+      <div className="group-actions">
         {owner && (
           <>
             {canShare && (
               <button
-                className="btn"
+                className="session-link"
                 onClick={() =>
                   void run(() => shareText({ title: group.name, text: t.inviteMessage(group.name, link) }))
                 }
@@ -489,13 +488,13 @@ function GroupCard({ group }: { group: GroupView }) {
               </button>
             )}
             <button
-              className="btn"
+              className="session-link"
               onClick={() => void navigator.clipboard.writeText(link).then(() => setNotice(t.linkCopied))}
             >
               {t.copyLink}
             </button>
             <a
-              className="btn"
+              className="session-link"
               href={`https://drive.google.com/file/d/${encodeURIComponent(group.driveFileId)}/view`}
               target="_blank"
               rel="noopener noreferrer"
@@ -505,11 +504,11 @@ function GroupCard({ group }: { group: GroupView }) {
           </>
         )}
         {!isNative && myTrack && (
-          <button className="btn" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+          <button className="session-link" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
             {t.addToCalendarBtn}
           </button>
         )}
-        <button className="btn danger" disabled={busy} onClick={() => void (owner ? remove() : leave())}>
+        <button className="session-link danger" disabled={busy} onClick={() => void (owner ? remove() : leave())}>
           {owner ? t.deleteGroup : t.leaveGroup}
         </button>
       </div>
