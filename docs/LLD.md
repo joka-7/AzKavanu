@@ -115,6 +115,12 @@ failing group keeps its cached view with an `error`. `createGroup`, `peek`, `joi
 (throws `GroupFullError` past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the
 user actions. Sharing is Drive permissions, by email, managed in `GoogleGroupFiles`.
 
+## Duplicate tracks (`dedupe.ts`)
+
+Track ids are random, so the same study created on two devices before they sync merges as two tracks.
+`findDuplicateTracks(repo)` groups active tracks by title, schedule, links, time of day, notes and archived flag (colour, reminders and ids are ignored) and keeps the lowest id of each group, so two devices choose the same survivor.
+`mergeDuplicateTracks(repo)` moves each extra's per-day records onto the survivor with `Repository.adoptProgress` (the survivor's note and link win; a day the extra finished becomes finished), repoints group memberships, adds reminders the survivor lacks (at most 10), then tombstones the extra with `deleteTrack`. It returns the number removed, does nothing on a second run, and converges when run on both devices. The Tracks screen offers it behind a confirmation when `findDuplicateTracks` finds anything.
+
 ## Reminders (`reminders.ts`, `platform/notifications.ts`)
 
 `planReminders(tracks, contextFor, now, { windowDays, locale })` returns `DesiredNotification[]`,

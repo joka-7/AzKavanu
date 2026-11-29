@@ -308,6 +308,7 @@ AzKavanu/
 │       │   ├── crdt.ts                           # Per-record last-writer-wins merge of record documents
 │       │   ├── curricula.ts                      # Ordered unit lists: Talmud by daf, Mishnah by mishna
 │       │   ├── dates.ts                          # Calendar-date (YYYY-MM-DD) helpers
+│       │   ├── dedupe.ts
 │       │   ├── groups.ts                         # GroupManager: shared group files holding a section per member
 │       │   ├── hlc.ts                            # Hybrid logical clock stamps that sort as strings
 │       │   ├── ics.ts                            # ICalendar (.ics) text: escaping, line folding, events
@@ -322,6 +323,7 @@ AzKavanu/
 │       │   └── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
+│       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   └── sync.test.ts
 │       ├── package.json
