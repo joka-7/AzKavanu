@@ -1,3 +1,4 @@
+/** Seven weekday toggle buttons for limiting a reminder to chosen days of the week. */
 import { useLocale } from '../context';
 import { weekdayNames } from '../describe';
 

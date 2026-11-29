@@ -259,7 +259,8 @@ AzKavanu/
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
-│       │   │   └── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
+│       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
+│       │   │   └── WeekdayPicker.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
