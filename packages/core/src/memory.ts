@@ -1,3 +1,4 @@
+import type { GroupRole } from './groups';
 import type { DrivePort, LocalStorePort, RemoteFile } from './ports';
 
 /** In-memory adapters, used by tests and as a fallback when IndexedDB is unavailable. */
@@ -48,7 +49,27 @@ export class MemoryDrive implements DrivePort {
 
 export class MemoryGroupFiles {
   files = new Map<string, { version: number; content: unknown }>();
+  /** Every invitation sent, in order. */
+  shares: { id: string; email: string; role: GroupRole; message: string }[] = [];
+  private permissions = new Map<string, { link: GroupRole | null; accounts: Record<string, GroupRole> }>();
   private nextId = 1;
+  /** Who can open a file besides its owner: the link role, if any, and each invited account's role. */
+  access(id: string): { link: GroupRole | null; accounts: Record<string, GroupRole> } {
+    this.file(id);
+    const p = this.permissions.get(id) ?? { link: null, accounts: {} };
+    return { link: p.link, accounts: { ...p.accounts } };
+  }
+  async share(id: string, email: string, role: GroupRole, message: string) {
+    this.file(id);
+    this.shares.push({ id, email, role, message });
+    const p = this.permissions.get(id) ?? { link: null, accounts: {} };
+    this.permissions.set(id, { ...p, accounts: { ...p.accounts, [email]: role } });
+  }
+  async setLinkAccess(id: string, role: GroupRole | null) {
+    this.file(id);
+    const p = this.permissions.get(id) ?? { link: null, accounts: {} };
+    this.permissions.set(id, { ...p, link: role });
+  }
   async create(_name: string, content: unknown) {
     const id = `g${this.nextId++}`;
     this.files.set(id, { version: 1, content: structuredClone(content) });

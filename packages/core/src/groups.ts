@@ -2,10 +2,12 @@ import { mergeDocs, type RecordDoc } from './crdt';
 import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
 import {
+  GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
   parseGroupDoc,
   type GroupMember,
   type GroupMeta,
+  type GroupMode,
   type GroupRecord,
   type Membership,
   type TrackTemplate,
@@ -21,11 +23,21 @@ const CACHE_PREFIX = 'group:';
 /** The slice of Drive needed for shared group files (visible files, not the app-data folder). */
 export interface GroupFilePort {
   create(name: string, content: unknown): Promise<{ id: string; version: string }>;
+  /** Give one named Google account access; Drive emails them `message`. */
+  share(id: string, email: string, role: GroupRole, message: string): Promise<void>;
+  /** Let anyone with the file's link open it at `role`, or stop that with `null`. */
+  setLinkAccess(id: string, role: GroupRole | null): Promise<void>;
   /** Cheap change check. Rejects if the file is gone or access was revoked. */
   version(id: string): Promise<string>;
   download(id: string): Promise<unknown>;
   update(id: string, content: unknown): Promise<{ version: string }>;
 }
+
+/** `reader` can only view the file; `writer` can also change it. */
+export type GroupRole = 'reader' | 'writer';
+
+/** Who may open a new schedule-only group: anyone with the link, or only the listed Google accounts. */
+export type GroupAccess = { kind: 'link' } | { kind: 'accounts'; emails: readonly string[] };
 
 type GroupDoc = RecordDoc<GroupRecord>;
 
@@ -35,6 +47,7 @@ export interface GroupPreview {
   description?: string;
   maxMembers?: number;
   track: TrackTemplate;
+  mode: GroupMode;
   memberCount: number;
 }
 
@@ -60,10 +73,16 @@ export interface GroupView {
   description?: string;
   maxMembers?: number;
   track: TrackTemplate;
+  mode: GroupMode;
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
   error?: string;
+}
+
+function isSchedule(doc: GroupDoc): boolean {
+  const meta = doc.records.meta;
+  return meta?.kind === 'meta' && meta.mode === 'schedule';
 }
 
 function memberKey(memberId: string): string {
@@ -154,7 +173,7 @@ export class GroupManager {
       if (!cached || meta?.kind !== 'meta') continue;
       const members: MemberView[] = [];
       for (const [key, rec] of Object.entries(cached.doc.records)) {
-        if (rec.kind !== 'member' || rec.left) continue;
+        if (meta.mode === 'schedule' || rec.kind !== 'member' || rec.left) continue;
         const memberId = key.slice('member:'.length);
         members.push({
           memberId,
@@ -164,7 +183,7 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, role: m.role, driveFileId: m.driveFileId, members, error: cached.error });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, role: m.role, driveFileId: m.driveFileId, members, error: cached.error });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -177,9 +196,17 @@ export class GroupManager {
     trackId: string;
     description?: string;
     maxMembers?: number;
+    /** `schedule`: the file holds only the plan and members keep their progress private. Default `progress`. */
+    mode?: GroupMode;
+    /** Who may open a schedule-only group. Without it the file is shared with nobody yet. */
+    access?: GroupAccess;
+    /** The text of the email Drive sends to each listed account, given the new file's id. */
+    inviteMessage?: (fileId: string) => string;
   }): Promise<string> {
     const track = this.repo.track(input.trackId);
     if (!track) throw new Error('Track not found');
+    const mode = input.mode ?? 'progress';
+    if (input.access && mode !== 'schedule') throw new Error('Access options are only available for schedule-only groups');
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
     const meta: GroupMeta = {
@@ -187,18 +214,26 @@ export class GroupManager {
       id,
       name: input.name.trim(),
       ...(input.description?.trim() ? { description: input.description.trim() } : {}),
-      ...(input.maxMembers ? { maxMembers: input.maxMembers } : {}),
+      // Nobody joins a schedule-only group in a way the file can count, so a size limit means nothing there.
+      ...(mode === 'progress' && input.maxMembers ? { maxMembers: input.maxMembers } : {}),
       track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link },
+      mode,
       hlc: this.repo.clock.tick(),
     };
-    const doc = parseGroupDoc({
-      schemaVersion: SCHEMA_VERSION,
-      records: { meta, [memberKey(memberId)]: this.projection(input.displayName, input.trackId) },
-    });
+    const records: Record<string, GroupRecord> = { meta };
+    if (mode === 'progress') records[memberKey(memberId)] = { ...this.projection(input.displayName, input.trackId) };
+    const doc = parseGroupDoc({ schemaVersion: mode === 'schedule' ? GROUP_SCHEMA_VERSION : SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false });
     await this.setCache(id, { doc, version: file.version });
+    // The group exists from here on, so a failure while sharing leaves it in place for the owner to retry.
+    if (input.access) await this.applyAccess(file.id, input.access, input.inviteMessage?.(file.id) ?? '');
     return id;
+  }
+
+  private async applyAccess(fileId: string, access: GroupAccess, message: string): Promise<void> {
+    if (access.kind === 'link') return this.files.setLinkAccess(fileId, 'reader');
+    for (const email of access.emails) await this.files.share(fileId, email, 'reader', message);
   }
 
   /** Read a group file before joining, to show what is being joined. */
@@ -213,6 +248,7 @@ export class GroupManager {
       description: meta.description,
       maxMembers: meta.maxMembers,
       track: meta.track,
+      mode: meta.mode,
       memberCount,
     };
   }
@@ -222,9 +258,9 @@ export class GroupManager {
     const info = await this.peek(input.fileId);
     const existing = this.repo.memberships()[info.id];
     const rejoining = existing !== undefined && !existing.left;
-    if (!rejoining && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
+    if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
     const trackId = input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id;
-    await this.repo.setSetting('displayName', input.displayName);
+    if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
     await this.repo.saveMembership(info.id, {
       driveFileId: input.fileId,
       // Rejoining keeps the same section instead of creating a second one.
@@ -292,12 +328,17 @@ export class GroupManager {
 
   private async syncGroup(id: string, m: Membership): Promise<void> {
     const cached = this.cache.get(id);
+    const version = await this.files.version(m.driveFileId);
+    // A schedule-only group is read, never written: members keep their progress to themselves.
+    if (cached && isSchedule(cached.doc) && cached.version === version) {
+      if (cached.error) await this.setCache(id, { doc: cached.doc, version });
+      return;
+    }
+
     const displayName = this.repo.setting<string>('displayName', '') || 'Member';
     const mine = this.projection(displayName, m.trackId);
     const key = memberKey(m.memberId);
-
-    const version = await this.files.version(m.driveFileId);
-    if (cached && cached.version === version && sameContent(cached.doc.records[key], mine)) {
+    if (cached && !isSchedule(cached.doc) && cached.version === version && sameContent(cached.doc.records[key], mine)) {
       if (cached.error) await this.setCache(id, { doc: cached.doc, version });
       return;
     }
@@ -305,6 +346,10 @@ export class GroupManager {
     const remote = this.admit(parseGroupDoc(await this.files.download(m.driveFileId)));
     const merged = mergeDocs(cached?.doc ?? { schemaVersion: SCHEMA_VERSION, records: {} }, remote);
     let doc = merged.merged;
+    if (isSchedule(remote)) {
+      await this.setCache(id, { doc, version });
+      return;
+    }
     let mustPush = merged.remoteStale;
 
     // My section is derived from my private progress; whatever the file says, republish the truth.

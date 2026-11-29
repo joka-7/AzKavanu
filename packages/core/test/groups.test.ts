@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { GroupFullError, GroupManager, formatHlc, MemoryGroupFiles, MemoryStore, Repository, type TrackInput } from '../src';
+import {
+  GroupFullError,
+  GroupManager,
+  MemoryGroupFiles,
+  MemoryStore,
+  Repository,
+  SchemaTooNewError,
+  formatHlc,
+  parseGroupDoc,
+  type TrackInput,
+} from '../src';
 
 const TODAY = '2026-11-12';
 const daf: TrackInput = {
@@ -165,5 +175,113 @@ describe('group options', () => {
     const me = dana.groups.groups()[0]!.members[0]!;
     expect(me.lastDays.at(-1)).toEqual({ date: TODAY, done: true });
     expect(me.lastDays.at(-2)!.done).toBeNull();
+  });
+});
+
+describe('schedule-only groups', () => {
+  async function scheduleGroup(extra: Partial<Parameters<GroupManager['createGroup']>[0]> = {}) {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const groupId = await dana.groups.createGroup({ name: 'Morning Daf', displayName: 'Dana', trackId: track.id, mode: 'schedule', ...extra });
+    const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+    return { files, dana, track, groupId, fileId };
+  }
+
+  it('writes only the plan, at a file version old apps refuse', async () => {
+    const { files, fileId } = await scheduleGroup({ maxMembers: 5 });
+    const doc = files.files.get(fileId)!.content as { schemaVersion: number; records: Record<string, { kind: string; mode?: string; maxMembers?: number }> };
+    expect(doc.schemaVersion).toBe(2);
+    expect(Object.keys(doc.records)).toEqual(['meta']);
+    expect(doc.records.meta).toMatchObject({ mode: 'schedule' });
+    expect(doc.records.meta!.maxMembers).toBeUndefined();
+  });
+
+  it('keeps a shared-progress group at the original version with its member section', async () => {
+    const { files, fileId } = await setup();
+    const doc = files.files.get(fileId)!.content as { schemaVersion: number; records: Record<string, { mode?: string }> };
+    expect(doc.schemaVersion).toBe(1);
+    expect(Object.keys(doc.records).sort()).toEqual([expect.stringMatching(/^member:/), 'meta'].sort());
+    expect(doc.records.meta).toMatchObject({ mode: 'progress' });
+  });
+
+  it('lets anyone join without ever writing to the file, whatever the size', async () => {
+    const { files, fileId } = await scheduleGroup({ maxMembers: 2 });
+    const versionBefore = files.files.get(fileId)!.version;
+    for (const name of ['Eli', 'Noa', 'Yoel']) {
+      const member = await user(name, files);
+      expect(await member.groups.peek(fileId)).toMatchObject({ mode: 'schedule', memberCount: 0 });
+      // A schedule-only group has no use for a name, so joining must not overwrite the saved one.
+      await member.groups.joinGroup({ fileId, displayName: '', trackId: null });
+      expect(member.repo.setting('displayName', '')).toBe(name);
+      await member.groups.sync();
+      expect(member.repo.tracks().map((t) => t.title)).toEqual(['Daf Yomi']);
+      expect(member.groups.groups()[0]).toMatchObject({ mode: 'schedule', members: [], role: 'member' });
+    }
+    expect(files.files.get(fileId)!.version).toBe(versionBefore);
+  });
+
+  it('does not touch the file when the owner syncs or a member leaves', async () => {
+    const { files, dana, fileId, groupId } = await scheduleGroup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    const versionBefore = files.files.get(fileId)!.version;
+    await dana.groups.sync();
+    await eli.groups.leaveGroup(groupId);
+    expect(files.files.get(fileId)!.version).toBe(versionBefore);
+    expect(eli.groups.groups()).toEqual([]);
+    expect(dana.groups.groups()[0]).toMatchObject({ mode: 'schedule', role: 'owner', members: [] });
+  });
+
+  it.each([
+    { name: 'link access is view-only', access: { kind: 'link' as const }, link: 'reader', accounts: {} },
+    {
+      name: 'listed accounts get view-only access',
+      access: { kind: 'accounts' as const, emails: ['eli@example.com', 'noa@example.com'] },
+      link: null,
+      accounts: { 'eli@example.com': 'reader', 'noa@example.com': 'reader' },
+    },
+    { name: 'no access given shares with nobody yet', access: undefined, link: null, accounts: {} },
+  ])('$name', async ({ access, link, accounts }) => {
+    const { files, fileId } = await scheduleGroup({ ...(access ? { access } : {}), inviteMessage: (id) => `Join: ${id}` });
+    expect(files.access(fileId)).toEqual({ link, accounts });
+    if (access?.kind === 'accounts') expect(files.shares.map((s) => s.message)).toEqual([`Join: ${fileId}`, `Join: ${fileId}`]);
+  });
+
+  it('refuses access options on a shared-progress group until they are supported there', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    await expect(
+      dana.groups.createGroup({ name: 'Morning Daf', displayName: 'Dana', trackId: track.id, mode: 'progress', access: { kind: 'link' } }),
+    ).rejects.toThrow(/schedule-only/);
+    expect(files.files.size).toBe(0);
+  });
+});
+
+describe('group document versions', () => {
+  const doc = (schemaVersion: number, meta: Record<string, unknown> = {}) => ({
+    schemaVersion,
+    records: {
+      meta: {
+        kind: 'meta',
+        id: 'g_1',
+        name: 'Group',
+        track: { title: 'Daf', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' } },
+        hlc: formatHlc(1, 0, 'n'),
+        ...meta,
+      },
+    },
+  });
+
+  it.each([
+    { name: 'a version 1 file without a mode is a shared-progress group', raw: doc(1), mode: 'progress' },
+    { name: 'a version 2 file keeps its schedule-only mode', raw: doc(2, { mode: 'schedule' }), mode: 'schedule' },
+  ])('$name', ({ raw, mode }) => {
+    expect(parseGroupDoc(raw).records.meta).toMatchObject({ mode });
+  });
+
+  it('refuses a file newer than this client understands', () => {
+    expect(() => parseGroupDoc(doc(3))).toThrow(SchemaTooNewError);
   });
 });

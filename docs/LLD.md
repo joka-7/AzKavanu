@@ -113,7 +113,24 @@ projection of the chosen track's last `GROUP_WINDOW_DAYS` = 60 days), checks the
 `version`, and downloads, merges and uploads only when the file or the section changed. A
 failing group keeps its cached view with an `error`. `createGroup`, `peek`, `joinGroup`
 (throws `GroupFullError` past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the
-user actions. Sharing is Drive permissions, by email, managed in `GoogleGroupFiles`.
+user actions. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+`GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
+(anyone with the link, or `null` to stop).
+
+A group has a `mode` in its `meta` record, chosen at creation (`createGroup({ mode })`, default
+`progress`):
+
+| Mode | File holds | Members write | Sharing | File version |
+|---|---|---|---|---|
+| `schedule` | `meta` only | nothing; `syncGroup` only pulls | link or listed accounts, as `reader` (`createGroup({ access })`) | `GROUP_SCHEMA_VERSION` = 2 |
+| `progress` | `meta` plus a `member:` section each | their own section | named accounts, as `writer` | `SCHEMA_VERSION` = 1 |
+
+A schedule-only file has its own version so that an app which predates it throws
+`SchemaTooNewError` instead of trying to write a member section into it, while version 1 files
+(every group made before the mode existed, which parse as `progress`) stay readable everywhere.
+In a schedule-only group a size limit and a display name mean nothing, so `createGroup` drops
+`maxMembers` and `joinGroup` neither checks the limit nor saves the name. `access` is accepted
+only for `schedule`; `createGroup` throws for `progress`.
 
 ## Duplicate tracks (`dedupe.ts`)
 
