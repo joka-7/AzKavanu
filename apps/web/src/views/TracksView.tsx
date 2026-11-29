@@ -232,6 +232,7 @@ export function TracksView() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mergeError, setMergeError] = useState<string | null>(null);
+  const todayIso = toISODate(new Date());
   const duplicateCount = findDuplicateTracks(repo).reduce((n, set) => n + set.extras.length, 0);
   const dayNames = weekdayNames(locale);
 
@@ -729,7 +730,10 @@ export function TracksView() {
   return (
     <section className="card">
       <div className="list-head">
-        <h2>{t.navTracks}</h2>
+        <div className="title-with-chip">
+          <h2>{t.navTracks}</h2>
+          {tracks.length > 0 && <span className="chip">{t.activeTracks(tracks.length)}</span>}
+        </div>
         <button className="btn primary" onClick={() => setPicking(true)}>
           {t.newTrack}
         </button>
@@ -747,17 +751,30 @@ export function TracksView() {
         <p className="empty">{t.noTracksYet}</p>
       ) : (
         <ul className="track-list">
-          {tracks.map((tr) => (
-            <li key={tr.id} style={{ '--track': tr.color } as React.CSSProperties}>
-              <div className="track-text">
-                <span className="session-title">{tr.title}</span>
-                <span className="muted">{describeSchedule(tr.schedule, t, cycles, locale)}</span>
-              </div>
-              <button className="btn" onClick={() => setDraft(toDraft(tr))}>
-                {t.edit}
-              </button>
-            </li>
-          ))}
+          {tracks.map((tr) => {
+            const current = repo.session(tr, todayIso);
+            const times = tr.reminders.map((r) => r.time).sort().join(', ');
+            return (
+              <li key={tr.id} style={{ '--track': tr.color } as React.CSSProperties}>
+                <div className="track-text">
+                  <span className="session-title">{tr.title}</span>
+                  <span className="muted">{describeSchedule(tr.schedule, t, cycles, locale)}</span>
+                  {current && (
+                    <span className="current-unit">
+                      <span className="eyebrow">{t.currentUnit}</span>
+                      <span className="unit">{(locale === 'he' && current.labelHe) || current.label}</span>
+                    </span>
+                  )}
+                  {times && <span className="chip">{t.reminderChip(times)}</span>}
+                </div>
+                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(toDraft(tr))}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+                  </svg>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
