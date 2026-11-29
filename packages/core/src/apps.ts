@@ -8,6 +8,7 @@ export const APP_BASE = {
 
 export type AppRef =
   | { kind: 'talmud'; /** Hebrew tractate name as the Talmud app spells it. */ tractate: string; daf: number; amud: 'a' | 'b' }
+  | { kind: 'mishnah'; /** Hebrew tractate name as the Talmud app spells it for the Mishnah, with its "משנה " prefix. */ tractate: string; chapter: number }
   | { kind: 'tanakh'; /** Hebrew book name as the Tanakh app spells it. */ book: string; chapter: number };
 
 export interface AppLink {
@@ -22,6 +23,19 @@ export const SHAS_TRACTATES: ReadonlySet<string> = new Set([
   'מכות', 'שבועות', 'עבודה זרה', 'הוריות', 'זבחים', 'מנחות', 'חולין', 'בכורות', 'ערכין', 'תמורה', 'כריתות', 'מעילה',
   'תמיד', 'נדה',
 ]);
+
+/** The 63 tractates of the Mishnah that the Talmud app contains, as it spells them (without the "משנה " it puts in front). */
+const MISHNAH_TRACTATES: ReadonlySet<string> = new Set([
+  'ברכות', 'פאה', 'דמאי', 'כלאים', 'שביעית', 'תרומות', 'מעשרות', 'מעשר שני', 'חלה', 'ערלה', 'ביכורים', 'שבת',
+  'עירובין', 'פסחים', 'שקלים', 'יומא', 'סוכה', 'ביצה', 'ראש השנה', 'תענית', 'מגילה', 'מועד קטן', 'חגיגה', 'יבמות',
+  'כתובות', 'נדרים', 'נזיר', 'סוטה', 'גיטין', 'קידושין', 'בבא קמא', 'בבא מציעא', 'בבא בתרא', 'סנהדרין', 'מכות',
+  'שבועות', 'עדיות', 'עבודה זרה', 'אבות', 'הוריות', 'זבחים', 'מנחות', 'חולין', 'בכורות', 'ערכין', 'תמורה', 'כריתות',
+  'מעילה', 'תמיד', 'מדות', 'קינים', 'כלים', 'אהלות', 'נגעים', 'פרה', 'טהרות', 'מקואות', 'נדה', 'מכשירין', 'זבים',
+  'טבול יום', 'ידים', 'עוקצים',
+]);
+
+/** Where the calendar library's Hebrew spelling differs from the Talmud app's, once vowel marks are removed. */
+const MISHNAH_SPELLING: Record<string, string> = { 'מקוואות': 'מקואות' };
 
 /** Calendar-library (English) book names → the Hebrew names the Tanakh app uses. */
 const TANAKH_BOOKS: Record<string, string> = {
@@ -58,6 +72,12 @@ export function talmudRef(hebrewTractate: string, daf: number, amud: 'a' | 'b' =
   return SHAS_TRACTATES.has(hebrewTractate) && Number.isInteger(daf) && daf >= 2 ? { kind: 'talmud', tractate: hebrewTractate, daf, amud } : null;
 }
 
+export function mishnahRef(hebrewTractate: string, chapter: number): AppRef | null {
+  const plain = hebrewTractate.replace(/[\u0591-\u05C7]/g, ''); // the library adds vowel marks to a few names
+  const name = MISHNAH_SPELLING[plain] ?? plain;
+  return MISHNAH_TRACTATES.has(name) && Number.isInteger(chapter) && chapter >= 1 ? { kind: 'mishnah', tractate: `משנה ${name}`, chapter } : null;
+}
+
 export function tanakhRef(englishBook: string, chapter: number): AppRef | null {
   const book = TANAKH_BOOKS[englishBook];
   return book && Number.isInteger(chapter) && chapter >= 1 ? { kind: 'tanakh', book, chapter } : null;
@@ -86,9 +106,14 @@ export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigi
   const ref = session.appRef;
   if (!ref) return [];
   const from = origin ? `?kavanu=${encodeURIComponent(origin.trackId)}&day=${origin.date}` : '';
-  return ref.kind === 'talmud'
-    ? [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}` }]
-    : [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
+  switch (ref.kind) {
+    case 'talmud':
+      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}` }];
+    case 'mishnah':
+      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}` }];
+    case 'tanakh':
+      return [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
+  }
 }
 
 /** What the apps send back: `#done=<track>&day=<date>`, read when Az Kavanu opens. */

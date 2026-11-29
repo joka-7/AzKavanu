@@ -21,6 +21,17 @@ import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 
 /** Consecutive assigned sessions completed, counting back from today (today may still be open). */
+/** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
+function isSefaria(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false; // a label is not worth breaking the day's card over a malformed template
+  }
+  return ['sefaria.org', 'sefaria.org.il'].some((site) => host === site || host.endsWith(`.${site}`));
+}
+
 function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
   let n = 0;
   for (let i = 0; i < 730; i++) {
@@ -221,37 +232,10 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                     {track.notes && <span className="session-notes">{track.notes}</span>}
                   </div>
 
-                  <div className="session-actions">
+                  <div className="session-side">
                     <button
-                      className={done ? 'btn done-btn on' : 'btn done-btn'}
-                      aria-pressed={done}
-                      aria-label={`${done ? t.doneUndo : t.markDoneBtn}: ${track.title}`}
-                      onClick={() => void repo.setDone(track.id, selected, !done)}
-                    >
-                      {done ? t.doneUndo : t.markDoneBtn}
-                    </button>
-                    {url && (
-                      <a className="btn" href={url} target="_blank" rel="noopener noreferrer">
-                        {t.open}
-                      </a>
-                    )}
-                    {appLinks.map((l) => (
-                      <a key={l.app} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">
-                        {l.app === 'shasRadar' ? t.appShasRadar : t.appOtVaOt}
-                      </a>
-                    ))}
-                    {extra.map((l) => (
-                      <a key={l.label + l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">
-                        {l.label}
-                      </a>
-                    ))}
-                    {!url && (
-                      <button className="btn" aria-expanded={open === 'link'} onClick={() => togglePanel('link')}>
-                        {t.addLink}
-                      </button>
-                    )}
-                    <button
-                      className="btn"
+                      className="more-btn"
+                      aria-label={`${t.moreActions}: ${track.title}`}
                       aria-expanded={moreFor === track.id}
                       aria-controls={`more-${track.id}`}
                       onClick={() => {
@@ -260,8 +244,45 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         setMoreFor(moreFor === track.id ? null : track.id);
                       }}
                     >
-                      {t.moreActions}
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="1.8" />
+                        <circle cx="12" cy="12" r="1.8" />
+                        <circle cx="19" cy="12" r="1.8" />
+                      </svg>
                     </button>
+                    <button
+                      className="done-toggle"
+                      aria-pressed={done}
+                      aria-label={`${done ? t.doneUndo : t.markDoneBtn}: ${track.title}`}
+                      onClick={() => void repo.setDone(track.id, selected, !done)}
+                    >
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  <div className="session-links">
+                    {url && (
+                      <a className="session-link" href={url} target="_blank" rel="noopener noreferrer">
+                        {isSefaria(url) ? t.openInSefaria : t.open}
+                      </a>
+                    )}
+                    {appLinks.map((l) => (
+                      <a key={l.app} className="session-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                        {l.app === 'shasRadar' ? t.openInShasRadar : t.openInOtVaOt}
+                      </a>
+                    ))}
+                    {extra.map((l) => (
+                      <a key={l.label + l.url} className="session-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                        {l.label}
+                      </a>
+                    ))}
+                    {!url && (
+                      <button className="session-link" aria-expanded={open === 'link'} onClick={() => togglePanel('link')}>
+                        {t.addLink}
+                      </button>
+                    )}
                   </div>
 
                   {moreFor === track.id && (

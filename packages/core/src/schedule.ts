@@ -1,6 +1,6 @@
 import { DailyLearning, HDate, HebrewCalendar, ParshaEvent } from '@hebcal/core';
-import { DafPage } from '@hebcal/learning';
-import { parashaRef, talmudRef, tanakhRef, type AppRef } from './apps';
+import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
+import { mishnahRef, parashaRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
 import type { FixedCycle, Recurrence, Schedule, StudyTrack } from './model';
@@ -201,6 +201,12 @@ function appRefFor(cycle: FixedCycle, ev: any): AppRef | null {
         return talmudRef(hebrewTractate(ev.daf.name, ev.daf.blatt), ev.daf.blatt, 'a');
       case 'dirshuAmudYomi':
         return talmudRef(hebrewTractate(ev.amud.name, ev.amud.amud), ev.amud.amud, ev.amud.side === 'b' ? 'b' : 'a');
+      case 'mishnaYomi': {
+        // A day can cross into the next tractate, so name the first mishna alone: "נגעים 4:3-3".
+        const first = ev.mishnaYomi[0];
+        const he: string = new MishnaYomiEvent(ev.date, [first, first]).render('he');
+        return mishnahRef(he.slice(0, he.lastIndexOf(' ')), parseInt(first.v, 10));
+      }
       case 'nachYomi':
         return tanakhRef(ev.k, parseInt(ev.v, 10));
       case '929':
@@ -293,7 +299,12 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
       label: same ? `${a.section} ${range(a.ref, b.ref)}` : `${a.section} ${a.ref} – ${b.section} ${b.ref}`,
       labelHe: same ? `${a.sectionHe} ${range(a.refHe, b.refHe)}` : `${a.sectionHe} ${a.refHe} – ${b.sectionHe} ${b.refHe}`,
       builtinUrl: a.url || undefined,
-      appRef: (s.curriculum === 'talmud' ? talmudRef(a.sectionHe, Number(a.ref), 'a') : null) ?? undefined,
+      appRef:
+        (s.curriculum === 'talmud'
+          ? talmudRef(a.sectionHe, Number(a.ref), 'a')
+          : s.curriculum === 'mishnah'
+            ? mishnahRef(a.sectionHe, parseInt(a.ref, 10)) // a.ref is "chapter:mishna"
+            : null) ?? undefined,
     };
   }
 

@@ -212,14 +212,22 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .row.times { grid-template-columns: repeat(2, minmax(0, 180px)); }
 .extra-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; margin-bottom: 8px; }
 .session-time { font-size: 0.85rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; align-self: flex-start; }
-.session-links { display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 480px) { .extra-link { grid-template-columns: minmax(0, 1fr); } }
 
 /* Day actions */
 .session { flex-wrap: wrap; }
 .session-text { flex: 1 1 200px; }
 .session-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
-.done-btn.on { background: var(--track); border-color: var(--track); color: #fff; font-weight: 600; }
+/* Card controls: a large check at the end, an icon-only overflow, and links that read as links, not buttons. */
+.session { align-items: flex-start; }
+.session-side { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.more-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.more-btn:hover, .more-btn[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
+.done-toggle { width: 48px; height: 48px; display: grid; place-items: center; border: 2px solid var(--track); border-radius: 14px; background: transparent; color: transparent; cursor: pointer; transition: background 0.12s; }
+.done-toggle[aria-pressed='true'] { background: var(--track); color: #fff; }
+.session-links { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.session-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.session-link:hover { text-decoration: underline; }
 .session-panel { flex-basis: 100%; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .actions.tight { margin-top: 2px; }
 .track-list li { flex-wrap: wrap; }
