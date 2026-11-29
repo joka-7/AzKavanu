@@ -249,6 +249,7 @@ AzKavanu/
 │       │   │   ├── googleDrive.ts                # DrivePort over the Drive REST API, confined to the app-data folder
 │       │   │   ├── googleGroupFiles.ts           # Shared group files in the visible Kavanu folder, and their permissions
 │       │   │   ├── idbStore.ts                   # LocalStorePort over one IndexedDB object store
+│       │   │   ├── install.ts
 │       │   │   ├── nativeGoogleAuth.ts           # Android: Drive tokens from the OS through @joka-07/capacitor-auth
 │       │   │   ├── notifications.ts              # Reminder schedulers: timers in the browser, local notifications on Android
 │       │   │   ├── picker.ts                     # Google Picker: the one explicit grant needed to join someone else's group
