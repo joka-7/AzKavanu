@@ -147,7 +147,7 @@ explains both permissions before connecting.
 
 | Source | Platform | Behaviour |
 |---|---|---|
-| `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, in memory only, renewed silently when Google allows it. Connecting asks for `drive.appdata` and `drive.file`; a silent renewal asks only for what was granted. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
+| `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, held in memory and in `sessionStorage` (restored after a reload while still valid). A background call (`getAccessToken(false)`) never opens Google's popup: without a valid token it throws `AuthRequiredError` and the app shows its reconnect state. Connecting, a user gesture, asks for `drive.appdata` and `drive.file`. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
 | `NativeGoogleAuth` | Android | `@joka-07/capacitor-auth` over Credential Manager, asking for `drive.appdata`, `drive.file`, `email` and `profile` at connect (the sign-in plugin keeps one scope list for every renewal). What was granted is read from Google's tokeninfo for each new token. Android renews a granted token without the user, 5 s before expiry; if the grant was removed, even a silent renewal shows Google's consent screen. Network and token-check failures stay ordinary errors |
 
 Both raise `AuthRequiredError` when Google needs the user again, which becomes

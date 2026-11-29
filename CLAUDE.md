@@ -212,7 +212,7 @@ server of ours that could read it, and there must never be one.
   an adapter in `apps/web/src/platform/`; core tests use the in-memory doubles in `memory.ts`.
 - **Every user-facing string goes through `apps/web/src/i18n.ts`** in English and Hebrew;
   layouts must work right-to-left.
-- Access tokens stay in memory on the web; never write them to storage or logs.
+- On the web the one-hour access token lives in memory and in `sessionStorage` (so a reload keeps sync going); never in `localStorage`, never in logs.
 - **The privacy policy (`apps/web/public/privacy.html`) states what leaves the device.** A change that
   sends data anywhere new, or shows group members anything new, updates it (both languages) in the
   same commit.
