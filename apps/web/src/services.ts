@@ -20,7 +20,8 @@ import { createNotifier, isNative, type Notifier } from './platform/notification
 export type SyncStatus =
   | { state: 'unconfigured' }
   | { state: 'disconnected' }
-  | { state: 'needsReconnect' }
+  /** `reason` is what the sign-in said, for the person to read in Settings. */
+  | { state: 'needsReconnect'; reason?: string }
   | { state: 'syncing' }
   | { state: 'synced'; at: number; report: SyncReport }
   | { state: 'offline' }
@@ -31,6 +32,10 @@ const CONNECTED_FLAG = 'kavanu.driveConnected';
 const ACCOUNT_KEY = 'meta:account';
 const DEBOUNCE_MS = 3000;
 const INTERVAL_MS = 5 * 60_000;
+/** On Android a renewal right after coming back to the app can fail before the screen is ready; one retry after this. */
+const AUTH_RETRY_MS = 4000;
+/** Android has not finished bringing the app forward when the page first becomes visible. */
+const NATIVE_RESUME_DELAY_MS = 1500;
 
 /** Owns Drive connection state and decides when to run the sync engine. */
 export class SyncController {
@@ -45,6 +50,7 @@ export class SyncController {
   /** Drive permission id of the connected account, once known. */
   accountId: string | null = null;
   private debounce: number | undefined;
+  private running = false;
   private lastRevisionSynced = -1;
 
   constructor(
@@ -62,12 +68,13 @@ export class SyncController {
     this.engine = new SyncEngine(repo, this.drive, store);
     this.groupFiles = new GoogleGroupFiles(token);
     this.groups = new GroupManager(repo, store, this.groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()));
-    this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'needsReconnect' : 'disconnected' };
+    // A connected app renews its sign-in at startup, so say "syncing", not "needs reconnect", until that fails.
+    this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'syncing' : 'disconnected' };
 
     repo.subscribe(() => this.schedule());
     window.addEventListener('online', () => void this.syncNow());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void this.syncNow();
+      if (document.visibilityState === 'visible') window.setTimeout(() => void this.syncNow(), isNative ? NATIVE_RESUME_DELAY_MS : 0);
     });
     window.setInterval(() => void this.syncNow(), INTERVAL_MS);
   }
@@ -115,10 +122,20 @@ export class SyncController {
   }
 
   async syncNow(): Promise<void> {
-    if (!this.engine || !this.drive || !this.connected || this.status.state === 'syncing') return;
+    if (!this.engine || !this.drive || !this.connected || this.running) return;
     if (this.status.state === 'accountMismatch') return;
     if (!navigator.onLine) return this.set({ state: 'offline' });
+    this.running = true;
     this.set({ state: 'syncing' });
+    try {
+      await this.attempt(isNative);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async attempt(retryOnAuth: boolean): Promise<void> {
+    if (!this.engine || !this.drive) return;
     try {
       const account = await this.drive.accountId();
       const bound = await this.store.get<string>(ACCOUNT_KEY);
@@ -134,8 +151,12 @@ export class SyncController {
       if (this.repo.getRevision() !== this.lastRevisionSynced) this.schedule();
     } catch (err) {
       if (err instanceof AuthRequiredError) {
+        if (retryOnAuth) {
+          await new Promise((resolve) => window.setTimeout(resolve, AUTH_RETRY_MS));
+          return this.attempt(false);
+        }
         this.auth?.invalidate();
-        this.set({ state: 'needsReconnect' });
+        this.set({ state: 'needsReconnect', ...(err.message ? { reason: err.message } : {}) });
       } else {
         this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
       }

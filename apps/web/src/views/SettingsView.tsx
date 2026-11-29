@@ -98,6 +98,7 @@ export function SettingsView() {
             {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}
           </p>
         )}
+        {status.state === 'needsReconnect' && status.reason && <p className="muted small">{t.driveReason(status.reason)}</p>}
         {(status.state === 'disconnected' || status.state === 'needsReconnect') && (
           <p className="muted small">{t.driveConnectExplain}</p>
         )}
