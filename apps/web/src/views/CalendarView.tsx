@@ -142,7 +142,6 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
     toLocalDate(selected),
   );
   const hebrewText = locale === 'he' ? selectedHd.renderGematriya(true) : selectedHd.render('en');
-  const selectedTitle = `${weekday}, ${hebrew ? hebrewText : gregorianText}`;
   const selectedOther = hebrew ? gregorianText : hebrewText;
   const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', false)) ?? [])
     .map((ev) => ev.render(locale === 'he' ? 'he' : 'en'))
@@ -165,24 +164,31 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   return (
     <div className="calendar-layout">
       <section className="card day" aria-labelledby="day-title">
-        <div className="day-head">
-          <div>
-            <h2 id="day-title">{selected === today ? `${t.today} · ${selectedTitle}` : selectedTitle}</h2>
-            <p className="muted">{selectedOther}</p>
-            {holidays && <p className="holiday">{holidays}</p>}
-          </div>
-          <div className="day-side">
-            <div className="month-nav">
-              <button className="btn icon" aria-label={t.prevDay} onClick={() => moveDay(-1)}>
-                <span className="chev prev" aria-hidden="true" />
-              </button>
-              <button className="btn icon" aria-label={t.nextDay} onClick={() => moveDay(1)}>
-                <span className="chev next" aria-hidden="true" />
-              </button>
-            </div>
-            {assigned.length > 0 && <span className="count">{t.doneOf(doneCount, assigned.length)}</span>}
-          </div>
+        <div className="day-nav">
+          <button className="btn icon" aria-label={t.prevDay} onClick={() => moveDay(-1)}>
+            <span className="chev prev" aria-hidden="true" />
+          </button>
+          <button className="btn icon" aria-label={t.nextDay} onClick={() => moveDay(1)}>
+            <span className="chev next" aria-hidden="true" />
+          </button>
+          {selected !== today && (
+            <button className="pill" onClick={goToday}>
+              {t.today}
+            </button>
+          )}
         </div>
+        <p className="eyebrow">{selected === today ? `${t.today} · ${weekday}` : weekday}</p>
+        <h2 id="day-title" className="day-date">
+          {hebrew ? hebrewText : gregorianText}
+        </h2>
+        <p className="day-sub">{selectedOther}</p>
+        {holidays && <p className="holiday">{holidays}</p>}
+        {tracks.length > 0 && (
+          <div className="study-head">
+            <h3>{t.dayStudy}</h3>
+            {assigned.length > 0 && <span className="chip">{t.doneOf(doneCount, assigned.length)}</span>}
+          </div>
+        )}
 
         {tracks.length === 0 ? (
           <div className="empty">
@@ -408,28 +414,32 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
             <h2>{month.title}</h2>
             <p className="muted small">{month.subtitle}</p>
           </div>
-          <div className="month-nav">
-            {monthOpen && (
-              <>
-                <button className="btn" onClick={() => void repo.setSetting('calendar', hebrew ? 'gregorian' : 'hebrew')}>
-                  {hebrew ? t.calGregorian : t.calHebrew}
-                </button>
-                <button className="btn" onClick={goToday}>
-                  {t.today}
-                </button>
-                <button className="btn icon" aria-label={t.prevMonth} onClick={() => setAnchor(addDays(month.first, -1))}>
-                  <span className="chev prev" aria-hidden="true" />
-                </button>
-                <button className="btn icon" aria-label={t.nextMonth} onClick={() => setAnchor(addDays(month.last, 1))}>
-                  <span className="chev next" aria-hidden="true" />
-                </button>
-              </>
-            )}
-            <button className="btn" aria-expanded={monthOpen} aria-controls="month-grid" onClick={toggleMonth}>
-              {monthOpen ? t.hideMonth : t.showMonth}
-            </button>
-          </div>
+          <button className="session-link" aria-expanded={monthOpen} aria-controls="month-grid" onClick={toggleMonth}>
+            {monthOpen ? t.hideMonth : t.showMonth}
+          </button>
         </div>
+        {monthOpen && (
+          <div className="month-controls">
+            <div className="segmented" role="group" aria-label={t.calendarKind}>
+              {(['hebrew', 'gregorian'] as const).map((kind) => (
+                <button key={kind} aria-pressed={hebrew === (kind === 'hebrew')} onClick={() => void repo.setSetting('calendar', kind)}>
+                  {kind === 'hebrew' ? t.calHebrew : t.calGregorian}
+                </button>
+              ))}
+            </div>
+            <div className="month-nav">
+              <button className="btn icon" aria-label={t.prevMonth} onClick={() => setAnchor(addDays(month.first, -1))}>
+                <span className="chev prev" aria-hidden="true" />
+              </button>
+              <button className="pill" onClick={goToday}>
+                {t.today}
+              </button>
+              <button className="btn icon" aria-label={t.nextMonth} onClick={() => setAnchor(addDays(month.last, 1))}>
+                <span className="chev next" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
         <div className="grid" role="grid" id="month-grid" hidden={!monthOpen}>
           {weekdayNames.map((w) => (
             <div key={w} className="weekday" role="columnheader">
