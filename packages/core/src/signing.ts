@@ -1,3 +1,4 @@
+/** Signing of shared group records: the GroupSigner port, its Web Crypto implementation and canonical JSON. */
 import type { LocalStorePort } from './ports';
 
 /** Signs and checks the records of a shared group file; one key per member id on this device. */
