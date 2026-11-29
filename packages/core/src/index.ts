@@ -15,4 +15,5 @@ export * from './signing';
 export * from './groups';
 export * from './ics';
 export * from './apps';
+export * from './locale';
 export * from './calendarEvent';

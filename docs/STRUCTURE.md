@@ -315,6 +315,7 @@ AzKavanu/
 │       │   ├── ics.ts                            # ICalendar (.ics) text: escaping, line folding, events
 │       │   ├── index.ts                          # Public exports of @kavanu/core
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
+│       │   ├── locale.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
@@ -327,6 +328,7 @@ AzKavanu/
 │       │   ├── core.test.ts
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
+│       │   ├── locale.test.ts
 │       │   ├── signing.test.ts
 │       │   └── sync.test.ts
 │       ├── package.json

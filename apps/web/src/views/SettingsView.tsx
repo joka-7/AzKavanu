@@ -1,4 +1,4 @@
-import { APP_BASE } from '@kavanu/core';
+import { APP_BASE, defaultsForLanguage } from '@kavanu/core';
 import { useEffect, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import type { Locale } from '../i18n';
@@ -176,7 +176,7 @@ export function SettingsView() {
               <input
                 type="radio"
                 name="israel"
-                checked={repo.setting('israel', false) === il}
+                checked={repo.setting('israel', defaultsForLanguage(navigator.language).israel) === il}
                 onChange={() => void repo.setSetting('israel', il)}
               />
               <span>{il ? t.israel : t.diaspora}</span>

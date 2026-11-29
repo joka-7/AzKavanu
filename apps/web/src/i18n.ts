@@ -1,4 +1,4 @@
-import type { FixedCycle } from '@kavanu/core';
+import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
 
 export type Locale = 'en' | 'he';
 
@@ -748,5 +748,5 @@ export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
 };
 
 export function defaultLocale(): Locale {
-  return navigator.language.toLowerCase().startsWith('he') ? 'he' : 'en';
+  return defaultsForLanguage(navigator.language).locale;
 }

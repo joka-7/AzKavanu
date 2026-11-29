@@ -2,6 +2,7 @@ import { HDate, HebrewCalendar, gematriya } from '@hebcal/core';
 import {
   addDays,
   dayOfWeek,
+  defaultsForLanguage,
   parseISODate,
   occurrence,
   periodProgress,
@@ -147,7 +148,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   );
   const hebrewText = locale === 'he' ? selectedHd.renderGematriya(true) : selectedHd.render('en');
   const selectedOther = hebrew ? gregorianText : hebrewText;
-  const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', false)) ?? [])
+  const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', defaultsForLanguage(navigator.language).israel)) ?? [])
     .map((ev) => ev.render(locale === 'he' ? 'he' : 'en'))
     .join(' · ');
 
