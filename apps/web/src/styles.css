@@ -157,6 +157,7 @@ input:not([type='checkbox']):not([type='radio']), select {
 
 /* Groups */
 .stack.wide { max-width: 720px; }
+.stack.tight { gap: 6px; max-width: none; }
 .group { border-top: 4px solid var(--track); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--track) 22%, var(--surface)); color: var(--text); font-size: 0.8rem; font-weight: 700; }
 .member-who { display: flex; align-items: center; gap: 10px; min-width: 0; }

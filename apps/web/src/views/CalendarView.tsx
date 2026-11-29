@@ -19,6 +19,7 @@ import { downloadCalendarFile } from '../calendarFile';
 import { useLocale, useRepo, useServices } from '../context';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
+import { WeekdayPicker } from './WeekdayPicker';
 
 /** Consecutive assigned sessions completed, counting back from today (today may still be open). */
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
@@ -101,6 +102,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   const [linkText, setLinkText] = useState('');
   const [reminderTime, setReminderTime] = useState('20:00');
   const [reminderOnlyIfNotDone, setReminderOnlyIfNotDone] = useState(true);
+  const [reminderDays, setReminderDays] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   // Whether the month grid is shown; a per-device preference, so it is kept in this browser only.
   const [monthOpen, setMonthOpen] = useState(() => {
@@ -379,7 +381,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       onSubmit={(e) => {
                         e.preventDefault();
                         // The reminder planner re-runs on every change, so the new reminder is scheduled right away.
-                        void repo.addReminder(track.id, reminderTime, reminderOnlyIfNotDone).then(() => setMessage(t.reminderSaved(reminderTime)));
+                        void repo.addReminder(track.id, reminderTime, reminderOnlyIfNotDone, reminderDays).then(() => setMessage(t.reminderSaved(reminderTime)));
                       }}
                     >
                       <strong>{t.remindMe}</strong>
@@ -396,6 +398,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         />{' '}
                         {t.onlyIfNotDone}
                       </label>
+                      <WeekdayPicker selected={reminderDays} onChange={setReminderDays} />
                       {!notifier.background && <span className="muted small">{t.browserReminderNote}</span>}
                       {message && <span role="status">{message}</span>}
                       <div className="actions tight">

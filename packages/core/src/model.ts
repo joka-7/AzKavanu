@@ -91,6 +91,8 @@ export const reminderRuleSchema = z.object({
   id: z.string(),
   time: timeOfDay,
   onlyIfNotDone: z.boolean(),
+  /** Days of the week (0 = Sunday) the reminder is limited to; absent or empty means every scheduled day. */
+  days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
 });
 export type ReminderRule = z.infer<typeof reminderRuleSchema>;
 

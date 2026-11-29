@@ -189,6 +189,33 @@ describe('planReminders', () => {
     expect(plan).toHaveLength(2);
   });
 
+  describe('on chosen weekdays', () => {
+    // Daf Yomi runs every day; 1 Nov 2026 is a Sunday.
+    const daily = (days?: number[]): StudyTrack => ({ ...daf, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: true, ...(days ? { days } : {}) }] });
+    const morning = toLocalDate('2026-11-01', 8, 0);
+    const dates = (plan: { date: string }[]) => plan.map((n) => n.date);
+
+    it.each([
+      { name: 'no weekdays means every scheduled day', days: undefined, expected: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'] },
+      { name: 'an empty list also means every day', days: [], expected: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'] },
+      { name: 'Sunday and Tuesday only', days: [0, 2], expected: ['2026-11-01', '2026-11-03'] },
+      { name: 'Saturday only', days: [6], expected: ['2026-11-07'] },
+    ])('$name', ({ days, expected }) => {
+      expect(dates(planReminders([daily(days)], () => ({}), morning, { windowDays: 7 }))).toEqual(expected);
+    });
+
+    it('still stays quiet on a chosen weekday once the day is done', () => {
+      const plan = planReminders([daily([0, 2])], () => ({ doneDates: ['2026-11-03'] }), morning, { windowDays: 7 });
+      expect(dates(plan)).toEqual(['2026-11-01']);
+    });
+
+    it('never fires on a chosen weekday the track does not run', () => {
+      // `history` runs Sunday, Tuesday and Thursday.
+      const t: StudyTrack = { ...history, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: false, days: [1, 3] }] };
+      expect(planReminders([t], () => ({}), morning, { windowDays: 14 })).toEqual([]);
+    });
+  });
+
   it('addDays crosses month ends', () => {
     expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');

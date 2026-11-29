@@ -1,4 +1,4 @@
-import { addDays, toISODate, toLocalDate } from './dates';
+import { addDays, dayOfWeek, toISODate, toLocalDate } from './dates';
 import { resolveLink } from './links';
 import type { StudyTrack } from './model';
 import { isDoneOn, periodProgress, sessionOn, type ScheduleContext } from './schedule';
@@ -47,6 +47,7 @@ export function planReminders(
       const done = isDoneOn(ctx.doneDates, date);
       for (const rule of track.reminders) {
         if (rule.onlyIfNotDone && done) continue;
+        if (rule.days?.length && !rule.days.includes(dayOfWeek(date))) continue;
         const [h, m] = rule.time.split(':').map(Number);
         const fireAt = toLocalDate(date, h, m).getTime();
         if (fireAt <= now.getTime()) continue;
