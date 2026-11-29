@@ -50,6 +50,8 @@ export interface GroupPreview {
   maxMembers?: number;
   track: TrackTemplate;
   mode: GroupMode;
+  /** The owner's public key, for a signed group; an invitation carries it so a joiner can check it. */
+  ownerKey?: string;
   /** The file's entries are signed, so a joiner sees only those whose signature checks. */
   signed: boolean;
   memberCount: number;
@@ -86,6 +88,8 @@ export interface GroupView {
   access?: GroupMeta['access'];
   /** Shared-progress groups: entries are signed, so another member's change to one is ignored. */
   signed: boolean;
+  /** For a signed group, the owner's key that invitations carry. */
+  ownerKey?: string;
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
@@ -105,7 +109,8 @@ function memberKey(memberId: string): string {
 /** A shared-progress group made since entries were signed names the owner's public key in its group record. */
 function isSigned(doc: GroupDoc): boolean {
   const meta = doc.records.meta;
-  return meta?.kind === 'meta' && meta.pub !== undefined;
+  // A shared-progress file at the signed version counts as signed even if its key was stripped.
+  return meta?.kind === 'meta' && (meta.pub !== undefined || (meta.mode === 'progress' && doc.schemaVersion >= GROUP_SCHEMA_VERSION));
 }
 
 /** What a record's signature covers: the group, the record's place in the file and everything in it but the signature. */
@@ -152,6 +157,13 @@ export class GroupFullError extends Error {
 export class SigningKeyMissingError extends Error {
   constructor() {
     super('This device has no signing key for your section of this group');
+  }
+}
+
+/** The link points at a different file than the group this member is already in. */
+export class GroupFileChangedError extends Error {
+  constructor() {
+    super('This link is for a different file than the group you are already in');
   }
 }
 
@@ -223,7 +235,7 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}) });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -240,8 +252,8 @@ export class GroupManager {
     mode?: GroupMode;
     /** Who may open the group: view-only in a schedule-only group, able to edit in a shared-progress one. Without it the file is shared with nobody yet. */
     access?: GroupAccess;
-    /** The text of the email Drive sends to each listed account, given the new file's id. */
-    inviteMessage?: (fileId: string) => string;
+    /** The text of the email Drive sends to each listed account, given the new file's id and, for a signed group, the owner's key. */
+    inviteMessage?: (fileId: string, ownerKey?: string) => string;
   }): Promise<string> {
     const track = this.repo.track(input.trackId);
     if (!track) throw new Error('Track not found');
@@ -261,18 +273,20 @@ export class GroupManager {
       hlc: this.repo.clock.tick(),
     };
     const records: Record<string, GroupRecord> = { meta };
+    let ownerKey: string | undefined;
     if (mode === 'progress') {
       // Members' progress is in the file, so every record is signed and the owner's key is pinned in the group record.
       const pub = await this.signer.publicKey(memberId);
+      ownerKey = pub;
       records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, pub });
       records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId), pub });
     }
     const doc = parseGroupDoc({ schemaVersion: mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
-    await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false });
+    await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
     // The group exists from here on, so a failure while sharing leaves it in place for the owner to retry.
-    if (input.access) await this.applyAccess(file.id, input.access, mode === 'schedule' ? 'reader' : 'writer', input.inviteMessage?.(file.id) ?? '');
+    if (input.access) await this.applyAccess(file.id, input.access, mode === 'schedule' ? 'reader' : 'writer', input.inviteMessage?.(file.id, ownerKey) ?? '');
     return id;
   }
 
@@ -281,13 +295,18 @@ export class GroupManager {
     for (const email of access.emails) await this.files.share(fileId, email, role, message);
   }
 
-  /** Read a group file before joining, to show what is being joined. */
-  async peek(fileId: string): Promise<GroupPreview> {
+  /**
+   * Read a group file before joining, to show what is being joined. With the owner's key from
+   * the invitation the file must be signed by exactly that key, so a member cannot make it
+   * pass for unsigned or swap in another owner.
+   */
+  async peek(fileId: string, ownerKey?: string): Promise<GroupPreview> {
     const doc = parseGroupDoc(await this.files.download(fileId));
     const meta = doc.records.meta;
     if (meta?.kind !== 'meta') throw new Error('Not a Kavanu group file');
     const signed = isSigned(doc);
-    const checked = signed ? await this.verified(meta.id, undefined, doc) : doc;
+    if (ownerKey !== undefined && meta.pub !== ownerKey) throw new Error('This group file is not signed by the key in the invitation');
+    const checked = signed ? await this.verified(meta.id, undefined, doc, ownerKey) : doc;
     const memberCount = Object.values(checked.records).filter((r) => r.kind === 'member' && !r.left).length;
     return {
       id: meta.id,
@@ -296,16 +315,21 @@ export class GroupManager {
       maxMembers: meta.maxMembers,
       track: meta.track,
       mode: meta.mode,
+      ...(meta.pub ? { ownerKey: meta.pub } : {}),
       signed,
       memberCount,
     };
   }
 
   /** `trackId: null` adopts the group's track as a new local track. */
-  async joinGroup(input: { fileId: string; displayName: string; trackId: string | null }): Promise<string> {
-    const info = await this.peek(input.fileId);
+  async joinGroup(input: { fileId: string; displayName: string; trackId: string | null; ownerKey?: string; switchFile?: boolean }): Promise<string> {
+    const known = Object.values(this.repo.memberships()).find((x) => !x.left && x.driveFileId === input.fileId);
+    const info = await this.peek(input.fileId, input.ownerKey ?? known?.ownerKey);
     const existing = this.repo.memberships()[info.id];
     const rejoining = existing !== undefined && !existing.left;
+    // A copy of the file with the same signed records would otherwise take a member away from the real group.
+    if (rejoining && existing.driveFileId !== input.fileId && !input.switchFile) throw new GroupFileChangedError();
+    if (existing?.ownerKey !== undefined && existing.ownerKey !== info.ownerKey) throw new Error('This group file is not signed by the key this group was joined with');
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
     const trackId = input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
@@ -317,6 +341,7 @@ export class GroupManager {
       role: existing?.role ?? 'member',
       trackId,
       left: false,
+      ...(info.ownerKey ? { ownerKey: info.ownerKey } : {}),
     });
     await this.sync();
     return info.id;
@@ -393,8 +418,8 @@ export class GroupManager {
 
     const downloaded = parseGroupDoc(await this.files.download(m.driveFileId));
     // Once a group is known to be signed it stays so, whatever a later copy of the file claims.
-    const signed = isSigned(cached?.doc ?? downloaded);
-    const remote = this.admit(signed ? await this.verified(id, cached?.doc, downloaded) : downloaded);
+    const signed = m.ownerKey !== undefined || isSigned(cached?.doc ?? downloaded);
+    const remote = this.admit(signed ? await this.verified(id, cached?.doc, downloaded, m.ownerKey) : downloaded);
     const merged = mergeDocs(cached?.doc ?? { schemaVersion: SCHEMA_VERSION, records: {} }, remote);
     let doc = merged.merged;
     if (isSchedule(remote)) {
@@ -445,10 +470,12 @@ export class GroupManager {
    * known for that place in the file. The first key seen for a place is trusted; after that a
    * different key is a forgery. The others are left out, so the merge keeps the copy we have.
    */
-  private async verified(groupId: string, known: GroupDoc | undefined, doc: GroupDoc): Promise<GroupDoc> {
+  private async verified(groupId: string, known: GroupDoc | undefined, doc: GroupDoc, ownerKey?: string): Promise<GroupDoc> {
     const records: Record<string, GroupRecord> = {};
     for (const [key, rec] of Object.entries(doc.records)) {
-      if (await this.trusted(groupId, key, rec, known?.records[key]?.pub)) records[key] = rec;
+      // The group record must carry the owner's key from the invitation when this device has it.
+      const pinned = known?.records[key]?.pub ?? (key === 'meta' ? ownerKey : undefined);
+      if (await this.trusted(groupId, key, rec, pinned)) records[key] = rec;
     }
     // A copy with no trustworthy group record is only fatal when we have no earlier copy to keep.
     if (records.meta?.kind !== 'meta' && known?.records.meta === undefined) throw new GroupVerificationError();

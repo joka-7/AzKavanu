@@ -449,6 +449,72 @@ describe('signed shared-progress groups', () => {
     expect(files.files.get(fileId)!.version).toBe(before);
   });
 
+  describe('against a file made to look unsigned or replaced', () => {
+    async function downgraded() {
+      const t = await trio();
+      const content = await t.read();
+      delete content.records.meta.pub;
+      delete content.records.meta.sig;
+      content.schemaVersion = 1;
+      await t.write(content);
+      return { ...t, ownerKey: ((await t.files.download(t.fileId)) as any).records.meta.pub as undefined };
+    }
+
+    it('pins the owner key in the membership of the owner and of each joiner', async () => {
+      const { dana, eli, groupId, fileId, files } = await trio();
+      const metaKey = ((await files.download(fileId)) as any).records.meta.pub as string;
+      expect(dana.repo.memberships()[groupId]!.ownerKey).toBe(metaKey);
+      expect(eli.repo.memberships()[groupId]!.ownerKey).toBe(metaKey);
+    });
+
+    it('refuses a joiner a file whose group record lacks the key from the invitation', async () => {
+      const { files, fileId, read, write } = await trio();
+      const ownerKey = (await read()).records.meta.pub as string;
+      const content = await read();
+      delete content.records.meta.pub;
+      delete content.records.meta.sig;
+      content.schemaVersion = 1;
+      await write(content);
+      const noa = await user('Noa', files);
+      await expect(noa.groups.peek(fileId, ownerKey)).rejects.toThrow(/not signed by the key/);
+    });
+
+    it('refuses an invitation key that is not the one the file names', async () => {
+      const { files, fileId } = await trio();
+      const other = await new WebCryptoSigner(new MemoryStore()).publicKey('x');
+      await expect((await user('Noa', files)).groups.peek(fileId, other)).rejects.toThrow(/not signed by the key/);
+    });
+
+    it('treats a version 3 file without a key as signed, so it fails instead of passing as unsigned', async () => {
+      const { files, fileId, read, write } = await trio();
+      const content = await read();
+      delete content.records.meta.pub;
+      delete content.records.meta.sig;
+      await write(content);
+      await expect((await user('Noa', files)).groups.peek(fileId)).rejects.toThrow(/signature check/);
+    });
+
+    it('does not let a second device of a member accept a downgraded file', async () => {
+      const { files, eli, groupId, fileId } = await downgraded();
+      const laterDevice = await user('Eli', files);
+      await laterDevice.repo.saveMembership(groupId, { ...eli.repo.memberships()[groupId]! });
+      const before = files.files.get(fileId)!.version;
+      await laterDevice.groups.sync();
+      expect(laterDevice.groups.groups()).toEqual([]);
+      expect(files.files.get(fileId)!.version).toBe(before);
+    });
+
+    it('will not move a member to a different file unless they confirm', async () => {
+      const { files, eli, groupId, fileId, read } = await trio();
+      const copy = await files.create('copy', await read());
+      await expect(eli.groups.joinGroup({ fileId: copy.id, displayName: 'Eli', trackId: null })).rejects.toThrow(/different file/);
+      expect(eli.repo.memberships()[groupId]!.driveFileId).toBe(fileId);
+
+      await eli.groups.joinGroup({ fileId: copy.id, displayName: 'Eli', trackId: null, switchFile: true });
+      expect(eli.repo.memberships()[groupId]!.driveFileId).toBe(copy.id);
+    });
+  });
+
   it('lets a member who left join again with a fresh section', async () => {
     const { files, dana, eli, groupId, fileId } = await trio();
     const first = eli.repo.memberships()[groupId]!.memberId;

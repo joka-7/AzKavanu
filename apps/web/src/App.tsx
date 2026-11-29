@@ -8,16 +8,16 @@ import { TracksView } from './views/TracksView';
 
 type Tab = 'calendar' | 'tracks' | 'groups' | 'settings';
 
-/** Invitation links look like `…/#join=<driveFileId>`. */
-function joinFileFromHash(): string | null {
-  const m = /^#join=([A-Za-z0-9_-]{10,200})$/.exec(location.hash);
-  return m ? m[1]! : null;
+/** Invitation links look like `…/#join=<driveFileId>`, plus `&key=<owner's public key>` for a signed group. */
+function joinFromHash(): { fileId: string; ownerKey?: string } | null {
+  const m = /^#join=([A-Za-z0-9_-]{10,200})(?:&key=([A-Za-z0-9_-]{87}))?$/.exec(location.hash);
+  return m ? { fileId: m[1]!, ...(m[2] ? { ownerKey: m[2] } : {}) } : null;
 }
 
 export function App() {
   const { locale, t } = useLocale();
-  const [joinFile, setJoinFile] = useState(joinFileFromHash);
-  const [tab, setTab] = useState<Tab>(joinFile ? 'groups' : 'calendar');
+  const [join, setJoin] = useState(joinFromHash);
+  const [tab, setTab] = useState<Tab>(join ? 'groups' : 'calendar');
   const status = useSyncStatus();
   const repo = useRepo();
   const [doneNote, setDoneNote] = useState<string | null>(null);
@@ -108,9 +108,9 @@ export function App() {
         {tab === 'tracks' && <TracksView />}
         {tab === 'groups' && (
           <GroupsView
-            joinFile={joinFile}
+            join={join}
             onJoinHandled={() => {
-              setJoinFile(null);
+              setJoin(null);
               history.replaceState(null, '', location.pathname + location.search);
             }}
             onOpenSettings={() => setTab('settings')}

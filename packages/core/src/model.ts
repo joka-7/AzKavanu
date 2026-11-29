@@ -146,6 +146,8 @@ export const membershipSchema = z.object({
   /** The local track whose progress is published to the group. */
   trackId: z.string().min(1),
   left: z.boolean(),
+  /** A signed group: the owner's public key as the invitation named it, so no copy of the file can pose as another owner's. */
+  ownerKey: publicKey.optional(),
   hlc,
 });
 export type Membership = z.infer<typeof membershipSchema>;
