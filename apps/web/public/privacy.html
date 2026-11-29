@@ -78,8 +78,17 @@
       <ul>
         <li>the group's name and description;</li>
         <li>each member's display name, as they chose it;</li>
-        <li>on which days in the last 60 days each member completed the group's track.</li>
+        <li>on which days in the last 60 days each member completed the group's track;</li>
+        <li>a public signing key for each member, which is not a secret.</li>
       </ul>
+      <p>
+        Groups made since entries were signed work like this: each member's device makes a signing key
+        and keeps the private half on that device only; it is never uploaded. Every entry is signed
+        with it, and each member's app ignores an entry whose signature does not match, so a change
+        another member makes to your entry has no effect. Groups made before this are not signed. The
+        owner's device also keeps its last copy of the group file, so the owner can put the file back
+        if it is damaged or deleted.
+      </p>
       <p>
         Like any shared Drive file, the people it is shared with can also see each other's Google
         account name and email address in Drive. Everyone it is shared with can edit the file.
@@ -177,8 +186,16 @@
         <ul>
           <li>את שם הקבוצה ותיאורה;</li>
           <li>את שם התצוגה של כל חבר, כפי שבחר אותו;</li>
-          <li>באילו ימים ב־60 הימים האחרונים כל חבר השלים את מסלול הקבוצה.</li>
+          <li>באילו ימים ב־60 הימים האחרונים כל חבר השלים את מסלול הקבוצה;</li>
+          <li>מפתח חתימה ציבורי של כל חבר, שאינו סוד.</li>
         </ul>
+        <p>
+          בקבוצות שנוצרו מאז שהרישומים נחתמים זה עובד כך: המכשיר של כל חבר יוצר מפתח חתימה ושומר את
+          החלק הפרטי שלו רק באותו מכשיר; הוא לא מועלה לשום מקום. כל רישום נחתם בו, והאפליקציה של כל חבר
+          מתעלמת מרישום שהחתימה שלו אינה תואמת, ולכן שינוי שחבר אחר עושה ברישום שלך אינו משפיע. קבוצות
+          שנוצרו קודם אינן חתומות. המכשיר של הבעלים שומר גם את העותק האחרון של קובץ הקבוצה, כדי שיוכלו
+          להחזיר את הקובץ אם נפגע או נמחק.
+        </p>
         <p>
           כמו בכל קובץ משותף ב־Drive, מי שהקובץ משותף איתם יכולים לראות גם את שם חשבון Google וכתובת
           הדוא״ל זה של זה ב־Drive. כל מי שהקובץ משותף איתו יכול לערוך אותו. שום דבר אחר עליך, כמו

@@ -1,4 +1,4 @@
-import { GroupFullError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GroupFileChangedError, GroupFullError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -10,7 +10,7 @@ import { EventPanel } from './EventPanel';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
 interface Props {
-  joinFile: string | null;
+  join: { fileId: string; ownerKey?: string } | null;
   onJoinHandled: () => void;
   onOpenSettings: () => void;
 }
@@ -18,12 +18,13 @@ interface Props {
 /** The Android app is served from https://localhost, which nobody else can open; links point at the hosted web app. */
 const HOSTED_APP_URL = 'https://kavanu-yahad.vercel.app/';
 
-function inviteLink(fileId: string): string {
+function inviteLink(fileId: string, ownerKey?: string): string {
   const base = isNative ? HOSTED_APP_URL : `${location.origin}${location.pathname}`;
-  return `${base}#join=${fileId}`;
+  // The owner's public key lets the joiner's app check that the file really is the owner's signed group.
+  return `${base}#join=${fileId}${ownerKey ? `&key=${ownerKey}` : ''}`;
 }
 
-export function GroupsView({ joinFile, onJoinHandled, onOpenSettings }: Props) {
+export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
   const { t } = useLocale();
   const { sync } = useServices();
   const groups = useGroups();
@@ -37,7 +38,7 @@ export function GroupsView({ joinFile, onJoinHandled, onOpenSettings }: Props) {
   if (!sync.connected || status.state === 'needsReconnect') {
     return (
       <section className="card">
-        <h2>{joinFile ? t.joinTitle : t.navGroups}</h2>
+        <h2>{join ? t.joinTitle : t.navGroups}</h2>
         <p>{t.groupsNeedDrive}</p>
         <button className="btn primary" onClick={onOpenSettings}>
           {t.navSettings}
@@ -47,7 +48,7 @@ export function GroupsView({ joinFile, onJoinHandled, onOpenSettings }: Props) {
   }
 
   if (!sync.hasGroupAccess() && !justGranted) {
-    const title = joinFile ? t.joinTitle : t.navGroups;
+    const title = join ? t.joinTitle : t.navGroups;
     // Only a fresh token says whether access was granted; until then (offline, mid-sync) don't ask.
     if (status.state !== 'synced') {
       return (
@@ -64,7 +65,7 @@ export function GroupsView({ joinFile, onJoinHandled, onOpenSettings }: Props) {
   return (
     <div className="stack wide">
       {calendarPrompt && !isNative && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
-      {joinFile && <JoinPanel fileId={joinFile} onDone={onJoinHandled} onJoined={setCalendarPrompt} />}
+      {join && <JoinPanel fileId={join.fileId} ownerKey={join.ownerKey} onDone={onJoinHandled} onJoined={setCalendarPrompt} />}
       {creating ? (
         <CreatePanel
           onDone={(createdId) => {
@@ -80,7 +81,7 @@ export function GroupsView({ joinFile, onJoinHandled, onOpenSettings }: Props) {
           </button>
         </div>
       )}
-      {list.length === 0 && !creating && !joinFile && <p className="empty">{t.noGroupsYet}</p>}
+      {list.length === 0 && !creating && !join && <p className="empty">{t.noGroupsYet}</p>}
       {list.map((g) => (
         <GroupCard key={g.id} group={g} />
       ))}
@@ -173,7 +174,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         trackId,
         description,
         mode,
-        inviteMessage: (fileId) => t.inviteMessage(name.trim(), inviteLink(fileId)),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey)),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
@@ -281,7 +282,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   );
 }
 
-function JoinPanel({ fileId, onDone, onJoined }: { fileId: string; onDone: () => void; onJoined: (groupId: string) => void }) {
+function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
   const repo = useRepo();
   const groups = useGroups()!;
   const { sync } = useServices();
@@ -297,13 +298,13 @@ function JoinPanel({ fileId, onDone, onJoined }: { fileId: string; onDone: () =>
     setError(null);
     try {
       try {
-        setInfo(await groups.peek(fileId));
+        setInfo(await groups.peek(fileId, ownerKey));
       } catch (err) {
         // Not yet visible to this app: ask the user to grant access to this one file.
         if (!(err instanceof DriveHttpError) || (err.status !== 404 && err.status !== 403)) throw err;
         if (!pickerAvailable()) throw new Error(t.joinNeedsPicker);
         if (!(await grantFileAccess(fileId, await sync.token()))) return;
-        setInfo(await groups.peek(fileId));
+        setInfo(await groups.peek(fileId, ownerKey));
       }
     } catch (err) {
       setError(err instanceof DriveHttpError ? t.joinNoAccess : err instanceof Error ? err.message : String(err));
@@ -316,7 +317,15 @@ function JoinPanel({ fileId, onDone, onJoined }: { fileId: string; onDone: () =>
     setBusy(true);
     setError(null);
     try {
-      const id = await groups.joinGroup({ fileId, displayName, trackId: trackId || null });
+      const input = { fileId, displayName, trackId: trackId || null, ...(ownerKey ? { ownerKey } : {}) };
+      let id: string;
+      try {
+        id = await groups.joinGroup(input);
+      } catch (err) {
+        // The link is for another file than the group this member is in: only move on their say-so.
+        if (!(err instanceof GroupFileChangedError) || !confirm(t.confirmSwitchFile)) throw err;
+        id = await groups.joinGroup({ ...input, switchFile: true });
+      }
       onJoined(id);
       onDone();
     } catch (err) {
@@ -415,6 +424,7 @@ function GroupCard({ group }: { group: GroupView }) {
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -424,7 +434,7 @@ function GroupCard({ group }: { group: GroupView }) {
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
-  const link = inviteLink(group.driveFileId);
+  const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link);
   // Email invitations matter wherever the link alone does not open the file: a link-open group needs none.
   const emailInvites = group.access !== 'link';
@@ -461,6 +471,21 @@ function GroupCard({ group }: { group: GroupView }) {
       setInviteOpen(false);
     });
 
+  const restore = (how: 'overwrite' | 'recreate') =>
+    run(async () => {
+      if (!confirm(how === 'overwrite' ? t.confirmRestore : t.confirmRecreate)) return;
+      try {
+        await groups.restoreGroup(group.id, how);
+      } catch (err) {
+        // Overwriting failed, most likely because the file is gone; a new one is offered instead.
+        if (how === 'overwrite') setRestoreFailed(true);
+        throw err;
+      }
+      setRestoreFailed(false);
+      if (how === 'recreate') setShareOpen(true);
+      setNotice(how === 'recreate' ? t.restoredNew : t.restored);
+    });
+
   const leave = () =>
     run(async () => {
       if (!confirm(t.confirmLeave)) return;
@@ -490,10 +515,11 @@ function GroupCard({ group }: { group: GroupView }) {
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
+        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {owner && accessNote && <p className="muted small">{accessNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
-      {group.error && <p className="error">{t.groupError(group.error)}</p>}
+      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
@@ -611,6 +637,11 @@ function GroupCard({ group }: { group: GroupView }) {
               </button>
             )}
           </>
+        )}
+        {owner && (
+          <button className="session-link" disabled={busy} onClick={() => void restore(restoreFailed ? 'recreate' : 'overwrite')}>
+            {restoreFailed ? t.recreateFile : t.restoreFile}
+          </button>
         )}
         {!isNative && myTrack && (
           <button className="session-link" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>

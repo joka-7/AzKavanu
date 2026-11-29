@@ -321,11 +321,13 @@ AzKavanu/
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
+│       │   ├── signing.ts
 │       │   └── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
+│       │   ├── signing.test.ts
 │       │   └── sync.test.ts
 │       ├── package.json
 │       └── tsconfig.json

@@ -3,6 +3,7 @@ import {
   MemoryStore,
   Repository,
   SyncEngine,
+  WebCryptoSigner,
   planReminders,
   toISODate,
   type LocalStorePort,
@@ -59,7 +60,7 @@ export class SyncController {
     this.drive = new GoogleDrive(token);
     this.engine = new SyncEngine(repo, this.drive, store);
     this.groupFiles = new GoogleGroupFiles(token);
-    this.groups = new GroupManager(repo, store, this.groupFiles, () => toISODate(new Date()));
+    this.groups = new GroupManager(repo, store, this.groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()));
     this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'needsReconnect' : 'disconnected' };
 
     repo.subscribe(() => this.schedule());

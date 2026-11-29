@@ -6,8 +6,10 @@ import {
   MemoryStore,
   Repository,
   SchemaTooNewError,
+  WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
+  recordMessage,
   type TrackInput,
 } from '../src';
 
@@ -26,7 +28,7 @@ async function user(name: string, files: MemoryGroupFiles) {
   const repo = new Repository(store, `dev_${name}`);
   await repo.load();
   await repo.setSetting('displayName', name);
-  const groups = new GroupManager(repo, store, files, () => TODAY);
+  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
   await groups.load();
   return { repo, groups, store };
 }
@@ -77,33 +79,6 @@ describe('GroupManager', () => {
     expect(files.files.get(fileId)!.version).toBe(before);
   });
 
-  it('republishes a section that another member tampered with or erased', async () => {
-    const { files, dana, fileId, groupId } = await setup();
-    const memberId = dana.repo.memberships()[groupId]!.memberId;
-    const content = files.files.get(fileId)!.content as any;
-    content.records[`member:${memberId}`].recent = {};
-    const evil = formatHlc(Date.now() + 3_600_000, 0, 'evil');
-    content.records[`member:${memberId}`].hlc = evil;
-    await files.update(fileId, content);
-
-    await dana.groups.sync();
-    const healed = (await files.download(fileId)) as any;
-    expect(healed.records[`member:${memberId}`].recent).toEqual({ '2026-11-11': true });
-    // The repair must outrank the forged stamp, or other members would keep the forgery.
-    expect(healed.records[`member:${memberId}`].hlc > evil).toBe(true);
-
-    content.records[`member:${memberId}`].hlc = formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil');
-    await files.update(fileId, content);
-    await dana.groups.sync();
-    expect(dana.groups.groups()[0]!.error).toMatch(/invalid timestamps/);
-    await files.update(fileId, healed);
-
-    // Wholesale wipe of members: restored from the cached copy.
-    await files.update(fileId, { schemaVersion: 1, records: { meta: healed.records.meta } });
-    await dana.groups.sync();
-    expect(Object.keys(((await files.download(fileId)) as any).records)).toContain(`member:${memberId}`);
-  });
-
   it('converges after a racing overwrite', async () => {
     const { files, dana, fileId } = await setup();
     const eli = await user('Eli', files);
@@ -141,7 +116,7 @@ describe('GroupManager', () => {
     const { files, dana } = await setup();
     const reopenedRepo = new Repository(dana.store, 'dev_Dana');
     await reopenedRepo.load();
-    const reopened = new GroupManager(reopenedRepo, dana.store, files, () => TODAY);
+    const reopened = new GroupManager(reopenedRepo, dana.store, files, new WebCryptoSigner(dana.store), () => TODAY);
     await reopened.load();
     expect(reopened.groups()[0]!.name).toBe('Morning Daf');
   });
@@ -192,15 +167,16 @@ describe('schedule-only groups', () => {
     const { files, fileId } = await scheduleGroup({ maxMembers: 5 });
     const doc = files.files.get(fileId)!.content as { schemaVersion: number; records: Record<string, { kind: string; mode?: string; maxMembers?: number }> };
     expect(doc.schemaVersion).toBe(2);
+    expect(JSON.stringify(doc)).not.toContain('"sig"');
     expect(Object.keys(doc.records)).toEqual(['meta']);
     expect(doc.records.meta).toMatchObject({ mode: 'schedule' });
     expect(doc.records.meta!.maxMembers).toBeUndefined();
   });
 
-  it('keeps a shared-progress group at the original version with its member section', async () => {
+  it('writes a shared-progress group at the signed version with its member section', async () => {
     const { files, fileId } = await setup();
     const doc = files.files.get(fileId)!.content as { schemaVersion: number; records: Record<string, { mode?: string }> };
-    expect(doc.schemaVersion).toBe(1);
+    expect(doc.schemaVersion).toBe(3);
     expect(Object.keys(doc.records).sort()).toEqual([expect.stringMatching(/^member:/), 'meta'].sort());
     expect(doc.records.meta).toMatchObject({ mode: 'progress' });
   });
@@ -302,6 +278,301 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(3))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(4))).toThrow(SchemaTooNewError);
+  });
+});
+
+const GROUP_TRACK = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' } };
+
+/** A shared-progress file as the app wrote it before entries were signed: version 1, no keys. */
+async function legacyGroup() {
+  const files = new MemoryGroupFiles();
+  const dana = await user('Dana', files);
+  const track = await dana.repo.saveTrack(daf);
+  await dana.repo.setDone(track.id, '2026-11-11', true);
+  const hlc = formatHlc(Date.now(), 0, 'dana');
+  const memberId = 'm_dana';
+  const file = await files.create('Kavanu group - Old', {
+    schemaVersion: 1,
+    records: {
+      meta: { kind: 'meta', id: 'g_legacy', name: 'Old', track: GROUP_TRACK, mode: 'progress', hlc },
+      [`member:${memberId}`]: { kind: 'member', displayName: 'Dana', recent: { '2026-11-11': true }, left: false, hlc },
+    },
+  });
+  await dana.repo.saveMembership('g_legacy', { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false });
+  await dana.groups.sync();
+  return { files, dana, track, groupId: 'g_legacy', fileId: file.id };
+}
+
+describe('shared-progress groups made before entries were signed', () => {
+  it('stay unsigned and keep working', async () => {
+    const { files, dana, fileId } = await legacyGroup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    const content = (await files.download(fileId)) as any;
+    expect(content.schemaVersion).toBe(1);
+    expect(Object.values(content.records).some((r: any) => 'pub' in r || 'sig' in r)).toBe(false);
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
+  });
+
+  it('republishes a section that another member tampered with or erased in a file made before signing', async () => {
+    const { files, dana, fileId, groupId } = await legacyGroup();
+    const memberId = dana.repo.memberships()[groupId]!.memberId;
+    const content = files.files.get(fileId)!.content as any;
+    content.records[`member:${memberId}`].recent = {};
+    const evil = formatHlc(Date.now() + 3_600_000, 0, 'evil');
+    content.records[`member:${memberId}`].hlc = evil;
+    await files.update(fileId, content);
+
+    await dana.groups.sync();
+    const healed = (await files.download(fileId)) as any;
+    expect(healed.records[`member:${memberId}`].recent).toEqual({ '2026-11-11': true });
+    // The repair must outrank the forged stamp, or other members would keep the forgery.
+    expect(healed.records[`member:${memberId}`].hlc > evil).toBe(true);
+
+    content.records[`member:${memberId}`].hlc = formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil');
+    await files.update(fileId, content);
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.error).toMatch(/invalid timestamps/);
+    await files.update(fileId, healed);
+
+    // Wholesale wipe of members: restored from the cached copy.
+    await files.update(fileId, { schemaVersion: 1, records: { meta: healed.records.meta } });
+    await dana.groups.sync();
+    expect(Object.keys(((await files.download(fileId)) as any).records)).toContain(`member:${memberId}`);
+  });
+});
+
+describe('signed shared-progress groups', () => {
+  async function trio() {
+    const { files, dana, groupId, fileId } = await setup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    const eliId = eli.repo.memberships()[groupId]!.memberId;
+    const read = async () => (await files.download(fileId)) as any;
+    const write = (content: unknown) => files.update(fileId, content);
+    return { files, dana, eli, groupId, fileId, eliKey: `member:${eliId}`, eliId, read, write };
+  }
+  const eliRow = (g: { groups: GroupManager }) => g.groups.groups()[0]!.members.find((m) => m.displayName === 'Eli' || m.displayName === 'Evil');
+
+  it('writes a version 3 file whose group record and owner section carry the owner key and a signature', async () => {
+    const { files, dana, groupId, fileId } = await setup();
+    const content = (await files.download(fileId)) as any;
+    const ownerKey = `member:${dana.repo.memberships()[groupId]!.memberId}`;
+    expect(content.schemaVersion).toBe(3);
+    expect(content.records.meta.pub).toMatch(/^[A-Za-z0-9_-]{87}$/);
+    expect(content.records.meta.sig).toMatch(/^[A-Za-z0-9_-]{86}$/);
+    expect(content.records[ownerKey].pub).toBe(content.records.meta.pub);
+    expect(content.records[ownerKey].sig).toMatch(/^[A-Za-z0-9_-]{86}$/);
+  });
+
+  it('gives each member their own key', async () => {
+    const { read, eliKey } = await trio();
+    const content = await read();
+    const pubs = Object.entries(content.records).filter(([k]) => k.startsWith('member:')).map(([, r]: any) => r.pub);
+    expect(new Set(pubs).size).toBe(2);
+    expect(content.records[eliKey].sig).toBeTruthy();
+  });
+
+  it('ignores a section another member edited, and puts the real one back', async () => {
+    const { dana, read, write, eliKey } = await trio();
+    const content = await read();
+    content.records[eliKey].recent['2026-11-10'] = true;
+    await write(content);
+
+    await dana.groups.sync();
+    expect(eliRow(dana)!.doneLast30).toBe(0);
+    expect((await read()).records[eliKey].recent).toEqual({});
+  });
+
+  it('does not show an edited section to someone who joins afterwards', async () => {
+    const { files, fileId, read, write, eliKey } = await trio();
+    const content = await read();
+    content.records[eliKey].displayName = 'Evil';
+    await write(content);
+    const noa = await user('Noa', files);
+    expect((await noa.groups.peek(fileId)).memberCount).toBe(1);
+  });
+
+  it('refuses a section re-signed under another key for a member already seen', async () => {
+    const { dana, groupId, eliId, read, write, eliKey } = await trio();
+    const attacker = new WebCryptoSigner(new MemoryStore());
+    const content = await read();
+    const forged = { ...content.records[eliKey], displayName: 'Evil', pub: await attacker.publicKey(eliId), hlc: formatHlc(Date.now() + 60_000, 0, 'evil') };
+    forged.sig = await attacker.sign(eliId, recordMessage(groupId, eliKey, forged));
+    content.records[eliKey] = forged;
+    await write(content);
+
+    await dana.groups.sync();
+    expect(eliRow(dana)!.displayName).toBe('Eli');
+    expect((await read()).records[eliKey].displayName).toBe('Eli');
+  });
+
+  it('puts back a section that was deleted from the file', async () => {
+    const { dana, read, write, eliKey } = await trio();
+    const content = await read();
+    delete content.records[eliKey];
+    await write(content);
+    await dana.groups.sync();
+    expect((await read()).records[eliKey]).toBeDefined();
+  });
+
+  it('ignores an edited group record and puts the real one back', async () => {
+    const { dana, read, write } = await trio();
+    const content = await read();
+    content.records.meta.name = 'Hacked';
+    await write(content);
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.name).toBe('Morning Daf');
+    expect((await read()).records.meta.name).toBe('Morning Daf');
+  });
+
+  it('ignores a forged far-future stamp without failing the sync', async () => {
+    const { dana, read, write, eliKey } = await trio();
+    const content = await read();
+    content.records[eliKey].hlc = formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil');
+    await write(content);
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.error).toBeUndefined();
+    expect(eliRow(dana)).toBeDefined();
+  });
+
+  it('reports a missing key instead of overwriting the member\'s section', async () => {
+    const { files, eli, groupId, fileId } = await trio();
+    const laterDevice = await user('Eli', files);
+    await laterDevice.repo.saveMembership(groupId, { ...eli.repo.memberships()[groupId]! });
+    const before = files.files.get(fileId)!.version;
+    await laterDevice.groups.sync();
+    expect(laterDevice.groups.groups()[0]!.errorCode).toBe('signingKeyMissing');
+    expect(files.files.get(fileId)!.version).toBe(before);
+  });
+
+  describe('against a file made to look unsigned or replaced', () => {
+    async function downgraded() {
+      const t = await trio();
+      const content = await t.read();
+      delete content.records.meta.pub;
+      delete content.records.meta.sig;
+      content.schemaVersion = 1;
+      await t.write(content);
+      return { ...t, ownerKey: ((await t.files.download(t.fileId)) as any).records.meta.pub as undefined };
+    }
+
+    it('pins the owner key in the membership of the owner and of each joiner', async () => {
+      const { dana, eli, groupId, fileId, files } = await trio();
+      const metaKey = ((await files.download(fileId)) as any).records.meta.pub as string;
+      expect(dana.repo.memberships()[groupId]!.ownerKey).toBe(metaKey);
+      expect(eli.repo.memberships()[groupId]!.ownerKey).toBe(metaKey);
+    });
+
+    it('refuses a joiner a file whose group record lacks the key from the invitation', async () => {
+      const { files, fileId, read, write } = await trio();
+      const ownerKey = (await read()).records.meta.pub as string;
+      const content = await read();
+      delete content.records.meta.pub;
+      delete content.records.meta.sig;
+      content.schemaVersion = 1;
+      await write(content);
+      const noa = await user('Noa', files);
+      await expect(noa.groups.peek(fileId, ownerKey)).rejects.toThrow(/not signed by the key/);
+    });
+
+    it('refuses an invitation key that is not the one the file names', async () => {
+      const { files, fileId } = await trio();
+      const other = await new WebCryptoSigner(new MemoryStore()).publicKey('x');
+      await expect((await user('Noa', files)).groups.peek(fileId, other)).rejects.toThrow(/not signed by the key/);
+    });
+
+    it('treats a version 3 file without a key as signed, so it fails instead of passing as unsigned', async () => {
+      const { files, fileId, read, write } = await trio();
+      const content = await read();
+      delete content.records.meta.pub;
+      delete content.records.meta.sig;
+      await write(content);
+      await expect((await user('Noa', files)).groups.peek(fileId)).rejects.toThrow(/signature check/);
+    });
+
+    it('does not let a second device of a member accept a downgraded file', async () => {
+      const { files, eli, groupId, fileId } = await downgraded();
+      const laterDevice = await user('Eli', files);
+      await laterDevice.repo.saveMembership(groupId, { ...eli.repo.memberships()[groupId]! });
+      const before = files.files.get(fileId)!.version;
+      await laterDevice.groups.sync();
+      expect(laterDevice.groups.groups()).toEqual([]);
+      expect(files.files.get(fileId)!.version).toBe(before);
+    });
+
+    it('will not move a member to a different file unless they confirm', async () => {
+      const { files, eli, groupId, fileId, read } = await trio();
+      const copy = await files.create('copy', await read());
+      await expect(eli.groups.joinGroup({ fileId: copy.id, displayName: 'Eli', trackId: null })).rejects.toThrow(/different file/);
+      expect(eli.repo.memberships()[groupId]!.driveFileId).toBe(fileId);
+
+      await eli.groups.joinGroup({ fileId: copy.id, displayName: 'Eli', trackId: null, switchFile: true });
+      expect(eli.repo.memberships()[groupId]!.driveFileId).toBe(copy.id);
+    });
+  });
+
+  it('lets a member who left join again with a fresh section', async () => {
+    const { files, dana, eli, groupId, fileId } = await trio();
+    const first = eli.repo.memberships()[groupId]!.memberId;
+    await eli.groups.leaveGroup(groupId);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    expect(eli.repo.memberships()[groupId]!.memberId).not.toBe(first);
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
+    expect(files.files.get(fileId)).toBeDefined();
+  });
+});
+
+describe('restoring a group file from the owner copy', () => {
+  it('rewrites a wrecked file', async () => {
+    const { files, dana, fileId, groupId } = await setup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    await files.update(fileId, { schemaVersion: 3, records: { meta: 'junk' } });
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.error).toBeDefined();
+
+    expect(await dana.groups.restoreGroup(groupId, 'overwrite')).toEqual({ driveFileId: fileId });
+    const content = (await files.download(fileId)) as any;
+    expect(Object.keys(content.records).sort()).toHaveLength(3);
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.error).toBeUndefined();
+  });
+
+  it('creates a new file, in the same group, when the old one is gone', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const groupId = await dana.groups.createGroup({ name: 'Morning Daf', displayName: 'Dana', trackId: track.id, access: { kind: 'link' } });
+    const oldId = dana.repo.memberships()[groupId]!.driveFileId;
+    files.files.delete(oldId);
+
+    const { driveFileId } = await dana.groups.restoreGroup(groupId, 'recreate');
+    expect(driveFileId).not.toBe(oldId);
+    expect(dana.repo.memberships()[groupId]!.driveFileId).toBe(driveFileId);
+    expect(((await files.download(driveFileId)) as any).records.meta.id).toBe(groupId);
+    expect(files.access(driveFileId).link).toBe('writer');
+  });
+
+  it('does not overwrite when the file cannot be reached', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const groupId = await dana.groups.createGroup({ name: 'Morning Daf', displayName: 'Dana', trackId: track.id });
+    files.files.delete(dana.repo.memberships()[groupId]!.driveFileId);
+    await expect(dana.groups.restoreGroup(groupId, 'overwrite')).rejects.toThrow(/not found/);
+    expect(files.files.size).toBe(0);
+  });
+
+  it('is for the owner only', async () => {
+    const { files, fileId, groupId } = await setup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await expect(eli.groups.restoreGroup(groupId, 'overwrite')).rejects.toThrow(/owner/);
   });
 });

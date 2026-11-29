@@ -122,8 +122,8 @@ A group has a `mode` in its `meta` record, chosen at creation (`createGroup({ mo
 
 | Mode | File holds | Members write | Sharing | File version |
 |---|---|---|---|---|
-| `schedule` | `meta` only | nothing; `syncGroup` only pulls | link or listed accounts, as `reader` (`createGroup({ access })`) | `GROUP_SCHEMA_VERSION` = 2 |
-| `progress` | `meta` plus a `member:` section each | their own section | named accounts or the link, as `writer` (`createGroup({ access })`) | `SCHEMA_VERSION` = 1 |
+| `schedule` | `meta` only | nothing; `syncGroup` only pulls | link or listed accounts, as `reader` (`createGroup({ access })`) | `SCHEDULE_GROUP_SCHEMA_VERSION` = 2 |
+| `progress` | `meta` plus a `member:` section each | their own section | named accounts or the link, as `writer` (`createGroup({ access })`) | `GROUP_SCHEMA_VERSION` = 3 (signed); 1 for groups made before signing |
 
 A schedule-only file has its own version so that an app which predates it throws
 `SchemaTooNewError` instead of trying to write a member section into it, while version 1 files
@@ -139,6 +139,51 @@ does not open the file (`accounts`, and unrecorded, which includes older shared-
 note saying who can join. "Share invite link" opens a panel with the device's share sheet where
 the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
 itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
+
+### Signed entries (`signing.ts`, `groups.ts`)
+
+Drive cannot stop a member who may edit the file from editing another member's section, so
+every record of a new shared-progress group is signed and checked by every app that reads it.
+
+- `GroupSigner` (port in `signing.ts`) has one implementation, `WebCryptoSigner`: ECDSA P-256 over
+  the platform's Web Crypto. `publicKey(memberId)` makes the key pair on first use with a
+  non-extractable private key and stores it in the `LocalStorePort` under `signkey:<memberId>`;
+  nothing of it is ever uploaded. One key per member id per device.
+- `meta` and `member` records gain optional `pub` and `sig`. The message signed is
+  `recordMessage(groupId, key, record)`: canonical JSON (`canonicalJson`) of the group id, the
+  record's key in the file and the record without `sig`, so a record cannot be moved to another
+  place or another group. The owner signs `meta` and their own section with the same key.
+- `GroupManager.verified` keeps only the records of a downloaded file whose signature checks and
+  whose `pub` equals the key already cached for that place; the first key seen for a place is
+  trusted. Dropped records are never merged, so the cached copy wins and `remoteStale` makes
+  the next sync write it back: edited, forged and deleted sections heal themselves. A record
+  with a forged far-future stamp is dropped before `admit`, so it cannot break syncing.
+  A group counts as signed when its cached (else downloaded) `meta` has `pub`, and stays so.
+- The owner's key is pinned in the synced `Membership.ownerKey` and carried in invitation links
+  (`#join=<fileId>&key=<key>`). `peek`/`joinGroup` require the file's group record to carry exactly
+  that key, and a group with a pinned key is always verified, so a member cannot make a file pass
+  for unsigned by stripping `meta.pub` or lowering `schemaVersion` (a progress file at version 3
+  counts as signed regardless). A link without a key, for a group not yet joined, still trusts the first key seen.
+  `joinGroup` refuses to move a member to a different `driveFileId` (a copy of the signed records)
+  unless `switchFile` is set, which the app asks the member to confirm.
+- Only the signing device can update a section. If a section names a key this device does not
+  hold (it was made on another device, or site data was cleared), `ownKey` throws
+  `SigningKeyMissingError` and nothing is written; the card says so (`errorCode`).
+  Leaving a signed group signs a `left` record, and joining again uses a new member id and key.
+- Limits: replaying a member's older signed record (for example from before they left) or deleting
+  their section is accepted by a device with no cache, and a fresh device of the member then publishes under a new key
+  that devices holding the old key reject. The first key seen for a place is trusted, so a device with no cache of the group sees
+  whatever signed records the file holds first. A member who loses their key cannot leave
+  cleanly. Nothing stops someone deleting the file; `restoreGroup` covers that.
+- Groups made before signing (file version 1) are neither signed nor verified and behave as before.
+
+### Owner backup
+
+Every device keeps the last verified merged copy of each group file in its local cache
+(`group:<id>`). `GroupManager.restoreGroup(groupId, how)` is for the owner: `overwrite` writes
+that copy back to the existing file; `recreate` creates a new file with the same group id for a file that is gone,
+moves the membership to it and reapplies link access, and the owner then sends members the new link
+(a member opening it keeps their section, as joining again keeps the membership).
 
 ## Duplicate tracks (`dedupe.ts`)
 
