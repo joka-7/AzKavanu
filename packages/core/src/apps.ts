@@ -12,7 +12,15 @@ export interface MishnahPoint {
 }
 
 export type AppRef =
-  | { kind: 'talmud'; /** Hebrew tractate name as the Talmud app spells it. */ tractate: string; daf: number; amud: 'a' | 'b' }
+  | {
+      kind: 'talmud';
+      /** Hebrew tractate name as the Talmud app spells it. */
+      tractate: string;
+      daf: number;
+      amud: 'a' | 'b';
+      /** The last daf of a session that covers several, in the same tractate. */
+      toDaf?: number;
+    }
   | {
       kind: 'mishnah';
       /** Hebrew tractate name as the Talmud app spells it for the Mishnah, with its "משנה " prefix. */
@@ -82,8 +90,10 @@ const PARASHA_START: Record<string, [string, number]> = {
   'Vezot Haberakhah': ['Deuteronomy', 33],
 };
 
-export function talmudRef(hebrewTractate: string, daf: number, amud: 'a' | 'b' = 'a'): AppRef | null {
-  return SHAS_TRACTATES.has(hebrewTractate) && Number.isInteger(daf) && daf >= 2 ? { kind: 'talmud', tractate: hebrewTractate, daf, amud } : null;
+export function talmudRef(hebrewTractate: string, daf: number, amud: 'a' | 'b' = 'a', toDaf?: number): AppRef | null {
+  if (!SHAS_TRACTATES.has(hebrewTractate) || !Number.isInteger(daf) || daf < 2) return null;
+  const base = { kind: 'talmud', tractate: hebrewTractate, daf, amud } as const;
+  return toDaf !== undefined && Number.isInteger(toDaf) && toDaf > daf ? { ...base, toDaf } : base;
 }
 
 export function mishnahRef(hebrewTractate: string, chapter: number, mishnah?: number, to?: MishnahPoint): AppRef | null {
@@ -146,7 +156,7 @@ export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigi
   const from = origin ? `?kavanu=${encodeURIComponent(origin.trackId)}&day=${origin.date}` : '';
   switch (ref.kind) {
     case 'talmud':
-      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}` }];
+      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}${ref.toDaf ? `-${ref.toDaf}` : ''}` }];
     case 'mishnah':
       return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}${mishnahSuffix(ref)}` }];
     case 'tanakh':

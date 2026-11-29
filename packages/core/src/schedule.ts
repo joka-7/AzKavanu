@@ -302,7 +302,7 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
       builtinUrl: a.url || undefined,
       appRef:
         (s.curriculum === 'talmud'
-          ? talmudRef(a.sectionHe, Number(a.ref), 'a')
+          ? talmudRef(a.sectionHe, Number(a.ref), 'a', same ? Number(b.ref) : undefined)
           : s.curriculum === 'mishnah'
             ? mishnahDayRef(a.sectionHe, a.ref, b.ref, same) // a.ref is "chapter:mishna"
             : null) ?? undefined,

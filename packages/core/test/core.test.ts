@@ -11,6 +11,7 @@ import {
   parseDoneHash,
   mishnahDayRef,
   mishnahRef,
+  talmudRef,
   resolveAppLinks,
   rruleOf,
   buildIcs,
@@ -569,6 +570,29 @@ describe('links to the user\'s own apps', () => {
     expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: ['2026-11-01'] })!)[0]!.url).toBe(
       `https://shas-radar.vercel.app/#/daf/${encodeURIComponent('מגילה')}/3/a`,
     );
+  });
+
+  it('own-pace Talmud study of several dafim a session links to the first daf and names the last', () => {
+    const megillah = getCurriculum('talmud')!.sections.find((x) => x.name === 'Megillah')!;
+    const t: StudyTrack = {
+      ...base,
+      id: 't_o2',
+      title: 'Daf',
+      schedule: { kind: 'sequential', curriculum: 'talmud', startDate: '2026-11-01', unitLabel: '', startUnit: megillah.start, unitsPerSession: 2, recurrence: { type: 'flexible', times: 2, per: 'week' }, advance: 'completion' },
+      link: { provider: 'builtin' },
+    };
+    expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: ['2026-11-01'] })!)[0]!.url).toBe(
+      `https://shas-radar.vercel.app/#/daf/${encodeURIComponent('מגילה')}/4/a-5`,
+    );
+  });
+
+  it.each([
+    { name: 'two dafim', toDaf: 3, expected: { toDaf: 3 } },
+    { name: 'one daf (the last is the first)', toDaf: 2, expected: {} },
+    { name: 'a last daf before the first', toDaf: 1, expected: {} },
+    { name: 'a fractional last daf', toDaf: 3.5, expected: {} },
+  ])('talmudRef with $name', ({ toDaf, expected }) => {
+    expect(talmudRef('ברכות', 2, 'a', toDaf)).toEqual({ kind: 'talmud', tractate: 'ברכות', daf: 2, amud: 'a', ...expected });
   });
 
   it('carries the track and day when asked, and reads them back from the done hash', () => {
