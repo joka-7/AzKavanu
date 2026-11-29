@@ -111,7 +111,7 @@ One Google Cloud project, three OAuth client IDs (one per platform type), same s
 
 | Platform | Flow | Token lifetime and storage |
 |---|---|---|
-| Web | Google Identity Services **token model** (popup, access token returned to the page) | Access token only, about 1 hour, held in memory. No refresh token is available to a browser-only app, because Google's web client type requires a client secret for the code exchange. |
+| Web | Google Identity Services **token model** (popup, access token returned to the page) | Access token only, about 1 hour, held in memory and in `sessionStorage` so a reload keeps sync going. No refresh token is available to a browser-only app, because Google's web client type requires a client secret for the code exchange. |
 | Android | Native Google authorization (Credential Manager for sign-in, `AuthorizationClient` for Drive scopes), client bound to package name and signing certificate | The OS account manager silently mints fresh access tokens, so background sync works. |
 | Desktop | Authorization code + **PKCE** in the system browser with a loopback redirect (`http://127.0.0.1:<random port>`) | Refresh token stored in the OS keychain (Keychain, Credential Manager, libsecret). The "desktop" client secret is not confidential and is treated as public. |
 
@@ -420,7 +420,7 @@ The key is `trackId|scheduledDate`. Un-checking writes `done: false` with a newe
 ## 7. Cross-cutting concerns
 
 - **Untrusted input.** Every document from Drive is schema-validated before merging. A document that fails validation is quarantined (kept, not overwritten) and the user is offered a restore from Drive revision history.
-- **Token hygiene.** Web: access token in memory only, strict Content Security Policy, no third-party scripts beyond Google's. Native: secrets only in the OS keystore.
+- **Token hygiene.** Web: access token in memory and `sessionStorage` only (never `localStorage`), strict Content Security Policy, no third-party scripts beyond Google's. Native: secrets only in the OS keystore.
 - **Quota.** Debounced, coalesced uploads and change-token polling keep usage far below Drive's per-user limits; back off exponentially on `403`/`429`.
 - **Account switch.** The local replica is namespaced by Google account id so signing in as someone else never merges two people's data.
 - **Disconnect and delete.** "Delete all my data" removes the `appDataFolder` files, the user's sections in group files, and the local replica.

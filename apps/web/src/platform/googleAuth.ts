@@ -1,6 +1,8 @@
 /**
  * Google Identity Services token model. A browser-only app cannot hold a
- * refresh token, so access tokens last about an hour and are kept in memory.
+ * refresh token, so access tokens last about an hour. The token lives in memory and in
+ * `sessionStorage`, so a reload keeps sync going; it is never put in `localStorage` (which
+ * outlives the tab) or in logs.
  */
 /** The hidden per-app folder: everything sync needs. */
 export const SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -70,15 +72,66 @@ function loadGis(): Promise<void> {
   return gisLoading;
 }
 
+const SESSION_KEY = 'kavanu:google-token';
+/** A token this close to expiry is treated as expired, so a request in flight does not outlive it. */
+const EXPIRY_MARGIN_MS = 60_000;
+
+interface StoredToken {
+  token: string;
+  expiresAt: number;
+  granted: string[];
+}
+
+function isStoredToken(v: unknown): v is StoredToken {
+  if (typeof v !== 'object' || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return (
+    typeof r.token === 'string' &&
+    typeof r.expiresAt === 'number' &&
+    Array.isArray(r.granted) &&
+    r.granted.every((g) => typeof g === 'string')
+  );
+}
+
+/** Storage can be missing or throw (private windows, blocked site data); the token then stays in memory only. */
+function readStored(): StoredToken | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isStoredToken(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function writeStored(value: StoredToken | null): void {
+  try {
+    if (value) sessionStorage.setItem(SESSION_KEY, JSON.stringify(value));
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Memory still holds the token; a reload will ask to reconnect.
+  }
+}
+
 export class GoogleAuth implements AccessTokenSource {
   private token: string | null = null;
   private expiresAt = 0;
   private granted = new Set<string>();
 
-  constructor(private readonly clientId: string) {}
+  constructor(private readonly clientId: string) {
+    const stored = readStored();
+    if (stored && Date.now() < stored.expiresAt - EXPIRY_MARGIN_MS) {
+      this.token = stored.token;
+      this.expiresAt = stored.expiresAt;
+      this.granted = new Set(stored.granted);
+    } else if (stored) {
+      writeStored(null);
+    }
+  }
 
   invalidate(): void {
     this.token = null;
+    writeStored(null);
   }
 
   /**
@@ -88,7 +141,7 @@ export class GoogleAuth implements AccessTokenSource {
    * token a background call fails with AuthRequiredError and the app asks for a reconnect instead.
    */
   async getAccessToken(interactive: boolean): Promise<string> {
-    if (this.token && Date.now() < this.expiresAt - 60_000) return this.token;
+    if (this.token && Date.now() < this.expiresAt - EXPIRY_MARGIN_MS) return this.token;
     if (!interactive) throw new AuthRequiredError('Google sign-in expired');
     return this.request(`${SYNC_SCOPE} ${GROUP_SCOPE}`);
   }
@@ -117,6 +170,7 @@ export class GoogleAuth implements AccessTokenSource {
           this.token = r.access_token;
           this.expiresAt = Date.now() + (r.expires_in ?? 3600) * 1000;
           this.granted = granted;
+          writeStored({ token: r.access_token, expiresAt: this.expiresAt, granted: [...granted] });
           resolve(r.access_token);
         },
         error_callback: (e) => reject(new AuthRequiredError(e.type)),
@@ -130,6 +184,7 @@ export class GoogleAuth implements AccessTokenSource {
     const token = this.token;
     this.token = null;
     this.granted = new Set();
+    writeStored(null);
     if (token && window.google) await new Promise<void>((done) => window.google!.accounts.oauth2.revoke(token, done));
   }
 }
