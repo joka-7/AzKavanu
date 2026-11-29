@@ -1,6 +1,6 @@
 import { parseDoneHash } from '@kavanu/core';
 import { useEffect, useState } from 'react';
-import { useLocale, useRepo, useSyncStatus } from './context';
+import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { GroupsView } from './views/GroupsView';
 import { CalendarView } from './views/CalendarView';
 import { SettingsView } from './views/SettingsView';
@@ -19,6 +19,7 @@ export function App() {
   const [join, setJoin] = useState(joinFromHash);
   const [tab, setTab] = useState<Tab>(join ? 'groups' : 'calendar');
   const status = useSyncStatus();
+  const { sync } = useServices();
   const repo = useRepo();
   const [doneNote, setDoneNote] = useState<string | null>(null);
 
@@ -98,6 +99,14 @@ export function App() {
           </svg>
         </button>
       </header>
+      {status.state === 'needsReconnect' && (
+        <p className="done-note reconnect-note" role="status">
+          {t.reconnectBanner}
+          <button className="btn primary" onClick={() => void sync.connect()}>
+            {t.driveReconnect}
+          </button>
+        </p>
+      )}
       {doneNote && (
         <p className="done-note" role="status">
           {doneNote} <button className="btn" onClick={() => setDoneNote(null)}>{t.dismiss}</button>

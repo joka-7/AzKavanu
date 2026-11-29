@@ -90,7 +90,9 @@ export class SyncController {
       localStorage.setItem(CONNECTED_FLAG, '1');
       await this.syncNow();
     } catch (err) {
-      this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+      // A closed or dismissed Google window is not a failure: stay ready for another tap.
+      if (err instanceof AuthRequiredError) this.set({ state: 'needsReconnect' });
+      else this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
     }
   }
 
