@@ -234,17 +234,21 @@ describe('schedule-only groups', () => {
   });
 
   it.each([
-    { name: 'link access is view-only', access: { kind: 'link' as const }, link: 'reader', accounts: {} },
+    { name: 'link access is view-only', access: { kind: 'link' as const }, link: 'reader', accounts: {}, recorded: 'link' },
     {
       name: 'listed accounts get view-only access',
       access: { kind: 'accounts' as const, emails: ['eli@example.com', 'noa@example.com'] },
       link: null,
       accounts: { 'eli@example.com': 'reader', 'noa@example.com': 'reader' },
+      recorded: 'accounts',
     },
-    { name: 'no access given shares with nobody yet', access: undefined, link: null, accounts: {} },
-  ])('$name', async ({ access, link, accounts }) => {
-    const { files, fileId } = await scheduleGroup({ ...(access ? { access } : {}), inviteMessage: (id) => `Join: ${id}` });
+    { name: 'no access given shares with nobody yet', access: undefined, link: null, accounts: {}, recorded: undefined },
+  ])('$name', async ({ access, link, accounts, recorded }) => {
+    const { files, dana, fileId, groupId } = await scheduleGroup({ ...(access ? { access } : {}), inviteMessage: (id) => `Join: ${id}` });
     expect(files.access(fileId)).toEqual({ link, accounts });
+    // The card needs to know which kind of group this is, to offer email invitations only where they matter.
+    expect(dana.groups.groups().find((g) => g.id === groupId)?.access).toBe(recorded);
+    expect((files.files.get(fileId)!.content as { records: { meta: { access?: string } } }).records.meta.access).toBe(recorded);
     if (access?.kind === 'accounts') expect(files.shares.map((s) => s.message)).toEqual([`Join: ${fileId}`, `Join: ${fileId}`]);
   });
 

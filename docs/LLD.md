@@ -132,6 +132,13 @@ In a schedule-only group a size limit and a display name mean nothing, so `creat
 `maxMembers` and `joinGroup` neither checks the limit nor saves the name. `access` is accepted
 only for `schedule`; `createGroup` throws for `progress`.
 
+A schedule-only group records who the owner let open it in `meta.access` (`link` or `accounts`,
+absent if unrecorded), so the owner's card offers "Invite by email" only where the link alone
+does not open the file (`accounts`, unrecorded, and every shared-progress group) and shows a
+note saying who can join. "Share invite link" opens a panel with the device's share sheet where
+the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
+itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
+
 ## Duplicate tracks (`dedupe.ts`)
 
 Track ids are random, so the same study created on two devices before they sync merges as two tracks.

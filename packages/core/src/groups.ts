@@ -74,6 +74,8 @@ export interface GroupView {
   maxMembers?: number;
   track: TrackTemplate;
   mode: GroupMode;
+  /** Set for schedule-only groups created with a choice: `link` opens for anyone, `accounts` only for those listed. */
+  access?: GroupMeta['access'];
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
@@ -183,7 +185,7 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, role: m.role, driveFileId: m.driveFileId, members, error: cached.error });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -218,6 +220,7 @@ export class GroupManager {
       ...(mode === 'progress' && input.maxMembers ? { maxMembers: input.maxMembers } : {}),
       track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link },
       mode,
+      ...(input.access ? { access: input.access.kind } : {}),
       hlc: this.repo.clock.tick(),
     };
     const records: Record<string, GroupRecord> = { meta };

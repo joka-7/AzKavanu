@@ -162,6 +162,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     track: trackTemplateSchema,
     /** `schedule`: the file holds only the plan and members keep their progress to themselves. */
     mode: z.enum(['schedule', 'progress']).default('progress'),
+    /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
+    access: z.enum(['link', 'accounts']).optional(),
     hlc,
   }),
   z.object({
