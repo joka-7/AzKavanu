@@ -84,7 +84,7 @@ export function SettingsView() {
   return (
     <div className="stack">
       <section className="card">
-        <h2>{t.storage}</h2>
+        <h2 className="section-label">{t.storage}</h2>
         <p role="status">{message}</p>
         {docErrors.length > 0 && (
           <p className="error">
@@ -120,7 +120,7 @@ export function SettingsView() {
       </section>
 
       <section className="card">
-        <h2>{t.notifications}</h2>
+        <h2 className="section-label">{t.notifications}</h2>
         <p>{notifText}</p>
         {permission === 'default' && (
           <button
@@ -136,58 +136,61 @@ export function SettingsView() {
       </section>
 
       <section className="card">
-        <h2>{t.language}</h2>
-        <div className="choices">
+        <h2 className="section-label">{t.language}</h2>
+        <div className="segmented wide" role="group" aria-label={t.language}>
           {(['en', 'he'] as Locale[]).map((l) => (
-            <label key={l}>
-              <input type="radio" name="locale" checked={locale === l} onChange={() => void repo.setSetting('locale', l)} />{' '}
+            <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void repo.setSetting('locale', l)}>
               {l === 'en' ? 'English' : 'עברית'}
-            </label>
+            </button>
           ))}
         </div>
       </section>
 
       <section className="card">
-        <h2>{t.calendarKind}</h2>
-        <div className="choices">
+        <h2 className="section-label">{t.calendarKind}</h2>
+        <div className="segmented wide" role="group" aria-label={t.calendarKind}>
           {(['hebrew', 'gregorian'] as const).map((kind) => (
-            <label key={kind}>
-              <input
-                type="radio"
-                name="calendar"
-                checked={repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === kind}
-                onChange={() => void repo.setSetting('calendar', kind)}
-              />{' '}
+            <button
+              key={kind}
+              aria-pressed={repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === kind}
+              onClick={() => void repo.setSetting('calendar', kind)}
+            >
               {kind === 'hebrew' ? t.calHebrew : t.calGregorian}
-            </label>
+            </button>
           ))}
         </div>
       </section>
 
       <section className="card">
-        <h2>{t.torahCalendar}</h2>
-        <div className="choices">
+        <h2 className="section-label">{t.torahCalendar}</h2>
+        <div className="choice-rows">
           {[true, false].map((il) => (
-            <label key={String(il)}>
+            <label key={String(il)} className="choice-row">
               <input
                 type="radio"
                 name="israel"
                 checked={repo.setting('israel', false) === il}
                 onChange={() => void repo.setSetting('israel', il)}
-              />{' '}
-              {il ? t.israel : t.diaspora}
+              />
+              <span>{il ? t.israel : t.diaspora}</span>
             </label>
           ))}
         </div>
       </section>
 
       <section className="card">
-        <h2>{t.data}</h2>
-        <div className="actions">
-          <button className="btn" onClick={exportData}>
+        <h2 className="section-label">{t.data}</h2>
+        <div className="row-list">
+          <button className="row-btn" onClick={exportData}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+            </svg>
             {t.exportData}
           </button>
-          <button className="btn danger" onClick={() => void deleteLocal()}>
+          <button className="row-btn danger" onClick={() => void deleteLocal()}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+            </svg>
             {t.deleteLocal}
           </button>
         </div>
@@ -195,7 +198,7 @@ export function SettingsView() {
 
       {!isNative && (
         <section className="card">
-          <h2>{t.installTitle}</h2>
+          <h2 className="section-label">{t.installTitle}</h2>
           {installState.kind === 'installed' && <p>{t.installedNote}</p>}
           {installState.kind === 'manual' && <p>{t.installManual}</p>}
           {installState.kind === 'unavailable' && <p className="muted small">{t.installUnavailable}</p>}
