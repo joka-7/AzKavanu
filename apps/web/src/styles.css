@@ -282,3 +282,12 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .group-actions { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
 .session-link.danger { color: var(--danger); margin-inline-start: auto; }
 .session-link:disabled { opacity: 0.6; cursor: default; }
+
+/* Settings */
+.section-label { font-family: var(--font-sans); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.segmented.wide { display: flex; width: 100%; }
+.segmented.wide button { flex: 1; }
+.choice-rows, .row-list { display: grid; gap: 8px; }
+.choice-row, .row-btn { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.choice-row:has(input:checked) { border-color: var(--accent); }
+.row-btn.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
