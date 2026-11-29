@@ -21,6 +21,17 @@ import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 
 /** Consecutive assigned sessions completed, counting back from today (today may still be open). */
+/** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
+function isSefaria(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false; // a label is not worth breaking the day's card over a malformed template
+  }
+  return ['sefaria.org', 'sefaria.org.il'].some((site) => host === site || host.endsWith(`.${site}`));
+}
+
 function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
   let n = 0;
   for (let i = 0; i < 730; i++) {
@@ -254,12 +265,12 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                   <div className="session-links">
                     {url && (
                       <a className="session-link" href={url} target="_blank" rel="noopener noreferrer">
-                        {t.open}
+                        {isSefaria(url) ? t.openInSefaria : t.open}
                       </a>
                     )}
                     {appLinks.map((l) => (
                       <a key={l.app} className="session-link" href={l.url} target="_blank" rel="noopener noreferrer">
-                        {l.app === 'shasRadar' ? t.appShasRadar : t.appOtVaOt}
+                        {l.app === 'shasRadar' ? t.openInShasRadar : t.openInOtVaOt}
                       </a>
                     ))}
                     {extra.map((l) => (

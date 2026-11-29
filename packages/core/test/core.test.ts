@@ -9,6 +9,7 @@ import {
   parashaRef,
   repeatFromRecurrence,
   parseDoneHash,
+  mishnahRef,
   resolveAppLinks,
   rruleOf,
   buildIcs,
@@ -429,8 +430,55 @@ describe('links to the user\'s own apps', () => {
   });
 
   it('has no link for material the apps do not contain', () => {
-    expect(urlsOn('mishnaYomi', '2026-11-11')).toEqual([]);
     expect(urlsOn('rambam1', '2026-11-11')).toEqual([]);
+  });
+
+  it('opens the Mishna Yomi chapter in the Talmud app, which reads the Mishnah too', () => {
+    expect(urlsOn('mishnaYomi', '2026-11-28')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה נגעים/4']);
+    expect(urlsOn('mishnaYomi', '2026-03-10')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה מעילה/2']);
+  });
+
+  it('every tractate in a full Mishna Yomi cycle has a link, including the two Hebcal spells differently', () => {
+    const linked = new Set<string>();
+    for (let i = 0; i < 2100; i += 1) {
+      const s = sessionOn(track('mishnaYomi'), addDays('2020-01-05', i));
+      if (!s) continue;
+      expect(s.appRef, `${s.date} ${s.label}`).toBeTruthy();
+      linked.add(resolveAppLinks(s)[0]!.url.split('/')[5]!);
+    }
+    expect(linked.size).toBe(63);
+    expect(decodeURIComponent([...linked].find((u) => decodeURIComponent(u).endsWith('שבת')) ?? '')).toBe('משנה שבת');
+    expect(decodeURIComponent([...linked].find((u) => decodeURIComponent(u).includes('מקו')) ?? '')).toBe('משנה מקואות');
+  });
+
+  it.each([
+    { name: 'a tractate with vowel marks in the calendar library', tractate: 'שַׁבָּת', expected: 'משנה שבת' },
+    { name: 'a tractate the Talmud app spells differently', tractate: 'מקוואות', expected: 'משנה מקואות' },
+    { name: 'a plain tractate', tractate: 'ברכות', expected: 'משנה ברכות' },
+  ])('mishnahRef maps $name to the Talmud app\'s name', ({ tractate, expected }) => {
+    expect(mishnahRef(tractate, 3)).toEqual({ kind: 'mishnah', tractate: expected, chapter: 3 });
+  });
+
+  it.each([
+    { name: 'an unknown tractate', tractate: 'פיטום הקטורת', chapter: 1 },
+    { name: 'chapter zero', tractate: 'ברכות', chapter: 0 },
+    { name: 'a fractional chapter', tractate: 'ברכות', chapter: 1.5 },
+  ])('mishnahRef gives no link for $name', ({ tractate, chapter }) => {
+    expect(mishnahRef(tractate, chapter)).toBeNull();
+  });
+
+  it('own-pace Mishnah study links to the chapter being studied', () => {
+    const negaim = getCurriculum('mishnah')!.sections.find((x) => x.name === 'Negaim')!;
+    const t: StudyTrack = {
+      ...base,
+      id: 't_m',
+      title: 'Mishnah',
+      schedule: { kind: 'sequential', curriculum: 'mishnah', startDate: '2026-11-01', unitLabel: '', startUnit: negaim.start, unitsPerSession: 1, recurrence: { type: 'flexible', times: 2, per: 'week' }, advance: 'completion' },
+      link: { provider: 'builtin' },
+    };
+    expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: [] })!)[0]!.url).toBe(
+      `https://shas-radar.vercel.app/#/mishnah/${encodeURIComponent('משנה נגעים')}/1`,
+    );
   });
 
   it('every tractate Daf Yomi visits across a full cycle is in the Talmud app, bar the three it lacks', () => {
@@ -485,6 +533,9 @@ describe('links to the user\'s own apps', () => {
     );
     expect(resolveAppLinks({ appRef: { kind: 'tanakh', book: 'בראשית', chapter: 1 } }, origin)[0]!.url).toBe(
       `https://ot-va-ot.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/read/${encodeURIComponent('בראשית')}/1`,
+    );
+    expect(resolveAppLinks({ appRef: { kind: 'mishnah', tractate: 'משנה ברכות', chapter: 2 } }, origin)[0]!.url).toBe(
+      `https://shas-radar.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/mishnah/${encodeURIComponent('משנה ברכות')}/2`,
     );
     expect(parseDoneHash('#done=t_a%20b&day=2026-11-28')).toEqual(origin);
   });
