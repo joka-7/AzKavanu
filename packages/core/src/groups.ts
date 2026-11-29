@@ -3,6 +3,7 @@ import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
 import {
   GROUP_SCHEMA_VERSION,
+  SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
   parseGroupDoc,
   type GroupMember,
@@ -15,6 +16,7 @@ import {
 import type { LocalStorePort } from './ports';
 import type { Repository } from './repository';
 import { occurrence } from './schedule';
+import { canonicalJson, type GroupSigner } from './signing';
 
 /** How many days of completion history a member publishes to a group. */
 export const GROUP_WINDOW_DAYS = 60;
@@ -48,13 +50,19 @@ export interface GroupPreview {
   maxMembers?: number;
   track: TrackTemplate;
   mode: GroupMode;
+  /** The file's entries are signed, so a joiner sees only those whose signature checks. */
+  signed: boolean;
   memberCount: number;
 }
+
+/** Failures a card can explain in its own words instead of showing the raw message. */
+export type GroupErrorCode = 'signingKeyMissing';
 
 interface CachedGroup {
   doc: GroupDoc;
   version: string | null;
   error?: string;
+  errorCode?: GroupErrorCode;
 }
 
 export interface MemberView {
@@ -76,10 +84,13 @@ export interface GroupView {
   mode: GroupMode;
   /** Set for schedule-only groups created with a choice: `link` opens for anyone, `accounts` only for those listed. */
   access?: GroupMeta['access'];
+  /** Shared-progress groups: entries are signed, so another member's change to one is ignored. */
+  signed: boolean;
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
   error?: string;
+  errorCode?: GroupErrorCode;
 }
 
 function isSchedule(doc: GroupDoc): boolean {
@@ -89,6 +100,18 @@ function isSchedule(doc: GroupDoc): boolean {
 
 function memberKey(memberId: string): string {
   return `member:${memberId}`;
+}
+
+/** A shared-progress group made since entries were signed names the owner's public key in its group record. */
+function isSigned(doc: GroupDoc): boolean {
+  const meta = doc.records.meta;
+  return meta?.kind === 'meta' && meta.pub !== undefined;
+}
+
+/** What a record's signature covers: the group, the record's place in the file and everything in it but the signature. */
+export function recordMessage(groupId: string, key: string, record: GroupRecord): string {
+  const { sig: _sig, ...unsigned } = record;
+  return canonicalJson({ v: 1, group: groupId, key, record: unsigned });
 }
 
 function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): boolean {
@@ -125,6 +148,20 @@ export class GroupFullError extends Error {
   }
 }
 
+/** This device has no signing key for a section that already has one: it was made on another device. */
+export class SigningKeyMissingError extends Error {
+  constructor() {
+    super('This device has no signing key for your section of this group');
+  }
+}
+
+/** A signed group file has no group record that checks out and there is no earlier copy to rely on instead. */
+export class GroupVerificationError extends Error {
+  constructor() {
+    super('The group file failed its signature check');
+  }
+}
+
 /**
  * Study groups on Drive alone. Each group is one shared file holding a section
  * per member. A section is a projection of that member's private progress, so
@@ -141,6 +178,7 @@ export class GroupManager {
     private readonly repo: Repository,
     private readonly store: LocalStorePort,
     private readonly files: GroupFilePort,
+    private readonly signer: GroupSigner,
     private readonly today: () => ISODate,
   ) {}
 
@@ -185,7 +223,7 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -223,8 +261,13 @@ export class GroupManager {
       hlc: this.repo.clock.tick(),
     };
     const records: Record<string, GroupRecord> = { meta };
-    if (mode === 'progress') records[memberKey(memberId)] = { ...this.projection(input.displayName, input.trackId) };
-    const doc = parseGroupDoc({ schemaVersion: mode === 'schedule' ? GROUP_SCHEMA_VERSION : SCHEMA_VERSION, records });
+    if (mode === 'progress') {
+      // Members' progress is in the file, so every record is signed and the owner's key is pinned in the group record.
+      const pub = await this.signer.publicKey(memberId);
+      records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, pub });
+      records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId), pub });
+    }
+    const doc = parseGroupDoc({ schemaVersion: mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false });
     await this.setCache(id, { doc, version: file.version });
@@ -243,7 +286,9 @@ export class GroupManager {
     const doc = parseGroupDoc(await this.files.download(fileId));
     const meta = doc.records.meta;
     if (meta?.kind !== 'meta') throw new Error('Not a Kavanu group file');
-    const memberCount = Object.values(doc.records).filter((r) => r.kind === 'member' && !r.left).length;
+    const signed = isSigned(doc);
+    const checked = signed ? await this.verified(meta.id, undefined, doc) : doc;
+    const memberCount = Object.values(checked.records).filter((r) => r.kind === 'member' && !r.left).length;
     return {
       id: meta.id,
       name: meta.name,
@@ -251,6 +296,7 @@ export class GroupManager {
       maxMembers: meta.maxMembers,
       track: meta.track,
       mode: meta.mode,
+      signed,
       memberCount,
     };
   }
@@ -265,8 +311,9 @@ export class GroupManager {
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
     await this.repo.saveMembership(info.id, {
       driveFileId: input.fileId,
-      // Rejoining keeps the same section instead of creating a second one.
-      memberId: existing?.memberId ?? `m_${crypto.randomUUID()}`,
+      // Rejoining keeps the same section instead of creating a second one. After leaving a signed
+      // group the section is marked as left, so coming back starts a new one with a new key.
+      memberId: (info.signed ? (rejoining ? existing.memberId : undefined) : existing?.memberId) ?? `m_${crypto.randomUUID()}`,
       role: existing?.role ?? 'member',
       trackId,
       left: false,
@@ -281,14 +328,12 @@ export class GroupManager {
     const cached = this.cache.get(groupId);
     const mine = cached?.doc.records[memberKey(m.memberId)];
     if (cached && mine?.kind === 'member') {
-      const doc: GroupDoc = {
-        ...cached.doc,
-        records: { ...cached.doc.records, [memberKey(m.memberId)]: { ...mine, recent: {}, left: true, hlc: this.repo.clock.tick() } },
-      };
       try {
-        await this.files.update(m.driveFileId, doc);
+        const left = { ...mine, recent: {}, left: true, hlc: this.repo.clock.tick() };
+        const record = isSigned(cached.doc) ? await this.signRecord(groupId, memberKey(m.memberId), m.memberId, left) : left;
+        await this.files.update(m.driveFileId, { ...cached.doc, records: { ...cached.doc.records, [memberKey(m.memberId)]: record } });
       } catch {
-        // File already gone or access revoked: nothing left to withdraw.
+        // File already gone or access revoked, or the key is on another device: nothing this device can withdraw.
       }
     }
     await this.repo.saveMembership(groupId, { ...m, left: true });
@@ -323,7 +368,8 @@ export class GroupManager {
       } catch (err) {
         const cached = this.cache.get(id);
         const error = err instanceof Error ? err.message : String(err);
-        if (cached) await this.setCache(id, { ...cached, error });
+        const errorCode = err instanceof SigningKeyMissingError ? ('signingKeyMissing' as const) : undefined;
+        if (cached) await this.setCache(id, { doc: cached.doc, version: cached.version, error, ...(errorCode ? { errorCode } : {}) });
       }
     }
   }
@@ -340,12 +386,15 @@ export class GroupManager {
     const displayName = this.repo.setting<string>('displayName', '') || 'Member';
     const mine = this.projection(displayName, m.trackId);
     const key = memberKey(m.memberId);
-    if (cached && !isSchedule(cached.doc) && cached.version === version && sameContent(cached.doc.records[key], mine)) {
+    if (cached && !isSchedule(cached.doc) && cached.version === version && sameContent(cached.doc.records[key], mine) && (await this.ownsSection(cached.doc, m.memberId))) {
       if (cached.error) await this.setCache(id, { doc: cached.doc, version });
       return;
     }
 
-    const remote = this.admit(parseGroupDoc(await this.files.download(m.driveFileId)));
+    const downloaded = parseGroupDoc(await this.files.download(m.driveFileId));
+    // Once a group is known to be signed it stays so, whatever a later copy of the file claims.
+    const signed = isSigned(cached?.doc ?? downloaded);
+    const remote = this.admit(signed ? await this.verified(id, cached?.doc, downloaded) : downloaded);
     const merged = mergeDocs(cached?.doc ?? { schemaVersion: SCHEMA_VERSION, records: {} }, remote);
     let doc = merged.merged;
     if (isSchedule(remote)) {
@@ -355,14 +404,86 @@ export class GroupManager {
     let mustPush = merged.remoteStale;
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
-    if (!sameContent(doc.records[key], mine)) {
-      doc = { ...doc, records: { ...doc.records, [key]: { ...mine, hlc: this.repo.clock.tick() } } };
+    const existing = doc.records[key];
+    const pub = signed ? await this.ownKey(id, doc, version, m.memberId) : undefined;
+    if (!sameContent(existing, mine) || (signed && (existing as GroupMember | undefined)?.pub !== pub)) {
+      const section = { ...mine, ...(pub ? { pub } : {}), hlc: this.repo.clock.tick() };
+      doc = { ...doc, records: { ...doc.records, [key]: signed ? await this.signRecord(id, key, m.memberId, section) : section } };
       mustPush = true;
     }
 
     let newVersion = version;
     if (mustPush) newVersion = (await this.files.update(m.driveFileId, doc)).version;
     await this.setCache(id, { doc, version: newVersion });
+  }
+
+  /** Whether my section in `doc` is one this device can keep up to date: it is unsigned, or it carries this device's key. */
+  private async ownsSection(doc: GroupDoc, memberId: string): Promise<boolean> {
+    if (!isSigned(doc)) return true;
+    const section = doc.records[memberKey(memberId)];
+    return section?.pub !== undefined && section.pub === (await this.signer.existingPublicKey(memberId));
+  }
+
+  /**
+   * This device's public key for my section. A section that already names a key this device
+   * does not hold was made on another device, and writing over it would only be rejected.
+   */
+  private async ownKey(groupId: string, doc: GroupDoc, version: string, memberId: string): Promise<string> {
+    if ((await this.signer.existingPublicKey(memberId)) === undefined && doc.records[memberKey(memberId)]?.pub !== undefined) {
+      await this.setCache(groupId, { doc, version });
+      throw new SigningKeyMissingError();
+    }
+    return this.signer.publicKey(memberId);
+  }
+
+  private async signRecord<T extends GroupRecord>(groupId: string, key: string, keyId: string, record: T): Promise<T> {
+    return { ...record, sig: await this.signer.sign(keyId, recordMessage(groupId, key, record)) };
+  }
+
+  /**
+   * Only the records of a signed file whose signature checks and whose key is the one already
+   * known for that place in the file. The first key seen for a place is trusted; after that a
+   * different key is a forgery. The others are left out, so the merge keeps the copy we have.
+   */
+  private async verified(groupId: string, known: GroupDoc | undefined, doc: GroupDoc): Promise<GroupDoc> {
+    const records: Record<string, GroupRecord> = {};
+    for (const [key, rec] of Object.entries(doc.records)) {
+      if (await this.trusted(groupId, key, rec, known?.records[key]?.pub)) records[key] = rec;
+    }
+    // A copy with no trustworthy group record is only fatal when we have no earlier copy to keep.
+    if (records.meta?.kind !== 'meta' && known?.records.meta === undefined) throw new GroupVerificationError();
+    return { ...doc, records };
+  }
+
+  private async trusted(groupId: string, key: string, rec: GroupRecord, pinned: string | undefined): Promise<boolean> {
+    const placedRight = key === 'meta' ? rec.kind === 'meta' : key.startsWith('member:') && rec.kind === 'member';
+    if (!placedRight || rec.pub === undefined || rec.sig === undefined) return false;
+    if (pinned !== undefined && pinned !== rec.pub) return false;
+    return this.signer.verify(rec.pub, recordMessage(groupId, key, rec), rec.sig);
+  }
+
+  /**
+   * Put a group file back from this device's copy. `overwrite` rewrites the existing file; if it
+   * cannot be reached that fails and nothing is created. `recreate` makes a new file in the same
+   * group for when the old one is gone, and the owner then shares the new link.
+   */
+  async restoreGroup(groupId: string, how: 'overwrite' | 'recreate'): Promise<{ driveFileId: string }> {
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    if (m.role !== 'owner') throw new Error('Only the owner can restore the group file');
+    const cached = this.cache.get(groupId);
+    const meta = cached?.doc.records.meta;
+    if (!cached || meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
+    if (how === 'overwrite') {
+      const { version } = await this.files.update(m.driveFileId, cached.doc);
+      await this.setCache(groupId, { doc: cached.doc, version });
+      return { driveFileId: m.driveFileId };
+    }
+    const file = await this.files.create(`Kavanu group - ${meta.name}`, cached.doc);
+    await this.repo.saveMembership(groupId, { ...m, driveFileId: file.id });
+    await this.setCache(groupId, { doc: cached.doc, version: file.version });
+    if (meta.access === 'link') await this.files.setLinkAccess(file.id, meta.mode === 'schedule' ? 'reader' : 'writer');
+    return { driveFileId: file.id };
   }
 
   /**

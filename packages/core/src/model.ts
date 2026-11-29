@@ -3,14 +3,20 @@ import type { RecordDoc } from './crdt';
 
 export const SCHEMA_VERSION = 1;
 /**
- * Group files have their own version so that a schedule-only group (version 2) is refused by an
- * app that predates it, rather than being written to as if members shared their progress.
- * Shared-progress groups stay at `SCHEMA_VERSION` and remain readable everywhere.
+ * Group files have their own version so that an app which predates a kind of group refuses it
+ * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
+ * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
+ * shared-progress group whose entries are signed.
  */
-export const GROUP_SCHEMA_VERSION = 2;
+export const GROUP_SCHEMA_VERSION = 3;
+/** The version a schedule-only group file is written at. */
+export const SCHEDULE_GROUP_SCHEMA_VERSION = 2;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hlc = z.string().min(23);
+/** An ECDSA P-256 public key in uncompressed form (65 bytes) and a raw r||s signature (64 bytes), base64url without padding. */
+const publicKey = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
+const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 export const recurrenceSchema = z.discriminatedUnion('type', [
@@ -166,6 +172,9 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     mode: z.enum(['schedule', 'progress']).default('progress'),
     /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
     access: z.enum(['link', 'accounts']).optional(),
+    /** Signed groups: the owner's public key and the signature over this record. */
+    pub: publicKey.optional(),
+    sig: signature.optional(),
     hlc,
   }),
   z.object({
@@ -174,6 +183,9 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Dates (within a bounded recent window) on which the member completed the group's track. */
     recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
     left: z.boolean(),
+    /** Signed groups: the member's public key and the signature over this record. */
+    pub: publicKey.optional(),
+    sig: signature.optional(),
     hlc,
   }),
 ]);

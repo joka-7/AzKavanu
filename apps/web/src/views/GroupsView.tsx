@@ -415,6 +415,7 @@ function GroupCard({ group }: { group: GroupView }) {
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -461,6 +462,21 @@ function GroupCard({ group }: { group: GroupView }) {
       setInviteOpen(false);
     });
 
+  const restore = (how: 'overwrite' | 'recreate') =>
+    run(async () => {
+      if (!confirm(how === 'overwrite' ? t.confirmRestore : t.confirmRecreate)) return;
+      try {
+        await groups.restoreGroup(group.id, how);
+      } catch (err) {
+        // Overwriting failed, most likely because the file is gone; a new one is offered instead.
+        if (how === 'overwrite') setRestoreFailed(true);
+        throw err;
+      }
+      setRestoreFailed(false);
+      if (how === 'recreate') setShareOpen(true);
+      setNotice(how === 'recreate' ? t.restoredNew : t.restored);
+    });
+
   const leave = () =>
     run(async () => {
       if (!confirm(t.confirmLeave)) return;
@@ -490,10 +506,11 @@ function GroupCard({ group }: { group: GroupView }) {
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
+        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {owner && accessNote && <p className="muted small">{accessNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
-      {group.error && <p className="error">{t.groupError(group.error)}</p>}
+      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
@@ -611,6 +628,11 @@ function GroupCard({ group }: { group: GroupView }) {
               </button>
             )}
           </>
+        )}
+        {owner && (
+          <button className="session-link" disabled={busy} onClick={() => void restore(restoreFailed ? 'recreate' : 'overwrite')}>
+            {restoreFailed ? t.recreateFile : t.restoreFile}
+          </button>
         )}
         {!isNative && myTrack && (
           <button className="session-link" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
