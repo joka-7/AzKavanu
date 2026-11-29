@@ -413,10 +413,17 @@ function GroupCard({ group }: { group: GroupView }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId);
+  const inviteText = t.inviteMessage(group.name, link);
+  // Email invitations matter wherever the link alone does not open the file: a link-open group needs none.
+  const emailInvites = group.mode === 'progress' || group.access !== 'link';
+  const accessNote =
+    group.mode === 'progress' ? t.accessNoteInvited : group.access === 'link' ? t.accessNoteLink : group.access === 'accounts' ? t.accessNoteAccounts : null;
   const dayFmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {
@@ -434,9 +441,10 @@ function GroupCard({ group }: { group: GroupView }) {
 
   const invite = () =>
     run(async () => {
-      await sync.groupFiles!.share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', t.inviteMessage(group.name, link));
+      await sync.groupFiles!.share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', inviteText);
       setNotice(t.inviteSent(email.trim()));
       setEmail('');
+      setInviteOpen(false);
     });
 
   const leave = () =>
@@ -468,6 +476,7 @@ function GroupCard({ group }: { group: GroupView }) {
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
+        {owner && accessNote && <p className="muted small">{accessNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
       {group.error && <p className="error">{t.groupError(group.error)}</p>}
@@ -516,27 +525,62 @@ function GroupCard({ group }: { group: GroupView }) {
       </div>
       )}
 
-      {owner && (
+      {owner && inviteOpen && emailInvites && (
         <form
-          className="invite"
+          className="invite-panel"
           onSubmit={(e) => {
             e.preventDefault();
             void invite();
           }}
         >
-          <input
-            type="email"
-            required
-            dir="ltr"
-            placeholder={t.inviteEmail}
-            aria-label={t.inviteEmail}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <button className="btn primary" disabled={busy}>
-            {t.invite}
-          </button>
+          <p className="muted small">{group.mode === 'schedule' ? t.inviteHelpSchedule : t.inviteHelpProgress}</p>
+          <div className="invite">
+            <input
+              type="email"
+              required
+              dir="ltr"
+              placeholder={t.inviteEmail}
+              aria-label={t.inviteEmail}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <button className="btn primary" disabled={busy}>
+              {t.invite}
+            </button>
+          </div>
         </form>
+      )}
+      {owner && shareOpen && (
+        <div className="invite-panel">
+          <div className="session-links">
+            {canShare && (
+              <button
+                className="session-link"
+                onClick={() => void run(() => shareText({ title: group.name, text: inviteText }))}
+              >
+                {t.shareOtherApps}
+              </button>
+            )}
+            <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
+              {t.shareWhatsapp}
+            </a>
+            <a className="session-link" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
+              {t.linkEmail}
+            </a>
+            <button
+              className="session-link"
+              onClick={() =>
+                void run(async () => {
+                  await navigator.clipboard.writeText(link);
+                  setNotice(group.mode === 'schedule' ? t.linkCopiedSchedule : t.linkCopied);
+                })
+              }
+            >
+              {t.copyLink}
+            </button>
+          </div>
+          <input readOnly dir="ltr" aria-label={t.linkField} value={link} onFocus={(e) => e.currentTarget.select()} />
+        </div>
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error">{error}</p>}
@@ -544,30 +588,14 @@ function GroupCard({ group }: { group: GroupView }) {
       <div className="group-actions">
         {owner && (
           <>
-            {canShare && (
-              <button
-                className="session-link"
-                onClick={() =>
-                  void run(() => shareText({ title: group.name, text: t.inviteMessage(group.name, link) }))
-                }
-              >
-                {t.shareLink}
+            <button className="session-link" aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}>
+              {t.shareLink}
+            </button>
+            {emailInvites && (
+              <button className="session-link" aria-expanded={inviteOpen} onClick={() => setInviteOpen(!inviteOpen)}>
+                {t.inviteByEmail}
               </button>
             )}
-            <button
-              className="session-link"
-              onClick={() => void navigator.clipboard.writeText(link).then(() => setNotice(group.mode === 'schedule' ? t.linkCopiedSchedule : t.linkCopied))}
-            >
-              {t.copyLink}
-            </button>
-            <a
-              className="session-link"
-              href={`https://drive.google.com/file/d/${encodeURIComponent(group.driveFileId)}/view`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t.manageInDrive}
-            </a>
           </>
         )}
         {!isNative && myTrack && (
