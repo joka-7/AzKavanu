@@ -151,6 +151,8 @@ Track ids are random, so the same study created on two devices before they sync 
 each with a stable `id` so a scheduler can diff. `Notifier.reconcile(desired)` cancels and
 schedules the difference.
 
+A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
+
 | Notifier | `background` | `windowDays` | Mechanism |
 |---|---|---|---|
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |

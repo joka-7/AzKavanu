@@ -16,9 +16,15 @@ import { useState } from 'react';
 import { useLocale, useRepo } from '../context';
 import { isNative } from '../platform/notifications';
 import { describeSchedule, weekdayNames } from '../describe';
+import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
 
 const COLORS = ['#27408b', '#1f7a5c', '#b4532a', '#7a3e9d', '#a8324a', '#2f6f8f', '#8a6d1a', '#4a5560'];
+
+/** The rule with its weekdays replaced; no days is stored as absent, not as an empty list. */
+function withDays({ days: _previous, ...rule }: ReminderRule, days: readonly number[]): ReminderRule {
+  return days.length ? { ...rule, days: [...days] } : rule;
+}
 
 /** Id of the reminder that is tied to the session's start time. */
 const AT_START = 'at-start';
@@ -688,6 +694,10 @@ export function TracksView() {
                 />{' '}
                 {t.onlyIfNotDone}
               </label>
+              <WeekdayPicker
+                selected={r.days ?? []}
+                onChange={(days) => set({ reminders: draft.reminders.map((x, j) => (j === i ? withDays(x, days) : x)) })}
+              />
               <button type="button" className="btn" onClick={() => set({ reminders: draft.reminders.filter((_, j) => j !== i) })}>
                 {t.remove}
               </button>

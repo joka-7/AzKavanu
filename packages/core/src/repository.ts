@@ -10,6 +10,7 @@ import {
   trackSchema,
   type Membership,
   type ProgressRecord,
+  type ReminderRule,
   type StudyTrack,
   type StudyTrackInput,
 } from './model';
@@ -221,14 +222,19 @@ export class Repository {
     await this.put(progressDocName(yearOf(date)), progressKey(trackId, date), rec);
   }
 
-  /** Add a daily reminder to an existing track (it follows the track's own schedule). */
-  async addReminder(trackId: string, time: string, onlyIfNotDone = true): Promise<void> {
+  /** Add a reminder to an existing track (it follows the track's own schedule); `days` limits it to those weekdays. */
+  async addReminder(trackId: string, time: string, onlyIfNotDone = true, days: readonly number[] = []): Promise<void> {
     const track = this.track(trackId);
     if (!track || track.reminders.length >= 10) return;
-    if (track.reminders.some((r) => r.time === time && r.onlyIfNotDone === onlyIfNotDone)) return;
+    const chosen = [...new Set(days)].sort((a, b) => a - b);
+    const sameDays = (r: ReminderRule) => (r.days ?? []).join() === chosen.join();
+    if (track.reminders.some((r) => r.time === time && r.onlyIfNotDone === onlyIfNotDone && sameDays(r))) return;
     await this.saveTrack({
       ...track,
-      reminders: [...track.reminders, { id: `r_${crypto.randomUUID().slice(0, 8)}`, time, onlyIfNotDone }],
+      reminders: [
+        ...track.reminders,
+        { id: `r_${crypto.randomUUID().slice(0, 8)}`, time, onlyIfNotDone, ...(chosen.length ? { days: chosen } : {}) },
+      ],
     });
   }
 

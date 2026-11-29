@@ -205,4 +205,22 @@ describe('session links and reminders', () => {
       ['21:00', false],
     ]);
   });
+
+  it.each([
+    { name: 'the same time on different weekdays is a different reminder', second: [2, 0], expectedDays: [[], [0, 2]] },
+    { name: 'the same weekdays in another order are the same reminder', second: [2, 0, 2], expectedDays: [[0, 2]], first: [0, 2] },
+  ])('keeps weekdays on a reminder: $name', async ({ second, expectedDays, first }) => {
+    const phone = await device('phone', new MemoryDrive());
+    const track = await phone.repo.saveTrack(trackInput);
+    if (!first) await phone.repo.addReminder(track.id, '07:00');
+    else await phone.repo.addReminder(track.id, '07:00', true, first);
+    await phone.repo.addReminder(track.id, '07:00', true, second);
+    expect(phone.repo.track(track.id)!.reminders.map((r) => r.days ?? [])).toEqual(expectedDays);
+  });
+
+  it('rejects a weekday that does not exist', async () => {
+    const phone = await device('phone', new MemoryDrive());
+    const track = await phone.repo.saveTrack(trackInput);
+    await expect(phone.repo.addReminder(track.id, '07:00', true, [7])).rejects.toThrow();
+  });
 });
