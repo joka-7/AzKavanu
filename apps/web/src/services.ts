@@ -4,6 +4,7 @@ import {
   Repository,
   SyncEngine,
   WebCryptoSigner,
+  defaultsForLanguage,
   planReminders,
   toISODate,
   type LocalStorePort,
@@ -89,7 +90,9 @@ export class SyncController {
       localStorage.setItem(CONNECTED_FLAG, '1');
       await this.syncNow();
     } catch (err) {
-      this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+      // A closed or dismissed Google window is not a failure: stay ready for another tap.
+      if (err instanceof AuthRequiredError) this.set({ state: 'needsReconnect' });
+      else this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -217,9 +220,9 @@ export async function createServices(): Promise<Services> {
     await repo.setManifestValue(`device:${id}`, { platform: PLATFORM, label: navigator.userAgent.slice(0, 120) });
   }
 
-  // The weekly parasha differs between Israel and elsewhere; start from the interface language.
+  // The weekly parasha differs between Israel and elsewhere; start from the device language.
   if (repo.setting<boolean | null>('israel', null) === null) {
-    await repo.setSetting('israel', navigator.language.toLowerCase().startsWith('he'));
+    await repo.setSetting('israel', defaultsForLanguage(navigator.language).israel);
   }
 
   const notifier = createNotifier();

@@ -1,4 +1,4 @@
-import type { FixedCycle } from '@kavanu/core';
+import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
 
 export type Locale = 'en' | 'he';
 
@@ -85,6 +85,7 @@ const en = {
   driveDisconnected: 'Not connected. Your data is saved in this browser only.',
   driveConnect: 'Connect Google Drive',
   driveReconnect: 'Reconnect',
+  reconnectBanner: 'Sync is paused until you reconnect to Google. Your changes are saved here.',
   driveNeedsReconnect: 'Your Google session expired. Changes are saved here and will sync once you reconnect.',
   driveSyncing: 'Syncing…',
   driveSynced: (time: string) => `Synced at ${time}`,
@@ -434,6 +435,7 @@ const he: Strings = {
   driveDisconnected: 'לא מחובר. הנתונים נשמרים בדפדפן זה בלבד.',
   driveConnect: 'חיבור ל־Google Drive',
   driveReconnect: 'חיבור מחדש',
+  reconnectBanner: 'הסנכרון מושהה עד שתתחברו שוב ל־Google. השינויים שלכם נשמרים כאן.',
   driveNeedsReconnect: 'החיבור ל־Google פג. השינויים נשמרים כאן ויסונכרנו לאחר חיבור מחדש.',
   driveSyncing: 'מסנכרן…',
   driveSynced: (time) => `סונכרן בשעה ${time}`,
@@ -748,5 +750,5 @@ export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
 };
 
 export function defaultLocale(): Locale {
-  return navigator.language.toLowerCase().startsWith('he') ? 'he' : 'en';
+  return defaultsForLanguage(navigator.language).locale;
 }
