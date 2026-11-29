@@ -5,6 +5,11 @@ export type Locale = 'en' | 'he';
 const en = {
   appName: 'Az Kavanu',
   privacy: 'Privacy',
+  otherApps: 'My other apps',
+  appShasRadar: 'Shas Radar',
+  appShasRadarDesc: 'Search and study in the Talmud',
+  appOtVaOt: 'Ot va-Ot',
+  appOtVaOtDesc: 'Search and study in Tanakh',
   linkGithub: 'GitHub',
   linkWebsite: 'Website',
   linkCode: 'Code',
@@ -310,6 +315,11 @@ type Strings = typeof en;
 const he: Strings = {
   appName: 'אז קבענו',
   privacy: 'פרטיות',
+  otherApps: 'האפליקציות שלי',
+  appShasRadar: 'ש״ס רדאר',
+  appShasRadarDesc: 'חיפוש ולימוד בש״ס',
+  appOtVaOt: 'אות ואות',
+  appOtVaOtDesc: 'חיפוש ולימוד בתנ״ך',
   linkGithub: 'GitHub',
   linkWebsite: 'אתר',
   linkCode: 'קוד',
