@@ -244,6 +244,11 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .settings-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
 .settings-links a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.65rem; }
 .settings-links a:hover { background: var(--bg); color: var(--text); }
+.app-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.app-list a { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; }
+.app-list a:hover { background: var(--bg); }
+.app-name { display: block; font-weight: 700; }
+.app-desc { display: block; font-size: 0.85rem; color: var(--muted); }
 .done-note { margin: .5rem 1rem; padding: .5rem .75rem; border-radius: 8px; background: var(--accent-soft, #e4f0ea); }
 .notice { border: 1px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
 .notice p { margin: 0 0 8px; }

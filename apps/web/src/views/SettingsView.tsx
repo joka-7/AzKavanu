@@ -1,3 +1,4 @@
+import { APP_BASE } from '@kavanu/core';
 import { useEffect, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import type { Locale } from '../i18n';
@@ -10,6 +11,12 @@ interface AppLink {
   readonly external: boolean;
   readonly icon: string;
 }
+
+/** The author's study apps that Az Kavanu links into, listed in settings. */
+const OTHER_APPS = [
+  { base: 'shasRadar', name: 'appShasRadar', desc: 'appShasRadarDesc' },
+  { base: 'otVaOt', name: 'appOtVaOt', desc: 'appOtVaOtDesc' },
+] as const;
 
 const STROKE_ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -215,6 +222,20 @@ export function SettingsView() {
           <p className="muted small">{t.apkHint}</p>
         </section>
       )}
+
+      <section className="card">
+        <h2 className="section-label">{t.otherApps}</h2>
+        <ul className="app-list">
+          {OTHER_APPS.map((app) => (
+            <li key={app.name}>
+              <a href={APP_BASE[app.base]} target="_blank" rel="noopener noreferrer">
+                <span className="app-name">{t[app.name]}</span>
+                <span className="app-desc">{t[app.desc]}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="card">
         <p className="settings-credit">{t.builtBy}</p>
