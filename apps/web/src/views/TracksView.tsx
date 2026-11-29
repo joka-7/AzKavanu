@@ -728,7 +728,7 @@ export function TracksView() {
   }
 
   return (
-    <section className="card">
+    <section className="stack">
       <div className="list-head">
         <div className="title-with-chip">
           <h2>{t.navTracks}</h2>
@@ -748,7 +748,9 @@ export function TracksView() {
         </div>
       )}
       {tracks.length === 0 ? (
-        <p className="empty">{t.noTracksYet}</p>
+        <div className="card">
+          <p className="empty">{t.noTracksYet}</p>
+        </div>
       ) : (
         <ul className="track-list">
           {tracks.map((tr) => {
