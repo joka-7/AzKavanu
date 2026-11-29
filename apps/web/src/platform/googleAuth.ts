@@ -82,15 +82,15 @@ export class GoogleAuth implements AccessTokenSource {
   }
 
   /**
-   * `interactive` must only be true in response to a user gesture; otherwise
-   * the request is silent and fails with AuthRequiredError if Google needs to show UI.
+   * `interactive` must only be true in response to a user gesture. Google's browser flow always
+   * opens a popup, even to renew a token the person already approved, and a popup opened from a
+   * background sync can appear at a random moment or ride on an unrelated tap. So without a valid
+   * token a background call fails with AuthRequiredError and the app asks for a reconnect instead.
    */
   async getAccessToken(interactive: boolean): Promise<string> {
     if (this.token && Date.now() < this.expiresAt - 60_000) return this.token;
-    // Connecting asks for both scopes. A silent renewal asks only for what was granted, so a
-    // user who left the group box empty is not shown Google's consent again; Google adds
-    // earlier grants to the token either way.
-    return this.request(interactive || this.hasGroupAccess() ? `${SYNC_SCOPE} ${GROUP_SCOPE}` : SYNC_SCOPE);
+    if (!interactive) throw new AuthRequiredError('Google sign-in expired');
+    return this.request(`${SYNC_SCOPE} ${GROUP_SCOPE}`);
   }
 
   hasGroupAccess(): boolean {
