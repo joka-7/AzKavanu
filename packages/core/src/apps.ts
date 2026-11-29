@@ -6,9 +6,23 @@ export const APP_BASE = {
   otVaOt: 'https://ot-va-ot.vercel.app',
 } as const;
 
+export interface MishnahPoint {
+  readonly chapter: number;
+  readonly mishnah: number;
+}
+
 export type AppRef =
   | { kind: 'talmud'; /** Hebrew tractate name as the Talmud app spells it. */ tractate: string; daf: number; amud: 'a' | 'b' }
-  | { kind: 'mishnah'; /** Hebrew tractate name as the Talmud app spells it for the Mishnah, with its "משנה " prefix. */ tractate: string; chapter: number }
+  | {
+      kind: 'mishnah';
+      /** Hebrew tractate name as the Talmud app spells it for the Mishnah, with its "משנה " prefix. */
+      tractate: string;
+      chapter: number;
+      /** The first mishna of the day within `chapter`; without it the whole chapter is meant. */
+      mishnah?: number;
+      /** The last mishna of the day, when it is not `mishnah` alone. */
+      to?: MishnahPoint;
+    }
   | { kind: 'tanakh'; /** Hebrew book name as the Tanakh app spells it. */ book: string; chapter: number };
 
 export interface AppLink {
@@ -72,10 +86,28 @@ export function talmudRef(hebrewTractate: string, daf: number, amud: 'a' | 'b' =
   return SHAS_TRACTATES.has(hebrewTractate) && Number.isInteger(daf) && daf >= 2 ? { kind: 'talmud', tractate: hebrewTractate, daf, amud } : null;
 }
 
-export function mishnahRef(hebrewTractate: string, chapter: number): AppRef | null {
+export function mishnahRef(hebrewTractate: string, chapter: number, mishnah?: number, to?: MishnahPoint): AppRef | null {
   const plain = hebrewTractate.replace(/[\u0591-\u05C7]/g, ''); // the library adds vowel marks to a few names
   const name = MISHNAH_SPELLING[plain] ?? plain;
-  return MISHNAH_TRACTATES.has(name) && Number.isInteger(chapter) && chapter >= 1 ? { kind: 'mishnah', tractate: `משנה ${name}`, chapter } : null;
+  if (!MISHNAH_TRACTATES.has(name) || !Number.isInteger(chapter) || chapter < 1) return null;
+  const base = { kind: 'mishnah', tractate: `משנה ${name}`, chapter } as const;
+  if (mishnah === undefined || !Number.isInteger(mishnah) || mishnah < 1) return base;
+  return to ? { ...base, mishnah, to } : { ...base, mishnah };
+}
+
+/** Where the day's mishnayot are in one tractate: "chapter:mishna" of the first and of the last. A day
+ * that runs on into the next tractate is marked to the end of this one. */
+export function mishnahDayRef(hebrewTractate: string, firstRef: string, lastRef: string, sameTractate: boolean): AppRef | null {
+  const point = (ref: string): MishnahPoint | null => {
+    const found = /^(\d+):(\d+)$/.exec(ref);
+    return found ? { chapter: Number(found[1]), mishnah: Number(found[2]) } : null;
+  };
+  const first = point(firstRef);
+  const last = point(lastRef);
+  if (!first || !last) return mishnahRef(hebrewTractate, parseInt(firstRef, 10));
+  if (!sameTractate) return mishnahRef(hebrewTractate, first.chapter, first.mishnah, { chapter: 999, mishnah: 999 });
+  const alone = last.chapter === first.chapter && last.mishnah === first.mishnah;
+  return mishnahRef(hebrewTractate, first.chapter, first.mishnah, alone ? undefined : last);
 }
 
 export function tanakhRef(englishBook: string, chapter: number): AppRef | null {
@@ -102,6 +134,12 @@ export interface LinkOrigin {
  * Links that open the day's page directly in the user's own apps. With an `origin`, the link
  * carries it (`?kavanu=<track>&day=<date>`) and the app offers a button that returns here.
  */
+/** `/<mishna>` or `/<mishna>-<chapter>:<mishna>`: what narrows the page to the day's mishnayot. */
+function mishnahSuffix(ref: Extract<AppRef, { kind: 'mishnah' }>): string {
+  if (ref.mishnah === undefined) return '';
+  return `/${ref.mishnah}${ref.to ? `-${ref.to.chapter}:${ref.to.mishnah}` : ''}`;
+}
+
 export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigin): AppLink[] {
   const ref = session.appRef;
   if (!ref) return [];
@@ -110,7 +148,7 @@ export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigi
     case 'talmud':
       return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}` }];
     case 'mishnah':
-      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}` }];
+      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}${mishnahSuffix(ref)}` }];
     case 'tanakh':
       return [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
   }

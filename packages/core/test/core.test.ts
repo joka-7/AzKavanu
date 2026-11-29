@@ -9,6 +9,7 @@ import {
   parashaRef,
   repeatFromRecurrence,
   parseDoneHash,
+  mishnahDayRef,
   mishnahRef,
   resolveAppLinks,
   rruleOf,
@@ -460,9 +461,9 @@ describe('links to the user\'s own apps', () => {
     expect(urlsOn('rambam1', '2026-11-11')).toEqual([]);
   });
 
-  it('opens the Mishna Yomi chapter in the Talmud app, which reads the Mishnah too', () => {
-    expect(urlsOn('mishnaYomi', '2026-11-28')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה נגעים/4']);
-    expect(urlsOn('mishnaYomi', '2026-03-10')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה מעילה/2']);
+  it('opens the Mishna Yomi chapter in the Talmud app, narrowed to the day\'s mishnayot', () => {
+    expect(urlsOn('mishnaYomi', '2026-11-28')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה נגעים/4/3-4:4']);
+    expect(urlsOn('mishnaYomi', '2026-03-10')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה מעילה/2/1-2:2']);
   });
 
   it('every tractate in a full Mishna Yomi cycle has a link, including the two Hebcal spells differently', () => {
@@ -487,6 +488,23 @@ describe('links to the user\'s own apps', () => {
   });
 
   it.each([
+    { name: 'two mishnayot in one chapter', first: '4:3', last: '4:4', same: true, expected: { mishnah: 3, to: { chapter: 4, mishnah: 4 } } },
+    { name: 'two mishnayot over a chapter break', first: '4:13', last: '5:1', same: true, expected: { mishnah: 13, to: { chapter: 5, mishnah: 1 } } },
+    { name: 'one mishna alone', first: '2:1', last: '2:1', same: true, expected: { mishnah: 1 } },
+    { name: 'a day that runs into the next tractate', first: '14:8', last: '1:1', same: false, expected: { mishnah: 8, to: { chapter: 999, mishnah: 999 } } },
+  ])('mishnahDayRef marks $name', ({ first, last, same, expected }) => {
+    const chapter = Number(first.split(':')[0]);
+    expect(mishnahDayRef('נגעים', first, last, same)).toEqual({ kind: 'mishnah', tractate: 'משנה נגעים', chapter, ...expected });
+  });
+
+  it.each([
+    { name: 'a first that is not chapter:mishna', first: '4', last: '4:4' },
+    { name: 'a last that is not chapter:mishna', first: '4:3', last: 'x' },
+  ])('mishnahDayRef falls back to the whole chapter for $name', ({ first, last }) => {
+    expect(mishnahDayRef('נגעים', first, last, true)).toEqual({ kind: 'mishnah', tractate: 'משנה נגעים', chapter: 4 });
+  });
+
+  it.each([
     { name: 'an unknown tractate', tractate: 'פיטום הקטורת', chapter: 1 },
     { name: 'chapter zero', tractate: 'ברכות', chapter: 0 },
     { name: 'a fractional chapter', tractate: 'ברכות', chapter: 1.5 },
@@ -504,7 +522,7 @@ describe('links to the user\'s own apps', () => {
       link: { provider: 'builtin' },
     };
     expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: [] })!)[0]!.url).toBe(
-      `https://shas-radar.vercel.app/#/mishnah/${encodeURIComponent('משנה נגעים')}/1`,
+      `https://shas-radar.vercel.app/#/mishnah/${encodeURIComponent('משנה נגעים')}/1/1`,
     );
   });
 

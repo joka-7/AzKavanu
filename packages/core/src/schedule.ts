@@ -1,6 +1,6 @@
 import { DailyLearning, HDate, HebrewCalendar, ParshaEvent } from '@hebcal/core';
 import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
-import { mishnahRef, parashaRef, talmudRef, tanakhRef, type AppRef } from './apps';
+import { mishnahDayRef, parashaRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
 import type { FixedCycle, Recurrence, Schedule, StudyTrack } from './model';
@@ -202,10 +202,11 @@ function appRefFor(cycle: FixedCycle, ev: any): AppRef | null {
       case 'dirshuAmudYomi':
         return talmudRef(hebrewTractate(ev.amud.name, ev.amud.amud), ev.amud.amud, ev.amud.side === 'b' ? 'b' : 'a');
       case 'mishnaYomi': {
-        // A day can cross into the next tractate, so name the first mishna alone: "נגעים 4:3-3".
+        // A day can cross into the next tractate, so the tractate is the first mishna's: "נגעים 4:3-3".
         const first = ev.mishnaYomi[0];
+        const last = ev.mishnaYomi[ev.mishnaYomi.length - 1];
         const he: string = new MishnaYomiEvent(ev.date, [first, first]).render('he');
-        return mishnahRef(he.slice(0, he.lastIndexOf(' ')), parseInt(first.v, 10));
+        return mishnahDayRef(he.slice(0, he.lastIndexOf(' ')), first.v, last.v, first.k === last.k);
       }
       case 'nachYomi':
         return tanakhRef(ev.k, parseInt(ev.v, 10));
@@ -303,7 +304,7 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
         (s.curriculum === 'talmud'
           ? talmudRef(a.sectionHe, Number(a.ref), 'a')
           : s.curriculum === 'mishnah'
-            ? mishnahRef(a.sectionHe, parseInt(a.ref, 10)) // a.ref is "chapter:mishna"
+            ? mishnahDayRef(a.sectionHe, a.ref, b.ref, same) // a.ref is "chapter:mishna"
             : null) ?? undefined,
     };
   }
