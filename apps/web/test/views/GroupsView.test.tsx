@@ -120,4 +120,30 @@ describe('GroupsView', () => {
     expect(screen.queryByRole('textbox', { name: 'Google account email' }) !== null).toBe(asksForEmail);
     expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeTruthy();
   });
+
+  it('offers the owner to publish a changed track, and the member to apply it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: track.id });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    await dana.repo.saveTrack({ ...track, schedule: { kind: 'fixedCycle', cycle: 'dafYomi', recurrence: { type: 'weekly', daysOfWeek: [0, 2, 4] } } });
+    vi.stubGlobal('confirm', vi.fn(() => true));
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: "Update the group's plan" }));
+    await settle();
+    expect(screen.getByText("The group's plan is updated. Members will be asked to apply it.")).toBeTruthy();
+    cleanup();
+
+    await eli.groups.sync();
+    await show(eli);
+    expect(screen.getByRole('button', { name: 'Keep mine' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to my track' }));
+    await settle();
+    expect(screen.getByText("Your track now follows the group's plan.")).toBeTruthy();
+    expect(eli.repo.track(eli.repo.memberships()[id]!.trackId)!.schedule).toMatchObject({ recurrence: { daysOfWeek: [0, 2, 4] } });
+  });
 });

@@ -12,6 +12,8 @@ import {
   type GroupMode,
   type GroupRecord,
   type Membership,
+  type LinkConfig,
+  type Schedule,
   type TrackTemplate,
 } from './model';
 import type { LocalStorePort } from './ports';
@@ -22,6 +24,8 @@ import { canonicalJson, type GroupSigner } from './signing';
 /** How many days of completion history a member publishes to a group. */
 export const GROUP_WINDOW_DAYS = 60;
 const CACHE_PREFIX = 'group:';
+/** A device-local note of a group plan I chose to keep my own track over, so it is not offered again. */
+const PLAN_KEPT_PREFIX = 'plan-kept:';
 /** A device-local note that I accepted the owner's offer of a group, published in my section until it completes. */
 const TAKEOVER_PREFIX = 'takeover:';
 /** The schema's limit on the chain of owners. */
@@ -102,6 +106,11 @@ export interface GroupView {
   pending: { memberId: string; displayName: string }[];
   /** My section waits for the owner's approval, so the others do not see it yet. */
   awaitingApproval: boolean;
+  /**
+   * Owner: my track's schedule or link changed since the group's plan was written. Member: the
+   * group's plan differs from my track, and I have not chosen to keep mine for this plan.
+   */
+  planDiffers: boolean;
   /** The member the owner offered the group to, until they accept or the offer is withdrawn. */
   successor?: { memberId: string; displayName: string; isMe: boolean; accepted: boolean };
   error?: string | undefined;
@@ -142,6 +151,15 @@ function counts(meta: GroupMeta, key: string, rec: GroupMember): boolean {
 
 function countedMembers(meta: GroupMeta, doc: GroupDoc): number {
   return Object.entries(doc.records).filter(([k, r]) => r.kind === 'member' && !r.left && counts(meta, k, r)).length;
+}
+
+/**
+ * The part of a track a group shares: what is studied, when, and the link. The pacing ("if I miss a
+ * session"), title and colour stay each member's own, so they never make plans differ.
+ */
+function planKey(schedule: Schedule, link: LinkConfig): string {
+  const { advance: _advance, ...shared } = schedule.kind === 'sequential' ? schedule : { ...schedule, advance: undefined };
+  return canonicalJson({ schedule: shared, link });
 }
 
 /** What an owner signs to make the holder of `pub` the group's owner number `index` (the first owner is 0). */
@@ -250,6 +268,8 @@ export class GroupManager {
   private cache = new Map<string, CachedGroup>();
   /** The errors behind the cached messages; kept in memory, since an error object does not survive storage. */
   private failures = new Map<string, unknown>();
+  /** Group plans I chose to keep my own track over, by group. */
+  private keptPlans = new Map<string, string>();
   /** Groups whose owner's offer I accepted on this device, with the offer's stamp, until the handover completes. */
   private takeovers = new Map<string, string>();
   private listeners = new Set<() => void>();
@@ -266,6 +286,10 @@ export class GroupManager {
 
   async load(): Promise<void> {
     for (const key of await this.store.keys()) {
+      if (key.startsWith(PLAN_KEPT_PREFIX)) {
+        const plan = await this.store.get<unknown>(key);
+        if (typeof plan === 'string') this.keptPlans.set(key.slice(PLAN_KEPT_PREFIX.length), plan);
+      }
       if (key.startsWith(TAKEOVER_PREFIX)) {
         const at = await this.store.get<unknown>(key);
         if (typeof at === 'string') this.takeovers.set(key.slice(TAKEOVER_PREFIX.length), at);
@@ -329,12 +353,74 @@ export class GroupManager {
               accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  private planDiffers(groupId: string, m: Membership, meta: GroupMeta): boolean {
+    const mine = this.repo.track(m.trackId);
+    if (!mine) return false;
+    const groupPlan = planKey(meta.track.schedule, meta.track.link);
+    if (groupPlan === planKey(mine.schedule, mine.link)) return false;
+    return m.role === 'owner' || this.keptPlans.get(groupId) !== groupPlan;
+  }
+
   // ---- actions -----------------------------------------------------------
+
+  /**
+   * Owner: write my track's current schedule and link into the group as its plan. The group's own
+   * title and colour stay as they are. Members are offered the new plan; stats follow it at once.
+   */
+  async updatePlan(groupId: string): Promise<void> {
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    if (m.role !== 'owner') throw new Error('Only the owner can change the group\'s plan');
+    const track = this.repo.track(m.trackId);
+    if (!track) throw new Error('Track not found');
+    const plan = (meta: GroupMeta): GroupMeta => ({ ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } });
+    const cachedDoc = this.cache.get(groupId)?.doc;
+    if (cachedDoc && isSigned(cachedDoc)) {
+      const { m: owner, doc, meta } = await this.owned(groupId);
+      return this.writeMeta(groupId, owner, doc, plan(meta));
+    }
+    // An unsigned file: schedule-only groups (members may only read it) and groups made before signing.
+    await this.syncGroup(groupId, m);
+    const doc = this.cache.get(groupId)?.doc;
+    const meta = doc?.records.meta;
+    if (!doc || meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
+    const updated = parseGroupDoc({ ...doc, records: { ...doc.records, meta: { ...plan(meta), hlc: this.repo.clock.tick() } } });
+    const { version } = await this.files.update(m.driveFileId, updated);
+    await this.setCache(groupId, { doc: updated, version });
+  }
+
+  /** Member: take the group's plan into my track, keeping my own title, colour and pacing. */
+  async applyPlan(groupId: string): Promise<void> {
+    const m = this.repo.memberships()[groupId];
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    const mine = m ? this.repo.track(m.trackId) : undefined;
+    if (!m || !mine || meta?.kind !== 'meta') throw new Error('Not a member of this group');
+    const next = meta.track.schedule;
+    const schedule = next.kind === 'sequential' && mine.schedule.kind === 'sequential' ? { ...next, advance: mine.schedule.advance } : next;
+    await this.repo.saveTrack({ ...mine, schedule, link: meta.track.link });
+    await this.forgetKeptPlan(groupId);
+    this.emit();
+  }
+
+  /** Member: keep my own track; the group's plan is not offered again until it changes. */
+  async keepOwnPlan(groupId: string): Promise<void> {
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    if (meta?.kind !== 'meta') throw new Error('Not a member of this group');
+    const plan = planKey(meta.track.schedule, meta.track.link);
+    this.keptPlans.set(groupId, plan);
+    await this.store.set(PLAN_KEPT_PREFIX + groupId, plan);
+    this.emit();
+  }
+
+  private async forgetKeptPlan(groupId: string): Promise<void> {
+    if (!this.keptPlans.delete(groupId)) return;
+    await this.store.delete(PLAN_KEPT_PREFIX + groupId);
+  }
 
   async createGroup(input: {
     name: string;

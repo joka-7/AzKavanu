@@ -944,3 +944,78 @@ describe('handing over ownership', () => {
     expect(noa.repo.memberships()[groupId]!.ownerKey).toBe(eli.repo.memberships()[groupId]!.ownerKey);
   });
 });
+
+describe('updating the group\'s plan', () => {
+  const book: TrackInput = {
+    title: 'Book',
+    color: '#27408b',
+    schedule: { kind: 'sequential', curriculum: 'custom', advance: 'calendar', startDate: '2026-11-01', unitLabel: 'Chapter', startUnit: 1, unitsPerSession: 1, recurrence: { type: 'weekly', daysOfWeek: [0, 2] } },
+    link: { provider: 'none' },
+    reminders: [],
+    archived: false,
+  };
+  const twiceAWeek = { type: 'weekly', daysOfWeek: [0, 2] } as const;
+  const threeTimes = { type: 'weekly', daysOfWeek: [0, 2, 4] } as const;
+
+  async function groupOf(mode: 'progress' | 'schedule') {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(book);
+    const groupId = await dana.groups.createGroup({ name: 'Readers', displayName: 'Dana', trackId: track.id, mode, ...(mode === 'schedule' ? { access: { kind: 'link' as const } } : {}) });
+    const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    const changeOwnersTrack = async (recurrence: typeof threeTimes | typeof twiceAWeek, advance: 'calendar' | 'completion' = 'calendar') =>
+      dana.repo.saveTrack({ ...dana.repo.track(track.id)!, schedule: { ...(dana.repo.track(track.id)!.schedule as any), recurrence, advance } });
+    const eliTrack = () => eli.repo.track(eli.repo.memberships()[groupId]!.trackId)!;
+    return { files, dana, eli, groupId, changeOwnersTrack, eliTrack };
+  }
+
+  it.each(['progress', 'schedule'] as const)('lets the owner of a %s group publish a changed track, and members apply it to theirs', async (mode) => {
+    const { dana, eli, groupId, changeOwnersTrack, eliTrack } = await groupOf(mode);
+    await eli.repo.saveTrack({ ...eliTrack(), title: 'My reading', schedule: { ...(eliTrack().schedule as any), advance: 'completion' } });
+    await changeOwnersTrack(threeTimes);
+    expect(dana.groups.groups()[0]!.planDiffers).toBe(true);
+
+    await dana.groups.updatePlan(groupId);
+    expect(dana.groups.groups()[0]!.planDiffers).toBe(false);
+    expect(dana.groups.groups()[0]!.track.schedule).toMatchObject({ recurrence: threeTimes });
+
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.planDiffers).toBe(true);
+    await eli.groups.applyPlan(groupId);
+    // The plan changes; the member's own title and pacing stay theirs.
+    expect(eliTrack().schedule).toMatchObject({ recurrence: threeTimes, advance: 'completion' });
+    expect(eliTrack().title).toBe('My reading');
+    expect(eli.groups.groups()[0]!.planDiffers).toBe(false);
+  });
+
+  it('does not count a different pacing as a different plan', async () => {
+    const { dana, changeOwnersTrack } = await groupOf('progress');
+    await changeOwnersTrack(twiceAWeek, 'completion');
+    expect(dana.groups.groups()[0]!.planDiffers).toBe(false);
+  });
+
+  it('stays quiet for a member who keeps their own plan, until the plan changes again', async () => {
+    const { dana, eli, groupId, changeOwnersTrack, eliTrack } = await groupOf('progress');
+    await changeOwnersTrack(threeTimes);
+    await dana.groups.updatePlan(groupId);
+    await eli.groups.sync();
+    await eli.groups.keepOwnPlan(groupId);
+    expect(eli.groups.groups()[0]!.planDiffers).toBe(false);
+    expect(eliTrack().schedule).toMatchObject({ recurrence: twiceAWeek });
+
+    await changeOwnersTrack(twiceAWeek);
+    await dana.groups.updatePlan(groupId);
+    await changeOwnersTrack({ type: 'weekly', daysOfWeek: [1] } as any);
+    await dana.groups.updatePlan(groupId);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.planDiffers).toBe(true);
+  });
+
+  it('is for the owner only', async () => {
+    const { eli, groupId } = await groupOf('progress');
+    await expect(eli.groups.updatePlan(groupId)).rejects.toThrow(/owner/);
+  });
+});
