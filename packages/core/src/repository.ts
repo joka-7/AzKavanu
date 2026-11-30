@@ -1,6 +1,6 @@
-import { emptyDoc, type RecordDoc, type Stamped } from './crdt';
+import { emptyDoc, mergeDocs, type RecordDoc, type Stamped } from './crdt';
 import { yearOf, type ISODate } from './dates';
-import { HlcClock } from './hlc';
+import { HlcClock, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   docKind,
@@ -21,14 +21,22 @@ import { sessionOn, type ScheduleContext, type Session } from './schedule';
 const DOC_PREFIX = 'doc:';
 const DIRTY_KEY = 'meta:dirty';
 
-export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string };
+/** An export file that cannot be imported; nothing was changed. */
+export class ImportError extends Error {}
+
+/** A stamp further ahead than this would outrank every later edit, so an import carrying one is refused. */
+const MAX_CLOCK_SKEW_MS = 86_400_000;
+/** The progress schema's limit on a day's link (`progressSchema.link`). */
+const MAX_LINK_LENGTH = 2000;
+
+export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string | undefined };
 
 /**
  * The local replica. The UI reads and writes only this; the sync engine
  * reconciles it with Drive in the background.
  */
 export class Repository {
-  private docs = new Map<string, RecordDoc<any>>();
+  private docs = new Map<string, RecordDoc<Stamped>>();
   private dirty = new Set<string>();
   private listeners = new Set<() => void>();
   private revision = 0;
@@ -82,7 +90,7 @@ export class Repository {
   }
 
   progress(trackId: string, date: ISODate): ProgressRecord | undefined {
-    return this.docs.get(progressDocName(yearOf(date)))?.records[progressKey(trackId, date)];
+    return this.docs.get(progressDocName(yearOf(date)))?.records[progressKey(trackId, date)] as ProgressRecord | undefined;
   }
 
   isDone = (trackId: string, date: ISODate): boolean => this.progress(trackId, date)?.done === true;
@@ -210,7 +218,9 @@ export class Repository {
     if (url !== null && url.trim()) {
       const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
       clean = safe(withScheme) ?? undefined;
-      if (!clean) throw new Error('Invalid link');
+      // The stored form is percent-encoded and can outgrow the input; past the schema's limit the
+      // whole progress document would fail validation on every other device.
+      if (!clean || clean.length > MAX_LINK_LENGTH) throw new Error('Invalid link');
     }
     const rec: ProgressRecord = {
       done: prev?.done ?? false,
@@ -256,7 +266,7 @@ export class Repository {
     return [...this.docs.keys()];
   }
 
-  getDoc(name: string): RecordDoc<any> {
+  getDoc(name: string): RecordDoc<Stamped> {
     return this.docs.get(name) ?? emptyDoc(SCHEMA_VERSION);
   }
 
@@ -272,7 +282,7 @@ export class Repository {
   }
 
   /** Replace a document with the result of merging in remote state. */
-  async applyMerged(name: string, doc: RecordDoc<any>): Promise<void> {
+  async applyMerged(name: string, doc: RecordDoc<Stamped>): Promise<void> {
     this.observe(doc);
     this.docs.set(name, doc);
     await this.store.set(DOC_PREFIX + name, doc);
@@ -280,8 +290,39 @@ export class Repository {
   }
 
   /** Everything, for user-initiated export. */
-  exportAll(): Record<string, RecordDoc<any>> {
+  exportAll(): Record<string, RecordDoc<Stamped>> {
     return Object.fromEntries(this.docs);
+  }
+
+  /**
+   * Merge a file made by `exportAll` back in. The file is untrusted: every document is validated
+   * before any is applied, so a bad file changes nothing. Merged documents are marked for upload.
+   */
+  async importAll(raw: unknown, now: number = Date.now()): Promise<{ changed: number }> {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ImportError('Not an Az Kavanu export');
+    const docs: [string, RecordDoc<Stamped>][] = [];
+    for (const [name, value] of Object.entries(raw)) {
+      if (!docKind(name)) throw new ImportError(`Unknown document: ${name}`);
+      try {
+        docs.push([name, parseDoc(name, value)]);
+      } catch (err) {
+        throw new ImportError(`Document ${name} is not valid`, { cause: err });
+      }
+    }
+    for (const [name, doc] of docs) {
+      for (const rec of Object.values(doc.records)) {
+        if (!(parseHlc(rec.hlc).ms <= now + MAX_CLOCK_SKEW_MS)) throw new ImportError(`Document ${name} has a timestamp in the future`);
+      }
+    }
+    let changed = 0;
+    for (const [name, doc] of docs) {
+      const { merged, localChanged } = mergeDocs(this.getDoc(name), doc);
+      if (!localChanged) continue;
+      await this.applyMerged(name, merged);
+      await this.setDirty(name, true);
+      changed++;
+    }
+    return { changed };
   }
 
   async clearAll(): Promise<void> {

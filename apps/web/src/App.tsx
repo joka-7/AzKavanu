@@ -1,38 +1,46 @@
 import { parseDoneHash } from '@kavanu/core';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
-import { GroupsView } from './views/GroupsView';
+import { parseJoinHash } from './joinLink';
 import { CalendarView } from './views/CalendarView';
-import { SettingsView } from './views/SettingsView';
-import { TracksView } from './views/TracksView';
+
+// The calendar is what opens; the other screens load when first visited, which keeps the first download small.
+const TracksView = lazy(() => import('./views/TracksView').then((m) => ({ default: m.TracksView })));
+const GroupsView = lazy(() => import('./views/GroupsView').then((m) => ({ default: m.GroupsView })));
+const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
 
 type Tab = 'calendar' | 'tracks' | 'groups' | 'settings';
 
-/** Invitation links look like `…/#join=<driveFileId>`, plus `&key=<owner's public key>` for a signed group. */
-function joinFromHash(): { fileId: string; ownerKey?: string } | null {
-  const m = /^#join=([A-Za-z0-9_-]{10,200})(?:&key=([A-Za-z0-9_-]{87}))?$/.exec(location.hash);
-  return m ? { fileId: m[1]!, ...(m[2] ? { ownerKey: m[2] } : {}) } : null;
-}
-
 export function App() {
   const { locale, t } = useLocale();
-  const [join, setJoin] = useState(joinFromHash);
+  const [join, setJoin] = useState(() => parseJoinHash(location.hash));
   const [tab, setTab] = useState<Tab>(join ? 'groups' : 'calendar');
   const status = useSyncStatus();
-  const { sync } = useServices();
+  const { sync, persistent } = useServices();
   const repo = useRepo();
   const [doneNote, setDoneNote] = useState<string | null>(null);
 
-  // One of the author's study apps sends "done" back as `#done=<track>&day=<date>`.
+  // An invitation, or "done" sent back by one of the author's study apps as `#done=<track>&day=<date>`.
+  // Read on arrival and whenever the hash changes, so a link opened in this same tab is not ignored.
   useEffect(() => {
-    const back = parseDoneHash(location.hash);
-    if (!back) return;
-    history.replaceState(null, '', location.pathname + location.search);
-    const track = repo.track(back.trackId);
-    if (!track) return setDoneNote(t.doneFromAppUnknown);
-    void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
-    // Once, on arrival: the hash is gone after this.
-  }, []);
+    const handleHash = () => {
+      const invite = parseJoinHash(location.hash);
+      if (invite) {
+        setJoin(invite);
+        setTab('groups');
+        return;
+      }
+      const back = parseDoneHash(location.hash);
+      if (!back) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      const track = repo.track(back.trackId);
+      if (!track) return setDoneNote(t.doneFromAppUnknown);
+      void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
+    };
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, [repo, t]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -84,7 +92,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <button className={`badge badge-${badge.tone}`} onClick={() => setTab('settings')}>
+        <button className={`badge badge-${badge.tone}`} aria-label={`${badge.text}, ${t.navSettings}`} title={t.navSettings} onClick={() => setTab('settings')}>
           {badge.text}
         </button>
         <button
@@ -99,6 +107,11 @@ export function App() {
           </svg>
         </button>
       </header>
+      {!persistent && (
+        <p className="done-note reconnect-note" role="alert">
+          {t.storageMemoryOnly}
+        </p>
+      )}
       {status.state === 'needsReconnect' && (
         <p className="done-note reconnect-note" role="status">
           {t.reconnectBanner}
@@ -113,6 +126,7 @@ export function App() {
         </p>
       )}
       <main className="main">
+        <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         {tab === 'calendar' && <CalendarView onAddTrack={() => setTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
         {tab === 'groups' && (
@@ -126,6 +140,7 @@ export function App() {
           />
         )}
         {tab === 'settings' && <SettingsView />}
+        </Suspense>
       </main>
     </div>
   );

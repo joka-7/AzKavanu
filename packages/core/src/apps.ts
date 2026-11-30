@@ -150,7 +150,7 @@ function mishnahSuffix(ref: Extract<AppRef, { kind: 'mishnah' }>): string {
   return `/${ref.mishnah}${ref.to ? `-${ref.to.chapter}:${ref.to.mishnah}` : ''}`;
 }
 
-export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigin): AppLink[] {
+export function resolveAppLinks(session: { appRef?: AppRef | undefined }, origin?: LinkOrigin): AppLink[] {
   const ref = session.appRef;
   if (!ref) return [];
   const from = origin ? `?kavanu=${encodeURIComponent(origin.trackId)}&day=${origin.date}` : '';
@@ -167,9 +167,10 @@ export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigi
 /** What the apps send back: `#done=<track>&day=<date>`, read when Az Kavanu opens. */
 export function parseDoneHash(hash: string): LinkOrigin | null {
   const match = /^#done=([^&]{1,100})&day=(\d{4}-\d{2}-\d{2})$/.exec(hash);
-  if (!match) return null;
+  const [, track, date] = match ?? [];
+  if (!track || !date) return null;
   try {
-    return { trackId: decodeURIComponent(match[1]!), date: match[2]! };
+    return { trackId: decodeURIComponent(track), date };
   } catch {
     return null; // a malformed %-escape
   }

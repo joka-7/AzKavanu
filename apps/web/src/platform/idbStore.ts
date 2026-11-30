@@ -1,6 +1,7 @@
-import type { LocalStorePort } from '@kavanu/core';
+import { MemoryStore, type LocalStorePort } from '@kavanu/core';
 
 const STORE = 'kv';
+const DATABASE = 'kavanu';
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -13,7 +14,7 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
 export class IdbStore implements LocalStorePort {
   private constructor(private readonly db: IDBDatabase) {}
 
-  static async open(name = 'kavanu'): Promise<IdbStore> {
+  static async open(name = DATABASE): Promise<IdbStore> {
     const open = indexedDB.open(name, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     return new IdbStore(await req(open));
@@ -35,4 +36,34 @@ export class IdbStore implements LocalStorePort {
   async keys(): Promise<string[]> {
     return (await req(this.tx('readonly').getAllKeys())).map(String);
   }
+}
+
+/**
+ * The device store, or, when it cannot open (some private windows block IndexedDB), a store in
+ * memory. `persistent: false` means everything is lost on reload, and the person must be told.
+ */
+export async function openLocalStore(open: () => Promise<LocalStorePort> = () => IdbStore.open()): Promise<{ store: LocalStorePort; persistent: boolean }> {
+  try {
+    return { store: await open(), persistent: true };
+  } catch {
+    return { store: new MemoryStore(), persistent: false };
+  }
+}
+
+/** Everything the device store holds, for the person to keep when the app cannot start. */
+export async function dumpLocalStore(): Promise<Record<string, unknown>> {
+  const store = await IdbStore.open();
+  const out: Record<string, unknown> = {};
+  for (const key of await store.keys()) out[key] = await store.get(key);
+  return out;
+}
+
+/** Remove the device store entirely; the app starts empty on the next load. */
+export function deleteLocalStore(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.deleteDatabase(DATABASE);
+    r.onsuccess = () => resolve();
+    r.onerror = () => reject(r.error);
+    r.onblocked = () => reject(new Error('Close the app in your other tabs, then try again'));
+  });
 }

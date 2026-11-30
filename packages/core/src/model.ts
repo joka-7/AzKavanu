@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RecordDoc } from './crdt';
+import type { RecordDoc, Stamped } from './crdt';
 
 export const SCHEMA_VERSION = 1;
 /**
@@ -237,6 +237,11 @@ export function progressKey(trackId: string, date: string): string {
   return `${trackId}|${date}`;
 }
 
+/** Whether `err` is a schema validation failure: the data was damaged or not ours. */
+export function isInvalidDataError(err: unknown): boolean {
+  return err instanceof z.ZodError;
+}
+
 export class SchemaTooNewError extends Error {
   constructor(readonly name_: string, readonly version: number, supported: number = SCHEMA_VERSION) {
     super(`Document ${name_} uses schema ${version}, newer than this client supports (${supported}).`);
@@ -244,10 +249,10 @@ export class SchemaTooNewError extends Error {
 }
 
 /** Validate untrusted JSON (from Drive or disk) as a document of the kind implied by its name. */
-export function parseDoc(name: string, raw: unknown): RecordDoc<any> {
+export function parseDoc(name: string, raw: unknown): RecordDoc<Stamped> {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError(name, version);
-  return schemas[kind].parse(raw) as RecordDoc<any>;
+  return schemas[kind].parse(raw) as RecordDoc<Stamped>;
 }

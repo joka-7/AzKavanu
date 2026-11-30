@@ -12,7 +12,8 @@ server of ours that could read it, and there must never be one.
 - `.ai/` — ogen-ai submodule (this config). Don't edit files under `.ai/` from this repo.
 
 ### Commands
-- `npm ci`, then `npm run typecheck && npm test && npm run build` (all must pass before a commit)
+- `npm ci`, then `npm run typecheck && npm run lint && npm test && npm run build` (all must pass before a commit)
+- Lint is Oxlint (`.oxlintrc.json`), not ESLint: typescript-eslint does not support TypeScript 7. Tests may use `!` and `any`; source may not, except on a line disabled with a reason.
 - APK locally: `npm run build && (cd apps/web && npx cap sync android) && (cd apps/web/android && ./gradlew assembleDebug)`
 - Regenerate the repo map after adding, renaming or deleting a file: `python .ai/skills/repo-tree/gen_tree.py --project .`
 - Regenerate AI config after editing `ai-config.*`: `python .ai/bin/ai-sync`

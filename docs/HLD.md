@@ -87,12 +87,14 @@ notifier makes what the platform has scheduled match the plan.
 
 | Store | What | Notes |
 |---|---|---|
-| IndexedDB (`kavanu` database, `kv` store) | Every document, the dirty set, sync state, cached groups | The source of truth for the UI. Falls back to memory when IndexedDB is unavailable (private browsing) |
+| IndexedDB (`kavanu` database, `kv` store) | Every document, the dirty set, sync state, cached groups | The source of truth for the UI. Falls back to memory when IndexedDB is unavailable (private browsing), with a banner saying data will not survive a reload |
 | Drive `appDataFolder` | `manifest`, `settings`, `tracks`, `groups`, `progress-<year>` as JSON | Hidden from the user; scope `drive.appdata` |
 | Drive `Kavanu/` folder | `group-<id>.json`, one per group the user owns | Visible and shareable; scope `drive.file` |
 
 There is no cache or blob store beyond these. Backup is the user's own Drive (with its revision
-history); without Drive the data exists only on the device.
+history); without Drive the data exists only on the device, and Settings' Export as JSON and
+Import from JSON (`Repository.exportAll`, `importAll`) are the way to move or keep it. An import
+is validated whole before anything changes and merges per record, like a sync.
 
 ## Configuration
 
@@ -104,7 +106,11 @@ Build-time Vite variables (`apps/web/.env.example`), none of them secret:
 | `VITE_GOOGLE_API_KEY`, `VITE_GOOGLE_APP_ID` | Google Picker, for joining a group someone else created | Joining by link is unavailable |
 
 CI, the Pages deploy and the Android release read them from repository variables. Vercel
-(`vercel.json`) reads its own project settings.
+reads its own project settings; its Root Directory must be `apps/web`, where `vercel.json`
+sets the build and the security headers (a Content-Security-Policy that allows only this site
+and Google's sign-in, Drive and Picker hosts, and forbids framing). GitHub Pages cannot send
+headers, so the Pages copy runs without them. The Android app gets no CSP either: Capacitor
+injects an inline bridge script that a policy would block.
 
 The Android release (`.github/workflows/android.yml`) also needs the signing key as repository
 secrets: `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_B64_2` (the keystore, base64, in two

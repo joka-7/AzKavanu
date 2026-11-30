@@ -3,10 +3,39 @@
  * until the user explicitly picks it. The Google Picker, pre-targeted at the
  * invited file, is that one explicit grant.
  */
+/** The slice of the Google Picker API this app uses. */
+interface PickerView {
+  setFileIds(ids: string): PickerView;
+  setMode(mode: string): PickerView;
+}
+interface PickerBuilder {
+  addView(view: PickerView): PickerBuilder;
+  setOAuthToken(token: string): PickerBuilder;
+  setDeveloperKey(key: string): PickerBuilder;
+  setAppId(appId: string): PickerBuilder;
+  setCallback(cb: (data: { action: string }) => void): PickerBuilder;
+  build(): { setVisible(visible: boolean): void };
+}
+interface PickerApi {
+  DocsView: new () => PickerView;
+  DocsViewMode: { LIST: string };
+  PickerBuilder: new () => PickerBuilder;
+  Action: { PICKED: string; CANCEL: string };
+}
+
 declare global {
   interface Window {
     gapi?: { load(name: string, cb: () => void): void };
   }
+}
+
+/** Drive's Picker reports a failure with this action, which its typings do not always list. */
+const PICKER_ERROR_ACTION = 'error';
+
+function pickerApi(): PickerApi {
+  const api = (window as { google?: { picker?: PickerApi } }).google?.picker;
+  if (!api) throw new Error('Could not load Google Picker');
+  return api;
 }
 
 let loading: Promise<void> | null = null;
@@ -14,7 +43,7 @@ function loadPicker(): Promise<void> {
   loading ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://apis.google.com/js/api.js';
-    s.onload = () => window.gapi!.load('picker', resolve);
+    s.onload = () => (window.gapi ? window.gapi.load('picker', resolve) : reject(new Error('Could not load Google Picker')));
     s.onerror = () => {
       loading = null;
       reject(new Error('Could not load Google Picker'));
@@ -36,9 +65,8 @@ export function pickerAvailable(): boolean {
 /** Resolves true once the user has picked the file, false if they cancelled. */
 export async function grantFileAccess(fileId: string, token: string): Promise<boolean> {
   await loadPicker();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const picker = (window as any).google.picker;
-  return new Promise<boolean>((resolve) => {
+  const picker = pickerApi();
+  return new Promise<boolean>((resolve, reject) => {
     const view = new picker.DocsView().setFileIds(fileId).setMode(picker.DocsViewMode.LIST);
     new picker.PickerBuilder()
       .addView(view)
@@ -48,6 +76,8 @@ export async function grantFileAccess(fileId: string, token: string): Promise<bo
       .setCallback((data: { action: string }) => {
         if (data.action === picker.Action.PICKED) resolve(true);
         else if (data.action === picker.Action.CANCEL) resolve(false);
+        // Otherwise the Join button would wait forever.
+        else if (data.action === PICKER_ERROR_ACTION) reject(new Error('Google Picker could not open the file'));
       })
       .build()
       .setVisible(true);

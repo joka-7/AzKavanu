@@ -46,7 +46,7 @@ export function findDuplicateTracks(repo: Repository): DuplicateSet[] {
   for (const group of bySignature.values()) {
     if (group.length < 2) continue;
     const [keep, ...extras] = [...group].sort((a, b) => (a.id < b.id ? -1 : 1));
-    sets.push({ keep: keep!, extras });
+    if (keep) sets.push({ keep, extras });
   }
   return sets.sort((a, b) => (a.keep.id < b.keep.id ? -1 : 1));
 }

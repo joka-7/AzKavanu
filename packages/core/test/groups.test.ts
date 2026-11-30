@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   GroupFullError,
+  GroupKeyMismatchError,
+  NotAGroupFileError,
   GroupManager,
   MemoryGroupFiles,
   MemoryStore,
@@ -95,7 +97,7 @@ describe('GroupManager', () => {
     const { files, dana, fileId } = await setup();
     const eli = await user('Eli', files);
     const id = await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
-    await eli.groups.leaveGroup(id);
+    expect(await eli.groups.leaveGroup(id)).toEqual({ withdrawn: true });
     expect(eli.groups.groups()).toEqual([]);
     await dana.groups.sync();
     expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana']);
@@ -103,13 +105,27 @@ describe('GroupManager', () => {
     expect(eli.repo.tracks()).toHaveLength(1);
   });
 
+  it('says when leaving could not withdraw the member\'s days from the file', async () => {
+    const { files, fileId } = await setup();
+    const eli = await user('Eli', files);
+    const id = await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    files.files.delete(fileId);
+    expect(await eli.groups.leaveGroup(id)).toEqual({ withdrawn: false });
+    // Left locally all the same.
+    expect(eli.groups.groups()).toEqual([]);
+  });
+
   it('rejects malformed group files and reports revoked access', async () => {
     const { files, dana, fileId } = await setup();
     const bad = await files.create('x', { schemaVersion: 1, records: { meta: { kind: 'meta', name: 'x' } } });
     await expect(dana.groups.peek(bad.id)).rejects.toThrow();
+    const empty = await files.create('y', { schemaVersion: 1, records: {} });
+    await expect(dana.groups.peek(empty.id)).rejects.toBeInstanceOf(NotAGroupFileError);
     files.files.delete(fileId);
     await dana.groups.sync();
     expect(dana.groups.groups()[0]!.error).toMatch(/revoked/);
+    // The error itself, so the app can explain it in the reader's language.
+    expect(dana.groups.groups()[0]!.failure).toBeInstanceOf(Error);
   });
 
   it('keeps showing groups from cache after a restart', async () => {
@@ -334,8 +350,9 @@ describe('shared-progress groups made before entries were signed', () => {
     content.records[`member:${memberId}`].hlc = formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil');
     await files.update(fileId, content);
     await dana.groups.sync();
-    expect(dana.groups.groups()[0]!.error).toMatch(/invalid timestamps/);
-    await files.update(fileId, healed);
+    // A stamp too far ahead is left out, not trusted and not fatal: the section is put back.
+    expect(dana.groups.groups()[0]!.error).toBeUndefined();
+    expect(((await files.download(fileId)) as any).records[`member:${memberId}`].recent).toEqual({ '2026-11-11': true });
 
     // Wholesale wipe of members: restored from the cached copy.
     await files.update(fileId, { schemaVersion: 1, records: { meta: healed.records.meta } });
@@ -439,6 +456,21 @@ describe('signed shared-progress groups', () => {
     expect(eliRow(dana)).toBeDefined();
   });
 
+  it('drops a member\'s own validly signed far-future section instead of failing the whole group', async () => {
+    const { dana, eli, groupId, eliId, read, write, eliKey } = await trio();
+    const content = await read();
+    const future = { ...content.records[eliKey], displayName: 'Evil', hlc: formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil') };
+    future.sig = await new WebCryptoSigner(eli.store).sign(eliId, recordMessage(groupId, eliKey, future));
+    content.records[eliKey] = future;
+    await write(content);
+
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.error).toBeUndefined();
+    expect(eliRow(dana)!.displayName).toBe('Eli');
+    // Left in the file as it is, not overwritten with the old copy: that would start an upload war with Eli.
+    expect((await read()).records[eliKey].displayName).toBe('Evil');
+  });
+
   it('reports a missing key instead of overwriting the member\'s section', async () => {
     const { files, eli, groupId, fileId } = await trio();
     const laterDevice = await user('Eli', files);
@@ -476,13 +508,13 @@ describe('signed shared-progress groups', () => {
       content.schemaVersion = 1;
       await write(content);
       const noa = await user('Noa', files);
-      await expect(noa.groups.peek(fileId, ownerKey)).rejects.toThrow(/not signed by the key/);
+      await expect(noa.groups.peek(fileId, ownerKey)).rejects.toBeInstanceOf(GroupKeyMismatchError);
     });
 
     it('refuses an invitation key that is not the one the file names', async () => {
       const { files, fileId } = await trio();
       const other = await new WebCryptoSigner(new MemoryStore()).publicKey('x');
-      await expect((await user('Noa', files)).groups.peek(fileId, other)).rejects.toThrow(/not signed by the key/);
+      await expect((await user('Noa', files)).groups.peek(fileId, other)).rejects.toBeInstanceOf(GroupKeyMismatchError);
     });
 
     it('treats a version 3 file without a key as signed, so it fails instead of passing as unsigned', async () => {

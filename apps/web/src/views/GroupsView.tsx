@@ -1,9 +1,11 @@
-import { GroupFileChangedError, GroupFullError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
-import { useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
+import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
+import { describeError } from '../errors';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
+import type { PersonWithAccess } from '../platform/googleGroupFiles';
 import { isNative } from '../platform/notifications';
 import { canShare, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
@@ -33,6 +35,8 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
   /** A group just created or joined, whose study we offer to put in the calendar. */
   const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
   const [justGranted, setJustGranted] = useState(false);
+  /** Set after leaving a group whose file still holds this member's days; the card itself is gone by then. */
+  const [leftNote, setLeftNote] = useState(false);
 
   if (!groups) return <section className="card"><p>{t.groupsUnavailable}</p></section>;
   if (!sync.connected || status.state === 'needsReconnect') {
@@ -82,8 +86,13 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
         </div>
       )}
       {list.length === 0 && !creating && !join && <p className="empty">{t.noGroupsYet}</p>}
+      {leftNote && (
+        <p className="done-note" role="status">
+          {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
+        </p>
+      )}
       {list.map((g) => (
-        <GroupCard key={g.id} group={g} />
+        <GroupCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />
       ))}
     </div>
   );
@@ -103,7 +112,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
       if (await sync.requestGroupAccess()) onGranted();
       else setError(t.groupsAccessDenied);
     } catch (err) {
-      setError(err instanceof AuthRequiredError ? t.groupsAccessDenied : err instanceof Error ? err.message : String(err));
+      setError(err instanceof AuthRequiredError ? t.groupsAccessDenied : describeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -126,7 +135,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
 
 function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const repo = useRepo();
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { t } = useLocale();
   const tracks = repo.tracks();
   const [name, setName] = useState('');
@@ -180,7 +189,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       });
       onDone(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(describeError(err, t));
       setBusy(false);
     }
   };
@@ -284,7 +293,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
 
 function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
   const repo = useRepo();
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [info, setInfo] = useState<GroupPreview | null>(null);
@@ -301,13 +310,13 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
         setInfo(await groups.peek(fileId, ownerKey));
       } catch (err) {
         // Not yet visible to this app: ask the user to grant access to this one file.
-        if (!(err instanceof DriveHttpError) || (err.status !== 404 && err.status !== 403)) throw err;
-        if (!pickerAvailable()) throw new Error(t.joinNeedsPicker);
+        if (!(err instanceof DriveHttpError) || !err.accessDenied) throw err;
+        if (!pickerAvailable()) throw new Error(t.joinNeedsPicker, { cause: err });
         if (!(await grantFileAccess(fileId, await sync.token()))) return;
         setInfo(await groups.peek(fileId, ownerKey));
       }
     } catch (err) {
-      setError(err instanceof DriveHttpError ? t.joinNoAccess : err instanceof Error ? err.message : String(err));
+      setError(err instanceof DriveHttpError && err.accessDenied ? t.joinNoAccess : describeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -329,7 +338,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
       onJoined(id);
       onDone();
     } catch (err) {
-      setError(err instanceof GroupFullError ? t.groupFull : err instanceof Error ? err.message : String(err));
+      setError(describeError(err, t));
       setBusy(false);
     }
   };
@@ -397,7 +406,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
 /** Right after creating or joining: offer to put the group's study in the calendar. */
 function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => void }) {
   const repo = useRepo();
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { t } = useLocale();
   const membership = repo.memberships()[groupId];
   const track = membership ? repo.track(membership.trackId) : undefined;
@@ -419,8 +428,8 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
   );
 }
 
-function GroupCard({ group }: { group: GroupView }) {
-  const groups = useGroups()!;
+function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: boolean) => void }) {
+  const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
@@ -431,6 +440,8 @@ function GroupCard({ group }: { group: GroupView }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  /** Owner only: the named accounts the file is shared with; null while the list is closed. */
+  const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
@@ -457,7 +468,7 @@ function GroupCard({ group }: { group: GroupView }) {
     try {
       await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(describeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -465,7 +476,7 @@ function GroupCard({ group }: { group: GroupView }) {
 
   const invite = () =>
     run(async () => {
-      await sync.groupFiles!.share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', inviteText);
+      await sync.requireGroupFiles().share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', inviteText);
       setNotice(t.inviteSent(email.trim()));
       setEmail('');
       setInviteOpen(false);
@@ -483,21 +494,36 @@ function GroupCard({ group }: { group: GroupView }) {
       }
       setRestoreFailed(false);
       if (how === 'recreate') setShareOpen(true);
-      setNotice(how === 'recreate' ? t.restoredNew : t.restored);
+      // The invited addresses are not kept, so a new file is shared only with a link-open group's link.
+      setNotice(how === 'overwrite' ? t.restored : group.access === 'link' ? t.restoredNew : t.restoredNewReinvite);
+    });
+
+  const loadPeople = () =>
+    run(async () => {
+      setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
+    });
+
+  const removeAccess = (person: PersonWithAccess) =>
+    run(async () => {
+      if (!confirm(t.confirmRemoveAccess(person.email))) return;
+      await sync.requireGroupFiles().unshare(group.driveFileId, person.permissionId);
+      setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
+      setNotice(t.accessRemoved(person.email));
     });
 
   const leave = () =>
     run(async () => {
-      if (!confirm(t.confirmLeave)) return;
-      await groups.leaveGroup(group.id);
-      // Also give up access to the file itself; harmless if it fails.
-      if (sync.accountId) await sync.groupFiles!.unshare(group.driveFileId, sync.accountId).catch(() => {});
+      if (!confirm(owner ? t.confirmLeaveOwner : t.confirmLeave)) return;
+      const { withdrawn } = await groups.leaveGroup(group.id);
+      // A member also gives up access to the file itself; harmless if it fails. An owner cannot.
+      if (!owner && sync.accountId) await sync.requireGroupFiles().unshare(group.driveFileId, sync.accountId).catch(() => {});
+      onLeft(withdrawn);
     });
 
   const remove = () =>
     run(async () => {
       if (!confirm(t.confirmDeleteGroup)) return;
-      await sync.groupFiles!.remove(group.driveFileId);
+      await sync.requireGroupFiles().remove(group.driveFileId);
       await groups.forgetGroup(group.id);
     });
 
@@ -519,7 +545,7 @@ function GroupCard({ group }: { group: GroupView }) {
         {owner && accessNote && <p className="muted small">{accessNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
-      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : t.groupError(group.error)}</p>}
+      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
@@ -622,6 +648,25 @@ function GroupCard({ group }: { group: GroupView }) {
           <input readOnly dir="ltr" aria-label={t.linkField} value={link} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
+      {owner && people && (
+        <div className="invite-panel">
+          {people.length === 0 ? (
+            <p className="muted small">{t.noPeopleWithAccess}</p>
+          ) : (
+            <ul className="access-list">
+              {people.map((p) => (
+                <li key={p.permissionId}>
+                  <span dir="ltr">{p.email}</span>
+                  <span className="muted small">{p.role === 'writer' ? t.roleWriter : t.roleReader}</span>
+                  <button className="btn danger" disabled={busy} onClick={() => void removeAccess(p)} aria-label={`${t.removeAccess}: ${p.email}`}>
+                    {t.removeAccess}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error">{error}</p>}
 
@@ -636,6 +681,9 @@ function GroupCard({ group }: { group: GroupView }) {
                 {t.inviteByEmail}
               </button>
             )}
+            <button className="session-link" aria-expanded={people !== null} disabled={busy} onClick={() => (people ? setPeople(null) : void loadPeople())}>
+              {t.peopleWithAccess}
+            </button>
           </>
         )}
         {owner && (
@@ -648,9 +696,14 @@ function GroupCard({ group }: { group: GroupView }) {
             {t.addToCalendarBtn}
           </button>
         )}
-        <button className="session-link danger" disabled={busy} onClick={() => void (owner ? remove() : leave())}>
-          {owner ? t.deleteGroup : t.leaveGroup}
+        <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
+          {t.leaveGroup}
         </button>
+        {owner && (
+          <button className="session-link danger" disabled={busy} onClick={() => void remove()}>
+            {t.deleteGroup}
+          </button>
+        )}
       </div>
       {calendarOpen && myTrack && (
         <EventPanel

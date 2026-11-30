@@ -23,7 +23,9 @@ export function safe(url: string | undefined): string | null {
   if (!url) return null;
   try {
     // User-supplied templates are untrusted once synced: never emit javascript: or data: links.
-    return SAFE_PROTOCOLS.has(new URL(url).protocol) ? url : null;
+    // The parsed form, not the input: it has no line breaks to smuggle lines into a calendar file.
+    const parsed = new URL(url);
+    return SAFE_PROTOCOLS.has(parsed.protocol) ? parsed.href : null;
   } catch {
     return null;
   }
@@ -45,7 +47,11 @@ function fill(template: string, session: Session): string {
     labelHe: session.labelHe ?? session.label,
     ref,
   };
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? encodeURIComponent(vars[name]!) : whole));
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    // Own keys only: `{constructor}` must stay as typed, not reach Object.prototype.
+    const value = Object.hasOwn(vars, name) ? vars[name] : undefined;
+    return value === undefined ? whole : encodeURIComponent(value);
+  });
 }
 
 /** The session's main link. Links are resolved from the track and the day; they are never stored. */

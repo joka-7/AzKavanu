@@ -119,12 +119,19 @@ const CHANNEL_NAME = 'kavanu:google-token';
 /** How long a new tab waits for another open tab to hand over its token. */
 const HANDOVER_WAIT_MS = 400;
 
-type ChannelMessage = { type: 'request' } | { type: 'token'; value: StoredToken };
+/** `signedOut`: this tab disconnected Drive, so every other tab must forget the token too. */
+type ChannelMessage = { type: 'request' } | { type: 'token'; value: StoredToken } | { type: 'signedOut' };
 
 function isChannelMessage(v: unknown): v is ChannelMessage {
   if (typeof v !== 'object' || v === null) return false;
   const r = v as Record<string, unknown>;
-  return r.type === 'request' || (r.type === 'token' && isStoredToken(r.value));
+  return r.type === 'request' || r.type === 'signedOut' || (r.type === 'token' && isStoredToken(r.value));
+}
+
+/** Revokes a token at Google. It works after a reload too, when the sign-in script was never loaded. */
+async function revokeAtGoogle(token: string): Promise<void> {
+  await loadGis();
+  await new Promise<void>((done) => window.google?.accounts.oauth2.revoke(token, done));
 }
 
 export class GoogleAuth implements AccessTokenSource {
@@ -135,7 +142,10 @@ export class GoogleAuth implements AccessTokenSource {
   /** Settles once a token from another tab has been adopted, or none came. */
   private handover: Promise<void> = Promise.resolve();
 
-  constructor(private readonly clientId: string) {
+  constructor(
+    private readonly clientId: string,
+    private readonly revoke: (token: string) => Promise<void> = revokeAtGoogle,
+  ) {
     const stored = readStored();
     if (stored && Date.now() < stored.expiresAt - EXPIRY_MARGIN_MS) {
       this.token = stored.token;
@@ -159,6 +169,10 @@ export class GoogleAuth implements AccessTokenSource {
     let adopt: (() => void) | null = null;
     channel.onmessage = (e: MessageEvent<unknown>) => {
       if (!isChannelMessage(e.data)) return;
+      if (e.data.type === 'signedOut') {
+        this.forget();
+        return;
+      }
       if (e.data.type === 'request') {
         if (this.token && this.hasValidToken()) {
           channel.postMessage({ type: 'token', value: { token: this.token, expiresAt: this.expiresAt, granted: [...this.granted] } } satisfies ChannelMessage);
@@ -186,6 +200,18 @@ export class GoogleAuth implements AccessTokenSource {
     writeStored(null);
   }
 
+  private forget(): void {
+    this.token = null;
+    this.granted = new Set();
+    writeStored(null);
+  }
+
+  /** Stop answering other tabs. */
+  close(): void {
+    this.channel?.close();
+    this.channel = null;
+  }
+
   /**
    * `interactive` must only be true in response to a user gesture. Google's browser flow always
    * opens a popup, even to renew a token the person already approved, and a popup opened from a
@@ -210,8 +236,10 @@ export class GoogleAuth implements AccessTokenSource {
 
   private async request(scope: string): Promise<string> {
     await loadGis();
+    const oauth2 = window.google?.accounts.oauth2;
+    if (!oauth2) throw new Error('Could not load Google sign-in');
     return new Promise<string>((resolve, reject) => {
-      const client = window.google!.accounts.oauth2.initTokenClient({
+      const client = oauth2.initTokenClient({
         client_id: this.clientId,
         scope,
         callback: (r) => {
@@ -235,9 +263,8 @@ export class GoogleAuth implements AccessTokenSource {
 
   async signOut(): Promise<void> {
     const token = this.token;
-    this.token = null;
-    this.granted = new Set();
-    writeStored(null);
-    if (token && window.google) await new Promise<void>((done) => window.google!.accounts.oauth2.revoke(token, done));
+    this.forget();
+    this.channel?.postMessage({ type: 'signedOut' } satisfies ChannelMessage);
+    if (token) await this.revoke(token);
   }
 }

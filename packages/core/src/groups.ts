@@ -46,8 +46,8 @@ type GroupDoc = RecordDoc<GroupRecord>;
 export interface GroupPreview {
   id: string;
   name: string;
-  description?: string;
-  maxMembers?: number;
+  description?: string | undefined;
+  maxMembers?: number | undefined;
   track: TrackTemplate;
   mode: GroupMode;
   /** The owner's public key, for a signed group; an invitation carries it so a joiner can check it. */
@@ -80,8 +80,8 @@ export interface MemberView {
 export interface GroupView {
   id: string;
   name: string;
-  description?: string;
-  maxMembers?: number;
+  description?: string | undefined;
+  maxMembers?: number | undefined;
   track: TrackTemplate;
   mode: GroupMode;
   /** Set for schedule-only groups created with a choice: `link` opens for anyone, `accounts` only for those listed. */
@@ -93,8 +93,10 @@ export interface GroupView {
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
-  error?: string;
+  error?: string | undefined;
   errorCode?: GroupErrorCode;
+  /** The error behind `error`, from this session's last sync; absent after a restart. */
+  failure?: unknown;
 }
 
 function isSchedule(doc: GroupDoc): boolean {
@@ -167,6 +169,20 @@ export class GroupFileChangedError extends Error {
   }
 }
 
+/** The file is valid JSON of the right shape but holds no group. */
+export class NotAGroupFileError extends Error {
+  constructor() {
+    super('Not a Kavanu group file');
+  }
+}
+
+/** The group file is signed by a different owner key than the invitation or the earlier join named. */
+export class GroupKeyMismatchError extends Error {
+  constructor(what: 'invitation' | 'membership') {
+    super(what === 'invitation' ? 'This group file is not signed by the key in the invitation' : 'This group file is not signed by the key this group was joined with');
+  }
+}
+
 /** A signed group file has no group record that checks out and there is no earlier copy to rely on instead. */
 export class GroupVerificationError extends Error {
   constructor() {
@@ -182,6 +198,8 @@ export class GroupVerificationError extends Error {
  */
 export class GroupManager {
   private cache = new Map<string, CachedGroup>();
+  /** The errors behind the cached messages; kept in memory, since an error object does not survive storage. */
+  private failures = new Map<string, unknown>();
   private listeners = new Set<() => void>();
   private revision = 0;
   private inFlight: Promise<void> | null = null;
@@ -235,7 +253,7 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}) });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -303,9 +321,9 @@ export class GroupManager {
   async peek(fileId: string, ownerKey?: string): Promise<GroupPreview> {
     const doc = parseGroupDoc(await this.files.download(fileId));
     const meta = doc.records.meta;
-    if (meta?.kind !== 'meta') throw new Error('Not a Kavanu group file');
+    if (meta?.kind !== 'meta') throw new NotAGroupFileError();
     const signed = isSigned(doc);
-    if (ownerKey !== undefined && meta.pub !== ownerKey) throw new Error('This group file is not signed by the key in the invitation');
+    if (ownerKey !== undefined && meta.pub !== ownerKey) throw new GroupKeyMismatchError('invitation');
     const checked = signed ? await this.verified(meta.id, undefined, doc, ownerKey) : doc;
     const memberCount = Object.values(checked.records).filter((r) => r.kind === 'member' && !r.left).length;
     return {
@@ -329,7 +347,7 @@ export class GroupManager {
     const rejoining = existing !== undefined && !existing.left;
     // A copy of the file with the same signed records would otherwise take a member away from the real group.
     if (rejoining && existing.driveFileId !== input.fileId && !input.switchFile) throw new GroupFileChangedError();
-    if (existing?.ownerKey !== undefined && existing.ownerKey !== info.ownerKey) throw new Error('This group file is not signed by the key this group was joined with');
+    if (existing?.ownerKey !== undefined && existing.ownerKey !== info.ownerKey) throw new GroupKeyMismatchError('membership');
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
     const trackId = input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
@@ -347,24 +365,32 @@ export class GroupManager {
     return info.id;
   }
 
-  async leaveGroup(groupId: string): Promise<void> {
+  /**
+   * Leave locally whatever happens; `withdrawn` says whether my days were also taken out of the
+   * shared file. It is false when the file cannot be reached or my section's key is on another
+   * device, so the person can be told their days are still there.
+   */
+  async leaveGroup(groupId: string): Promise<{ withdrawn: boolean }> {
     const m = this.repo.memberships()[groupId];
-    if (!m) return;
+    if (!m) return { withdrawn: true };
     const cached = this.cache.get(groupId);
     const mine = cached?.doc.records[memberKey(m.memberId)];
+    let withdrawn = !(cached && mine?.kind === 'member');
     if (cached && mine?.kind === 'member') {
       try {
         const left = { ...mine, recent: {}, left: true, hlc: this.repo.clock.tick() };
         const record = isSigned(cached.doc) ? await this.signRecord(groupId, memberKey(m.memberId), m.memberId, left) : left;
         await this.files.update(m.driveFileId, { ...cached.doc, records: { ...cached.doc.records, [memberKey(m.memberId)]: record } });
+        withdrawn = true;
       } catch {
-        // File already gone or access revoked, or the key is on another device: nothing this device can withdraw.
+        // File gone, access revoked, or the key is on another device: reported through `withdrawn`.
       }
     }
     await this.repo.saveMembership(groupId, { ...m, left: true });
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
     this.emit();
+    return { withdrawn };
   }
 
   /** Forget a group locally (used after the owner deletes its file). */
@@ -394,6 +420,7 @@ export class GroupManager {
         const cached = this.cache.get(id);
         const error = err instanceof Error ? err.message : String(err);
         const errorCode = err instanceof SigningKeyMissingError ? ('signingKeyMissing' as const) : undefined;
+        this.failures.set(id, err);
         if (cached) await this.setCache(id, { doc: cached.doc, version: cached.version, error, ...(errorCode ? { errorCode } : {}) });
       }
     }
@@ -419,14 +446,17 @@ export class GroupManager {
     const downloaded = parseGroupDoc(await this.files.download(m.driveFileId));
     // Once a group is known to be signed it stays so, whatever a later copy of the file claims.
     const signed = m.ownerKey !== undefined || isSigned(cached?.doc ?? downloaded);
-    const remote = this.admit(signed ? await this.verified(id, cached?.doc, downloaded, m.ownerKey) : downloaded);
+    const { doc: remote, rejected } = this.admit(signed ? await this.verified(id, cached?.doc, downloaded, m.ownerKey) : downloaded);
+    // A rejected record stays in the file as it is, unless it is in my own section: writing our older
+    // copy over another member's would only be undone by their next sync, round after round.
+    const keepInFile = Object.fromEntries(Object.entries(rejected).filter(([k]) => k !== key));
     const merged = mergeDocs(cached?.doc ?? { schemaVersion: SCHEMA_VERSION, records: {} }, remote);
     let doc = merged.merged;
     if (isSchedule(remote)) {
       await this.setCache(id, { doc, version });
       return;
     }
-    let mustPush = merged.remoteStale;
+    let mustPush = Object.entries(doc.records).some(([k, rec]) => !(k in keepInFile) && remote.records[k]?.hlc !== rec.hlc);
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
     const existing = doc.records[key];
@@ -438,7 +468,7 @@ export class GroupManager {
     }
 
     let newVersion = version;
-    if (mustPush) newVersion = (await this.files.update(m.driveFileId, doc)).version;
+    if (mustPush) newVersion = (await this.files.update(m.driveFileId, { ...doc, records: { ...doc.records, ...keepInFile } })).version;
     await this.setCache(id, { doc, version: newVersion });
   }
 
@@ -515,17 +545,25 @@ export class GroupManager {
 
   /**
    * Stamps in a shared file come from other people. One far in the future would
-   * win every merge forever, so refuse it; otherwise advance our clock past it
-   * so that our own next write sorts later.
+   * win every merge forever, so leave that record out of the merge (our copy is what we show);
+   * otherwise advance our clock past it so that our own next write sorts later.
+   * Dropping rather than failing matters: a member can sign their own section with
+   * any stamp, and must not be able to stop everyone else's sync that way.
    */
-  private admit(doc: GroupDoc): GroupDoc {
+  private admit(doc: GroupDoc): { doc: GroupDoc; rejected: Record<string, GroupRecord> } {
     const limit = Date.now() + 86_400_000;
-    for (const rec of Object.values(doc.records)) {
+    const records: Record<string, GroupRecord> = {};
+    const rejected: Record<string, GroupRecord> = {};
+    for (const [key, rec] of Object.entries(doc.records)) {
       const { ms } = parseHlc(rec.hlc);
-      if (!Number.isFinite(ms) || ms > limit) throw new Error('Group file contains invalid timestamps');
+      if (!Number.isFinite(ms) || ms > limit) {
+        rejected[key] = rec;
+        continue;
+      }
       this.repo.clock.observe(rec.hlc);
+      records[key] = rec;
     }
-    return doc;
+    return { doc: { ...doc, records }, rejected };
   }
 
   private projection(displayName: string, trackId: string): Omit<GroupMember, 'hlc'> & { hlc: string } {
@@ -539,6 +577,7 @@ export class GroupManager {
   }
 
   private async setCache(id: string, value: CachedGroup): Promise<void> {
+    if (value.error === undefined) this.failures.delete(id);
     this.cache.set(id, value);
     await this.store.set(CACHE_PREFIX + id, value);
     this.emit();

@@ -25,6 +25,7 @@ import {
   mergeDocs,
   planReminders,
   resolveLink,
+  safe,
   sessionOn,
   toLocalDate,
   type RecordDoc,
@@ -163,6 +164,11 @@ describe('links', () => {
     expect(resolveLink(chapters, s)).toBe('https://example.org/book/3?d=2026-11-02');
   });
 
+  it('leaves a placeholder that names no session value as typed, even one Object.prototype has', () => {
+    const t: StudyTrack = { ...chapters, link: { provider: 'template', urlTemplate: 'https://example.org/{constructor}/{unknown}' } };
+    expect(resolveLink(t, sessionOn(t, '2026-11-02')!)).toBe('https://example.org/%7Bconstructor%7D/%7Bunknown%7D');
+  });
+
   it('refuses non-http links', () => {
     const t: StudyTrack = { ...chapters, link: { provider: 'template', urlTemplate: 'javascript:alert({date})' } };
     expect(resolveLink(t, sessionOn(t, '2026-11-02')!)).toBeNull();
@@ -213,8 +219,8 @@ describe('planReminders', () => {
 
     it('never fires on a chosen weekday the track does not run', () => {
       // `history` runs Sunday, Tuesday and Thursday.
-      const t: StudyTrack = { ...history, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: false, days: [1, 3] }] };
-      expect(planReminders([t], () => ({}), morning, { windowDays: 14 })).toEqual([]);
+      const track: StudyTrack = { ...history, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: false, days: [1, 3] }] };
+      expect(planReminders([track], () => ({}), morning, { windowDays: 14 })).toEqual([]);
     });
   });
 
@@ -430,6 +436,14 @@ describe('calendar file', () => {
     for (const line of ics.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     // Unfolding restores the whole summary, including multi-byte Hebrew.
     expect(ics.replace(/\r\n /g, '')).toContain('SUMMARY:Daf Yomi: בכורות');
+  });
+
+  it('cannot be given extra properties through line breaks in a link', () => {
+    const url = safe('https://example.org/x\r\nATTENDEE:mailto:x@example.org');
+    const item = { id: 'a', fireAt: Date.UTC(2026, 10, 11), title: 't', body: 'b', url, trackId: 't', date: '2026-11-11' };
+    const lines = buildIcs([item], 'c', Date.UTC(2026, 10, 10)).replace(/\r\n /g, '').split('\r\n');
+    expect(lines.some((l) => l.startsWith('ATTENDEE'))).toBe(false);
+    expect(lines).toContain('URL:https://example.org/xATTENDEE:mailto:x@example.org');
   });
 });
 

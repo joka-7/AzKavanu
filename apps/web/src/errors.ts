@@ -1,0 +1,39 @@
+import {
+  GroupFileChangedError,
+  GroupFullError,
+  GroupKeyMismatchError,
+  GroupVerificationError,
+  NotAGroupFileError,
+  SchemaTooNewError,
+  SigningKeyMissingError,
+  isInvalidDataError,
+} from '@kavanu/core';
+import type { strings } from './i18n';
+import { AuthRequiredError } from './platform/googleAuth';
+import { DriveHttpError } from './platform/googleDrive';
+
+type T = (typeof strings)['en'];
+
+function isNetworkFailure(err: unknown): boolean {
+  // fetch rejects with TypeError when offline; an abandoned request is a TimeoutError or AbortError.
+  return err instanceof TypeError || (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+}
+
+/** A sentence for the person, in their language, for an error from sync, Drive or groups. */
+export function describeError(err: unknown, t: T): string {
+  if (err instanceof AuthRequiredError) return t.errSignIn;
+  if (err instanceof DriveHttpError) {
+    if (err.quotaExceeded) return t.errDriveFull;
+    return err.accessDenied ? t.errNoAccess : err.rateLimited ? t.errBusy : t.errDrive(err.status);
+  }
+  if (isNetworkFailure(err)) return t.errNetwork;
+  if (err instanceof GroupFullError) return t.groupFull;
+  if (err instanceof GroupFileChangedError) return t.errFileChanged;
+  if (err instanceof NotAGroupFileError) return t.errNotGroup;
+  if (err instanceof GroupKeyMismatchError) return t.errKeyMismatch;
+  if (err instanceof GroupVerificationError) return t.errVerification;
+  if (err instanceof SigningKeyMissingError) return t.groupKeyMissing;
+  if (err instanceof SchemaTooNewError) return t.errUpdateApp;
+  if (isInvalidDataError(err)) return t.errInvalidData;
+  return t.errUnexpected(err instanceof Error ? err.message : String(err));
+}

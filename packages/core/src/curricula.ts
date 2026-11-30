@@ -47,7 +47,8 @@ function buildTalmud(): Curriculum {
     const daf = new DafYomi(hd);
     const name = daf.getName();
     const blatt = daf.getBlatt();
-    if (i > 0 && name === units[0]!.section && String(blatt) === units[0]!.ref) break;
+    const firstUnit = units[0];
+    if (firstUnit && name === firstUnit.section && String(blatt) === firstUnit.ref) break;
     const he = new DafPage(name, blatt).render('he').replace(/[\u0591-\u05C7]/g, ''); // a few names come with vowel marks
     const cut = he.lastIndexOf(' דף ');
     units.push({
@@ -69,7 +70,9 @@ function buildMishnah(): Curriculum {
   for (let i = 0; i < 4000; i++) {
     const hd = new HDate(mishnaYomiStart + i);
     const pair = index.lookup(hd);
-    const key = `${pair[0]!.k} ${pair[0]!.v}`;
+    const head = pair[0];
+    if (!head) throw new Error(`Mishna Yomi has no reading for ${hd.toString()}`);
+    const key = `${head.k} ${head.v}`;
     if (i === 0) first = key;
     else if (key === first) break;
     for (const m of pair) {

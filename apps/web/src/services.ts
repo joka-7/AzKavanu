@@ -1,6 +1,5 @@
 import {
   GroupManager,
-  MemoryStore,
   Repository,
   SyncEngine,
   WebCryptoSigner,
@@ -13,7 +12,7 @@ import {
 import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platform/googleAuth';
 import { GoogleDrive } from './platform/googleDrive';
 import { GoogleGroupFiles } from './platform/googleGroupFiles';
-import { IdbStore } from './platform/idbStore';
+import { openLocalStore } from './platform/idbStore';
 import { NativeGoogleAuth } from './platform/nativeGoogleAuth';
 import { createNotifier, isNative, type Notifier } from './platform/notifications';
 
@@ -26,7 +25,8 @@ export type SyncStatus =
   | { state: 'synced'; at: number; report: SyncReport }
   | { state: 'offline' }
   | { state: 'accountMismatch' }
-  | { state: 'error'; message: string };
+  /** `error` is shown through describeError, in the reader's language. */
+  | { state: 'error'; error: unknown };
 
 const CONNECTED_FLAG = 'kavanu.driveConnected';
 const ACCOUNT_KEY = 'meta:account';
@@ -99,7 +99,7 @@ export class SyncController {
     } catch (err) {
       // A closed or dismissed Google window is not a failure: stay ready for another tap.
       if (err instanceof AuthRequiredError) this.set({ state: 'needsReconnect' });
-      else this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+      else this.set({ state: 'error', error: err });
     }
   }
 
@@ -158,7 +158,7 @@ export class SyncController {
         this.auth?.invalidate();
         this.set({ state: 'needsReconnect', ...(err.message ? { reason: err.message } : {}) });
       } else {
-        this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+        this.set({ state: 'error', error: err });
       }
     }
   }
@@ -178,6 +178,12 @@ export class SyncController {
     if (granted && this.status.state === 'syncing') this.schedule();
     else if (granted) await this.syncNow();
     return granted;
+  }
+
+  /** The group-file adapter, for actions offered only when Drive is configured. */
+  requireGroupFiles(): GoogleGroupFiles {
+    if (!this.groupFiles) throw new Error('Google Drive is not configured');
+    return this.groupFiles;
   }
 
   /** A current access token, for Google UI components such as the Picker. */
@@ -202,6 +208,8 @@ export interface Services {
   repo: Repository;
   sync: SyncController;
   notifier: Notifier;
+  /** False when the device store could not open: everything lives in memory and is lost on reload. */
+  persistent: boolean;
   replanReminders(): void;
 }
 
@@ -218,6 +226,17 @@ function deviceId(): string {
 }
 
 /**
+ * Asks the browser not to clear the app's data when the device runs short of space. Only once
+ * there is something to keep: Firefox asks the person, and remembers the answer.
+ */
+function requestPersistentStorage(): void {
+  void navigator.storage
+    ?.persisted?.()
+    .then((already) => (already ? true : navigator.storage.persist()))
+    .catch(() => false); // Best effort: without it the data is still stored, just evictable.
+}
+
+/**
  * Google blocks its browser sign-in inside an embedded web view, so the Android
  * app asks Android itself for the token. Both use the same Web client ID.
  */
@@ -227,18 +246,16 @@ function createAuth(clientId: string | undefined): AccessTokenSource | null {
 }
 
 export async function createServices(): Promise<Services> {
-  let store: LocalStorePort;
-  try {
-    store = await IdbStore.open();
-  } catch {
-    store = new MemoryStore(); // Private browsing without IndexedDB: works for this session only.
-  }
+  const { store, persistent } = await openLocalStore();
   const id = deviceId();
   const repo = new Repository(store, id);
   await repo.load();
+  if (persistent && repo.tracks().length > 0) requestPersistentStorage();
 
-  if (!repo.manifestValue(`device:${id}`)) {
-    await repo.setManifestValue(`device:${id}`, { platform: PLATFORM, label: navigator.userAgent.slice(0, 120) });
+  // Only the platform: earlier versions also stored the browser's user agent, which nothing read.
+  const device = repo.manifestValue(`device:${id}`);
+  if (!device || (typeof device === 'object' && 'label' in device)) {
+    await repo.setManifestValue(`device:${id}`, { platform: PLATFORM });
   }
 
   // The weekly parasha differs between Israel and elsewhere; start from the device language.
@@ -271,5 +288,5 @@ export async function createServices(): Promise<Services> {
   await sync.groups?.load();
   void sync.resume();
 
-  return { repo, sync, notifier, replanReminders };
+  return { repo, sync, notifier, persistent, replanReminders };
 }
