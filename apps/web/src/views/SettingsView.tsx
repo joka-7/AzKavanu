@@ -1,5 +1,5 @@
 import { APP_BASE, defaultsForLanguage } from '@kavanu/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
 import type { Locale } from '../i18n';
@@ -68,6 +68,21 @@ export function SettingsView() {
 
   const exportData = () => {
     saveFile(JSON.stringify(repo.exportAll(), null, 2), `kavanu-export-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+  };
+
+  const importInput = useRef<HTMLInputElement>(null);
+  const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const importData = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = ''; // Choosing the same file again must fire another change.
+    if (!file) return;
+    try {
+      const { changed } = await repo.importAll(JSON.parse(await file.text()));
+      setImportNote({ ok: true, text: t.importDone(changed) });
+    } catch (err) {
+      console.warn('Import failed', err);
+      setImportNote({ ok: false, text: t.importFailed });
+    }
   };
 
   const deleteLocal = async () => {
@@ -191,6 +206,13 @@ export function SettingsView() {
             </svg>
             {t.exportData}
           </button>
+          <button className="row-btn" onClick={() => importInput.current?.click()}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3M7 8l5-5 5 5M5 21h14" />
+            </svg>
+            {t.importData}
+          </button>
+          <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e)} />
           <button className="row-btn danger" onClick={() => void deleteLocal()}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
@@ -198,6 +220,11 @@ export function SettingsView() {
             {t.deleteLocal}
           </button>
         </div>
+        {importNote && (
+          <p className={importNote.ok ? undefined : 'error'} role="status">
+            {importNote.text}
+          </p>
+        )}
       </section>
 
       {!isNative && (

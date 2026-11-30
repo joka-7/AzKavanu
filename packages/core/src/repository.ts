@@ -1,6 +1,6 @@
-import { emptyDoc, type RecordDoc, type Stamped } from './crdt';
+import { emptyDoc, mergeDocs, type RecordDoc, type Stamped } from './crdt';
 import { yearOf, type ISODate } from './dates';
-import { HlcClock } from './hlc';
+import { HlcClock, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   docKind,
@@ -20,6 +20,12 @@ import { sessionOn, type ScheduleContext, type Session } from './schedule';
 
 const DOC_PREFIX = 'doc:';
 const DIRTY_KEY = 'meta:dirty';
+
+/** An export file that cannot be imported; nothing was changed. */
+export class ImportError extends Error {}
+
+/** A stamp further ahead than this would outrank every later edit, so an import carrying one is refused. */
+const MAX_CLOCK_SKEW_MS = 86_400_000;
 
 export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string };
 
@@ -282,6 +288,37 @@ export class Repository {
   /** Everything, for user-initiated export. */
   exportAll(): Record<string, RecordDoc<any>> {
     return Object.fromEntries(this.docs);
+  }
+
+  /**
+   * Merge a file made by `exportAll` back in. The file is untrusted: every document is validated
+   * before any is applied, so a bad file changes nothing. Merged documents are marked for upload.
+   */
+  async importAll(raw: unknown, now: number = Date.now()): Promise<{ changed: number }> {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ImportError('Not an Az Kavanu export');
+    const docs: [string, RecordDoc<Stamped>][] = [];
+    for (const [name, value] of Object.entries(raw)) {
+      if (!docKind(name)) throw new ImportError(`Unknown document: ${name}`);
+      try {
+        docs.push([name, parseDoc(name, value)]);
+      } catch (err) {
+        throw new ImportError(`Document ${name} is not valid`, { cause: err });
+      }
+    }
+    for (const [name, doc] of docs) {
+      for (const rec of Object.values(doc.records)) {
+        if (!(parseHlc(rec.hlc).ms <= now + MAX_CLOCK_SKEW_MS)) throw new ImportError(`Document ${name} has a timestamp in the future`);
+      }
+    }
+    let changed = 0;
+    for (const [name, doc] of docs) {
+      const { merged, localChanged } = mergeDocs(this.getDoc(name), doc);
+      if (!localChanged) continue;
+      await this.applyMerged(name, merged);
+      await this.setDirty(name, true);
+      changed++;
+    }
+    return { changed };
   }
 
   async clearAll(): Promise<void> {
