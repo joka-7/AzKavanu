@@ -19,7 +19,7 @@ export function App() {
   const [join, setJoin] = useState(joinFromHash);
   const [tab, setTab] = useState<Tab>(join ? 'groups' : 'calendar');
   const status = useSyncStatus();
-  const { sync } = useServices();
+  const { sync, persistent } = useServices();
   const repo = useRepo();
   const [doneNote, setDoneNote] = useState<string | null>(null);
 
@@ -99,6 +99,11 @@ export function App() {
           </svg>
         </button>
       </header>
+      {!persistent && (
+        <p className="done-note reconnect-note" role="alert">
+          {t.storageMemoryOnly}
+        </p>
+      )}
       {status.state === 'needsReconnect' && (
         <p className="done-note reconnect-note" role="status">
           {t.reconnectBanner}
