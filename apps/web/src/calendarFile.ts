@@ -1,7 +1,7 @@
 import {
   addDays,
   buildIcs,
-  eventIcs,
+  eventsIcs,
   planReminders,
   toISODate,
   toLocalDate,
@@ -28,37 +28,55 @@ export function downloadCalendarFile(repo: Repository, track: StudyTrack, locale
   save(buildIcs(plan, `${appName}: ${track.title}`), fileName(track.title || 'reminders'));
 }
 
-/** One event per study day for the next 60 days, each with that day's material and link. */
+/**
+ * One event per study day for the next 60 days, each with that day's material and link: at each
+ * of `starts`, and only on `days` of the week when any are given.
+ */
 export function downloadDailyEvents(
   repo: Repository,
   track: StudyTrack,
-  opts: { locale: string; appName: string; start: string; durationMin: number; alarmMinutes: number | null; from: string; link: (date: string) => string | null },
+  opts: {
+    locale: string;
+    appName: string;
+    starts: readonly string[];
+    days: readonly number[];
+    durationMin: number;
+    alarmMinutes: number | null;
+    from: string;
+    link: (date: string) => string | null;
+  },
 ): number {
   const items: DesiredNotification[] = [];
-  const [h, m] = opts.start.split(':').map(Number);
   const now = Date.now();
   for (let i = 0; i < 60; i++) {
     const date = addDays(opts.from, i);
     const s = repo.session(track, date);
     if (!s || s.optional) continue;
-    const fireAt = toLocalDate(date, h, m).getTime();
-    if (fireAt <= now) continue;
-    items.push({
-      id: `${track.id}|${date}|cal`,
-      fireAt,
-      title: track.title,
-      body: (opts.locale === 'he' && s.labelHe) || s.label,
-      url: opts.link(date),
-      trackId: track.id,
-      date,
-    });
+    if (opts.days.length > 0 && !opts.days.includes(toLocalDate(date).getDay())) continue;
+    for (const start of opts.starts) {
+      const [h, m] = start.split(':').map(Number);
+      const fireAt = toLocalDate(date, h, m).getTime();
+      if (fireAt <= now) continue;
+      items.push({
+        id: `${track.id}|${date}|${start}|cal`,
+        fireAt,
+        title: track.title,
+        body: (opts.locale === 'he' && s.labelHe) || s.label,
+        url: opts.link(date),
+        trackId: track.id,
+        date,
+      });
+    }
   }
   save(buildIcs(items, `${opts.appName}: ${track.title}`, now, { durationMin: opts.durationMin, alarmMinutes: opts.alarmMinutes }), fileName(track.title));
   return items.length;
 }
 
-export function downloadEvent(spec: EventSpec): void {
-  save(eventIcs(spec), fileName(spec.title));
+/** One calendar file with these events: one per time of day chosen. */
+export function downloadEvents(specs: readonly EventSpec[]): void {
+  const first = specs[0];
+  if (!first) return;
+  save(eventsIcs(specs), fileName(first.title));
 }
 
 export const todayISO = (): string => toISODate(new Date());

@@ -4,6 +4,7 @@ import {
   FIXED_CYCLES,
   SHAS_TRACTATES,
   eventIcs,
+  eventsIcs,
   deviceCalendarEvent,
   firstOccurrence,
   googleCalendarUrl,
@@ -684,6 +685,24 @@ describe('calendar events with recurrence', () => {
     const endOfDay = new Date(toLocalDate('2027-06-30', 23, 59).getTime() + 59_000);
     const utc = endOfDay.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     expect(rruleOf({ freq: 'monthly', monthDays: [15, 1], end: { type: 'until', date: '2027-06-30' } })).toBe(`FREQ=MONTHLY;BYMONTHDAY=1,15;UNTIL=${utc}`);
+  });
+
+  it.each<[string, Parameters<typeof rruleOf>[0], string]>([
+    ['every 2 days', { freq: 'daily', interval: 2, end: { type: 'never' } }, 'FREQ=DAILY;INTERVAL=2'],
+    ['every 2 weeks on Sunday and Wednesday', { freq: 'weekly', interval: 2, days: [3, 0], end: { type: 'never' } }, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,WE'],
+    ['every 3 months on the 1st', { freq: 'monthly', interval: 3, monthDays: [1], end: { type: 'count', count: 4 } }, 'FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1;COUNT=4'],
+    ['an interval of 1, which is the default', { freq: 'weekly', interval: 1, days: [1], end: { type: 'never' } }, 'FREQ=WEEKLY;BYDAY=MO'],
+  ])('writes an interval: %s', (_name, repeat, rule) => {
+    expect(rruleOf(repeat)).toBe(rule);
+  });
+
+  it('puts one event per time of day in a single calendar file', () => {
+    const repeat = { freq: 'daily', end: { type: 'never' } } as const;
+    const ics = eventsIcs([spec(repeat, { uid: 'e1|07:00', start: '07:00', end: undefined }), spec(repeat, { uid: 'e1|21:00', start: '21:00', end: undefined })], Date.UTC(2026, 10, 1));
+    expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(ics).toContain('DTSTART:20261111T070000');
+    expect(ics).toContain('DTSTART:20261111T210000');
   });
 
   it('starts on the first day the rule actually produces', () => {

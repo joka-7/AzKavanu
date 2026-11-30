@@ -307,8 +307,12 @@ in their default calendar; in the Android app through `DeviceCalendarPlugin.java
 Capacitor plugin registered in `MainActivity`, which opens Android's insert-event screen
 (`Intent.ACTION_INSERT`) with `deviceCalendarEvent(spec)`: title, details, start, end and RRULE.
 It needs no calendar permission and reads nothing back; the person picks the alert and saves there.
-Google Calendar (`googleCalendarUrl`) is the secondary option. One event per day needs a file, so
-the Android app offers only the repeating event.
+Google Calendar (`googleCalendarUrl`) is the secondary option. A repeat can run every N days,
+weeks or months (`EventRepeat.interval`, RRULE `INTERVAL`). Several times of day make one event per
+time, sharing a length: one calendar file (`eventsIcs`), one Android insert screen after another,
+and one Google Calendar link per time, since a link carries one event. One event per day needs a
+file, so the Android app offers only the repeating event; those per-day events can be limited to
+chosen weekdays.
 
 ## Errors
 

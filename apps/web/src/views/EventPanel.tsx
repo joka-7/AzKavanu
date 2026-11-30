@@ -12,7 +12,7 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useState } from 'react';
-import { downloadDailyEvents, downloadEvent } from '../calendarFile';
+import { downloadDailyEvents, downloadEvents } from '../calendarFile';
 import { describeError } from '../errors';
 import { NoCalendarAppError, addToDeviceCalendar } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
@@ -20,6 +20,17 @@ import { weekdayNames } from '../describe';
 import { useLocale } from '../context';
 
 type RepeatKind = 'schedule' | 'none' | 'daily' | 'weekly' | 'monthly';
+
+/** How many times of day one panel adds at most. */
+const MAX_TIMES = 6;
+/** The largest "every N" offered. */
+const MAX_INTERVAL = 30;
+
+/** A new time defaults to an hour after the last one, wrapping past midnight. */
+function hourAfter(hhmm: string): string {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
 
 /** Add one study to the user's own calendar, with details, a repeat rule and an alert. */
 export function EventPanel({
@@ -51,8 +62,13 @@ export function EventPanel({
   const [mode, setMode] = useState<'recurring' | 'daily'>('recurring');
   const [title, setTitle] = useState(defaultTitle ?? track.title);
   const [first, setFirst] = useState<ISODate>(date);
-  const [start, setStart] = useState(track.time?.start ?? track.reminders[0]?.time ?? '20:00');
+  /** One event per time of day: several times make several events, each lasting `lengthMin`. */
+  const [starts, setStarts] = useState<string[]>([track.time?.start ?? track.reminders[0]?.time ?? '20:00']);
   const [end, setEnd] = useState(track.time?.end ?? '');
+  const [lengthMin, setLengthMin] = useState('30');
+  const [every, setEvery] = useState('1');
+  /** Separate events only: the weekdays to add them on; none means every study day. */
+  const [dailyDays, setDailyDays] = useState<number[]>([]);
   const [kind, setKind] = useState<RepeatKind>(scheduleRepeat ? 'schedule' : 'weekly');
   const [days, setDays] = useState<number[]>([dow]);
   const [monthDays, setMonthDays] = useState<number[]>([Number(date.slice(8))]);
@@ -67,31 +83,42 @@ export function EventPanel({
 
   const toggle = (list: number[], v: number) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const repeatEnd: EventEnd = endType === 'until' ? { type: 'until', date: until } : endType === 'count' ? { type: 'count', count: Math.max(1, Math.floor(Number(count)) || 1) } : { type: 'never' };
+  const interval = Math.min(MAX_INTERVAL, Math.max(1, Math.floor(Number(every)) || 1));
+  const everyN = interval > 1 ? { interval } : {};
   const repeat: EventRepeat =
     kind === 'schedule' && scheduleRepeat
       ? { ...scheduleRepeat, end: repeatEnd }
       : kind === 'daily'
-        ? { freq: 'daily', end: repeatEnd }
+        ? { freq: 'daily', ...everyN, end: repeatEnd }
         : kind === 'weekly'
-          ? { freq: 'weekly', days: days.length ? days : [dow], end: repeatEnd }
+          ? { freq: 'weekly', ...everyN, days: days.length ? days : [dow], end: repeatEnd }
           : kind === 'monthly'
-            ? { freq: 'monthly', monthDays: monthDays.length ? monthDays : [1], end: repeatEnd }
+            ? { freq: 'monthly', ...everyN, monthDays: monthDays.length ? monthDays : [1], end: repeatEnd }
             : { freq: 'none', end: { type: 'never' } };
   const repeats = repeat.freq !== 'none';
   const withLink = linkChoice ?? !repeats;
   const alarmMinutes = alarm === 'none' ? null : Number(alarm);
-  const spec: EventSpec = {
+  const single = starts.length === 1;
+  const firstStart = starts[0] ?? '20:00';
+  // One time keeps its own end; several share a length, since one end time cannot fit them all.
+  const durationMin = single
+    ? end && end > firstStart
+      ? Number(end.slice(0, 2)) * 60 + Number(end.slice(3)) - Number(firstStart.slice(0, 2)) * 60 - Number(firstStart.slice(3))
+      : 30
+    : Number(lengthMin);
+  // The same time twice would be the same event twice.
+  const specs: EventSpec[] = [...new Set(starts)].map((start) => ({
     uid: `${track.id}|${first}|${start}`,
     title: title.trim() || track.title,
     description: details,
     ...(withLink && dayUrl ? { url: dayUrl } : {}),
     date: first,
     start,
-    ...(end ? { end } : {}),
+    ...(single && end ? { end } : { durationMin }),
     repeat,
     alarmMinutes,
-  };
-  const durationMin = end && end > start ? (Number(end.slice(0, 2)) * 60 + Number(end.slice(3)) - Number(start.slice(0, 2)) * 60 - Number(start.slice(3))) : 30;
+  }));
+  const setStartAt = (i: number, value: string) => setStarts(starts.map((x, j) => (j === i ? value : x)));
 
   return (
     <form className="session-panel event-panel" onSubmit={(e) => e.preventDefault()}>
@@ -107,16 +134,58 @@ export function EventPanel({
         </div>
       )}
 
-      <div className="row times">
-        <label className="field">
+      <div className={single ? 'row times' : 'times-column'}>
+        <div className="field">
           <span>{t.eventStart}</span>
-          <input type="time" required value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t.eventEnd}</span>
-          <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </label>
+          {starts.map((start, i) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a time's place in the list is its identity while it is edited
+            <div className="time-row" key={i}>
+              <input type="time" required aria-label={`${t.eventStart} ${i + 1}`} value={start} onChange={(e) => setStartAt(i, e.target.value)} />
+              {!single && (
+                <button type="button" className="btn" onClick={() => setStarts(starts.filter((_, j) => j !== i))}>
+                  {t.remove}
+                </button>
+              )}
+            </div>
+          ))}
+          {starts.length < MAX_TIMES && (
+            <button type="button" className="btn" onClick={() => setStarts([...starts, hourAfter(starts.at(-1) ?? '19:00')])}>
+              {t.addTime}
+            </button>
+          )}
+        </div>
+        {single ? (
+          <label className="field">
+            <span>{t.eventEnd}</span>
+            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </label>
+        ) : (
+          <label className="field">
+            <span>{t.eventLength}</span>
+            <select value={lengthMin} onChange={(e) => setLengthMin(e.target.value)}>
+              {[15, 30, 45, 60, 90, 120].map((n) => (
+                <option key={n} value={n}>
+                  {n} {t.minutesShort}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
+
+      {mode === 'daily' && (
+        <div className="field">
+          <span>{t.reminderDays}</span>
+          <div className="days" role="group" aria-label={t.reminderDays}>
+            {names.map((n, i) => (
+              // oxlint-disable-next-line react/no-array-index-key -- a fixed list of weekdays; the index is the weekday number
+              <button type="button" key={i} className="day-toggle" aria-pressed={dailyDays.includes(i)} onClick={() => setDailyDays(toggle(dailyDays, i))}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {mode === 'recurring' && (
         <>
@@ -130,6 +199,15 @@ export function EventPanel({
               <option value="monthly">{t.repeatMonthly}</option>
             </select>
           </label>
+          {(kind === 'daily' || kind === 'weekly' || kind === 'monthly') && (
+            <label className="field narrow every">
+              <span>{t.repeatEvery}</span>
+              <span className="every-row">
+                <input type="number" min={1} max={MAX_INTERVAL} value={every} onChange={(e) => setEvery(e.target.value)} />
+                {kind === 'daily' ? t.unitDays : kind === 'weekly' ? t.unitWeeks : t.unitMonths}
+              </span>
+            </label>
+          )}
           {kind === 'weekly' && (
             <div className="days" role="group" aria-label={t.repeatWeekly}>
               {names.map((n, i) => (
@@ -227,17 +305,21 @@ export function EventPanel({
               className="btn primary"
               title={isNative ? undefined : t.addToMyCalendarHint}
               onClick={() => {
-                if (!isNative) return downloadEvent(spec);
-                addToDeviceCalendar(deviceCalendarEvent(spec)).catch((err: unknown) =>
-                  setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)),
-                );
+                if (!isNative) return downloadEvents(specs);
+                // Android's insert screen takes one event: each time opens its own, saved one after another.
+                void (async () => {
+                  for (const spec of specs) await addToDeviceCalendar(deviceCalendarEvent(spec));
+                })().catch((err: unknown) => setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)));
               }}
             >
               {t.addToMyCalendar}
             </button>
-            <a className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
-              {t.openGoogleCalendar}
-            </a>
+            {/* A Google Calendar link carries one event, so several times get one link each. */}
+            {specs.map((spec) => (
+              <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
+                {single ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
+              </a>
+            ))}
           </>
         ) : (
           <button
@@ -247,7 +329,8 @@ export function EventPanel({
               const n = downloadDailyEvents(repo, track, {
                 locale,
                 appName: t.appName,
-                start,
+                starts,
+                days: dailyDays,
                 durationMin,
                 alarmMinutes,
                 from: date,
