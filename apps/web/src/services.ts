@@ -245,8 +245,10 @@ export async function createServices(): Promise<Services> {
   await repo.load();
   if (persistent && repo.tracks().length > 0) requestPersistentStorage();
 
-  if (!repo.manifestValue(`device:${id}`)) {
-    await repo.setManifestValue(`device:${id}`, { platform: PLATFORM, label: navigator.userAgent.slice(0, 120) });
+  // Only the platform: earlier versions also stored the browser's user agent, which nothing read.
+  const device = repo.manifestValue(`device:${id}`);
+  if (!device || (typeof device === 'object' && 'label' in device)) {
+    await repo.setManifestValue(`device:${id}`, { platform: PLATFORM });
   }
 
   // The weekly parasha differs between Israel and elsewhere; start from the device language.
