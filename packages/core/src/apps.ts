@@ -150,7 +150,7 @@ function mishnahSuffix(ref: Extract<AppRef, { kind: 'mishnah' }>): string {
   return `/${ref.mishnah}${ref.to ? `-${ref.to.chapter}:${ref.to.mishnah}` : ''}`;
 }
 
-export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigin): AppLink[] {
+export function resolveAppLinks(session: { appRef?: AppRef | undefined }, origin?: LinkOrigin): AppLink[] {
   const ref = session.appRef;
   if (!ref) return [];
   const from = origin ? `?kavanu=${encodeURIComponent(origin.trackId)}&day=${origin.date}` : '';

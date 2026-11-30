@@ -16,13 +16,13 @@ export interface Session {
   firstUnit?: number;
   lastUnit?: number;
   /** Link supplied by the curriculum itself, if any. */
-  builtinUrl?: string;
+  builtinUrl?: string | undefined;
   /** A Hebrew-language page for the same material, where it differs from the localised main link. */
   builtinUrlHe?: string;
   /** A link the user attached to this day; takes priority over the built-in link. */
-  customUrl?: string;
+  customUrl?: string | undefined;
   /** Where this day's page is in the user's own Talmud and Tanakh apps, when it has one. */
-  appRef?: AppRef;
+  appRef?: AppRef | undefined;
   /** True for flexible tracks: the day is available for a session, not assigned one. */
   optional: boolean;
 }

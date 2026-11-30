@@ -46,8 +46,8 @@ type GroupDoc = RecordDoc<GroupRecord>;
 export interface GroupPreview {
   id: string;
   name: string;
-  description?: string;
-  maxMembers?: number;
+  description?: string | undefined;
+  maxMembers?: number | undefined;
   track: TrackTemplate;
   mode: GroupMode;
   /** The owner's public key, for a signed group; an invitation carries it so a joiner can check it. */
@@ -80,8 +80,8 @@ export interface MemberView {
 export interface GroupView {
   id: string;
   name: string;
-  description?: string;
-  maxMembers?: number;
+  description?: string | undefined;
+  maxMembers?: number | undefined;
   track: TrackTemplate;
   mode: GroupMode;
   /** Set for schedule-only groups created with a choice: `link` opens for anyone, `accounts` only for those listed. */
@@ -93,7 +93,7 @@ export interface GroupView {
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
-  error?: string;
+  error?: string | undefined;
   errorCode?: GroupErrorCode;
   /** The error behind `error`, from this session's last sync; absent after a restart. */
   failure?: unknown;

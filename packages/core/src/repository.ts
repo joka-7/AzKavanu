@@ -27,7 +27,7 @@ export class ImportError extends Error {}
 /** A stamp further ahead than this would outrank every later edit, so an import carrying one is refused. */
 const MAX_CLOCK_SKEW_MS = 86_400_000;
 
-export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string };
+export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string | undefined };
 
 /**
  * The local replica. The UI reads and writes only this; the sync engine
