@@ -262,22 +262,30 @@ AzKavanu/
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   └── WeekdayPicker.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
+│       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
+│       │   ├── download.ts                       # SaveFile: hands the browser a file to save (exports, calendar files)
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
 │       │   └── vite-env.d.ts
+│       ├── test/                                 # Vitest for the web adapters that need no DOM: Drive requests, group files,…
+│       │   └── platform/
+│       │       ├── googleDrive.test.ts
+│       │       ├── googleGroupFiles.test.ts
+│       │       └── idbStore.test.ts
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
 │       ├── index.html
 │       ├── package.json
 │       ├── tsconfig.json
-│       ├── vercel.json                           # Vercel build settings when apps/web is the project root
-│       └── vite.config.ts
+│       ├── vercel.json                           # Vercel build settings (root apps/web) and security headers
+│       ├── vite.config.ts
+│       └── vitest.config.ts                      # Vitest settings, kept apart from vite.config.ts so tests skip the PWA plugin
 ├── docs/
 │   ├── screenshots/
 │   │   ├── en-dark-calendar.png
@@ -348,7 +356,6 @@ AzKavanu/
 ├── ai-config.local.md                            # Project rules appended to AGENTS.md
 ├── ai-config.toml                                # Which ogen-ai rule fragments, tools and options ai-sync compiles
 ├── package-lock.json
-├── package.json
-└── vercel.json                                   # Vercel build settings for the repo root
+└── package.json
 ```
 <!-- END GENERATED TREE -->

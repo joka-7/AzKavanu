@@ -73,8 +73,7 @@ AzKavanu/
 ├── ai-config.local.md   # Project rules appended to AGENTS.md
 ├── ai-config.toml       # Which ogen-ai rule fragments, tools and options ai-sync compiles
 ├── package-lock.json
-├── package.json
-└── vercel.json          # Vercel build settings for the repo root
+└── package.json
 ```
 <!-- END GENERATED TREE -->
 
