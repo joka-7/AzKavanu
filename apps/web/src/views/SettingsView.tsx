@@ -33,6 +33,8 @@ const APP_LINKS: readonly AppLink[] = [
 
 /** The signed Android build the release workflow publishes on every push to main. */
 const APK_URL = 'https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk';
+/** The APK installs only on Android; elsewhere the link would download a file that cannot be opened. */
+const isAndroidBrowser = /android/i.test(navigator.userAgent);
 
 export function SettingsView() {
   const repo = useRepo();
@@ -240,11 +242,13 @@ export function SettingsView() {
                 {t.installApp}
               </button>
             )}
-            <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
-              {t.downloadApk}
-            </a>
+            {isAndroidBrowser && (
+              <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
+                {t.downloadApk}
+              </a>
+            )}
           </div>
-          <p className="muted small">{t.apkHint}</p>
+          {isAndroidBrowser && <p className="muted small">{t.apkHint}</p>}
         </section>
       )}
 
@@ -264,13 +268,12 @@ export function SettingsView() {
 
       <section className="card">
         <p className="settings-credit">{t.builtBy}</p>
-        <nav className="settings-links">
+        <nav className="settings-links" aria-label={t.builtBy}>
           {APP_LINKS.map((l) => (
             <a
               key={l.label}
               href={l.href(locale)}
               {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              aria-label={t[l.label]}
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...STROKE_ICON}>
                 <path d={l.icon} />

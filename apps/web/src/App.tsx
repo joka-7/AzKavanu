@@ -90,7 +90,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <button className={`badge badge-${badge.tone}`} onClick={() => setTab('settings')}>
+        <button className={`badge badge-${badge.tone}`} aria-label={`${badge.text}, ${t.navSettings}`} title={t.navSettings} onClick={() => setTab('settings')}>
           {badge.text}
         </button>
         <button
