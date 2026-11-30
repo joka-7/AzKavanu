@@ -211,7 +211,8 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
         ) : (
           <ul className="sessions">
             {sessions.map((s) => {
-              const track = trackById.get(s.trackId)!;
+              const track = trackById.get(s.trackId);
+              if (!track) return null;
               const done = repo.isDone(track.id, selected);
               const url = resolveLink(track, s, locale);
               const extra = resolveExtraLinks(track, s, locale);
@@ -491,7 +492,8 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                 </span>
                 <span className="dots">
                   {daySessions.map((s) => {
-                    const track = trackById.get(s.trackId)!;
+                    const track = trackById.get(s.trackId);
+                    if (!track) return null;
                     return (
                       <span
                         key={s.trackId}

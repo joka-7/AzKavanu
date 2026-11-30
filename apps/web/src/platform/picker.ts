@@ -43,7 +43,7 @@ function loadPicker(): Promise<void> {
   loading ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://apis.google.com/js/api.js';
-    s.onload = () => window.gapi!.load('picker', resolve);
+    s.onload = () => (window.gapi ? window.gapi.load('picker', resolve) : reject(new Error('Could not load Google Picker')));
     s.onerror = () => {
       loading = null;
       reject(new Error('Could not load Google Picker'));

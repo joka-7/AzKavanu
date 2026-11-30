@@ -115,7 +115,7 @@ function lowerBound(sorted: readonly string[], value: string): number {
   let hi = sorted.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (sorted[mid]! < value) lo = mid + 1;
+    if ((sorted[mid] ?? Infinity) < value) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -214,7 +214,7 @@ function appRefFor(cycle: FixedCycle, ev: any): AppRef | null {
         return tanakhRef(ev.reading.book, ev.reading.bookChap);
       case 'tanakhYomi': {
         const m = /^(.*?) (\d+):/.exec(ev.daf.verses);
-        return m ? tanakhRef(m[1]!, Number(m[2])) : null;
+        return m?.[1] ? tanakhRef(m[1], Number(m[2])) : null;
       }
       case 'psalms':
         return tanakhRef('Psalms', Array.isArray(ev.reading) ? parseInt(String(ev.reading[0]), 10) : NaN);
@@ -233,15 +233,16 @@ function fixedCycleMaterial(cycle: FixedCycle, date: ISODate, israel: boolean): 
     if (cycle === 'parasha') {
       // The parasha read on the Shabbat on or after this date.
       const result = HebrewCalendar.getSedra(hd.getFullYear(), israel).lookup(hd);
-      if (result.chag || !result.parsha?.length) return null;
+      const parsha = result.parsha?.[0];
+      if (result.chag || !parsha) return null;
       const ev = new ParshaEvent(result);
       return {
         label: ev.render('en'),
         labelHe: ev.render('he'),
         builtinUrl: ev.url(),
         // Sefaria resolves a parasha name to its Torah reading and has a Hebrew edition.
-        builtinUrlHe: `https://www.sefaria.org.il/Parashat_${encodeURIComponent(result.parsha[0]!.replace(/ /g, '_'))}?lang=he`,
-        appRef: parashaRef(result.parsha[0]!) ?? undefined,
+        builtinUrlHe: `https://www.sefaria.org.il/Parashat_${encodeURIComponent(parsha.replace(/ /g, '_'))}?lang=he`,
+        appRef: parashaRef(parsha) ?? undefined,
       };
     }
     const ev = DailyLearning.lookup(cycle, hd, israel);
@@ -288,9 +289,9 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
   if (firstUnit > end) return null;
   const lastUnit = Math.min(firstUnit + s.unitsPerSession - 1, end);
 
-  if (curriculum) {
-    const a = curriculum.units[firstUnit - 1]!;
-    const b = curriculum.units[lastUnit - 1]!;
+  const a = curriculum?.units[firstUnit - 1];
+  const b = curriculum?.units[lastUnit - 1];
+  if (a && b) {
     const same = a.section === b.section;
     return {
       ...base,

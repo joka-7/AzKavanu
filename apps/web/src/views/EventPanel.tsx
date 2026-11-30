@@ -128,6 +128,7 @@ export function EventPanel({
           {kind === 'weekly' && (
             <div className="days" role="group" aria-label={t.repeatWeekly}>
               {names.map((n, i) => (
+                // oxlint-disable-next-line react/no-array-index-key -- a fixed list of weekdays; the index is the weekday number
                 <button type="button" key={i} className="day-toggle" aria-pressed={days.includes(i)} onClick={() => setDays(toggle(days, i))}>
                   {n}
                 </button>

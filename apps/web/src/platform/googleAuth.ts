@@ -236,8 +236,10 @@ export class GoogleAuth implements AccessTokenSource {
 
   private async request(scope: string): Promise<string> {
     await loadGis();
+    const oauth2 = window.google?.accounts.oauth2;
+    if (!oauth2) throw new Error('Could not load Google sign-in');
     return new Promise<string>((resolve, reject) => {
-      const client = window.google!.accounts.oauth2.initTokenClient({
+      const client = oauth2.initTokenClient({
         client_id: this.clientId,
         scope,
         callback: (r) => {

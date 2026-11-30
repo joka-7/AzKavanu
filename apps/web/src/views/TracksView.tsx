@@ -15,12 +15,12 @@ import {
 import { gematriya } from '@hebcal/core';
 import { useState } from 'react';
 import { useLocale, useRepo } from '../context';
-import { isNative } from '../platform/notifications';
 import { describeSchedule, weekdayNames } from '../describe';
 import { describeError } from '../errors';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
 
+const DEFAULT_COLOR = '#27408b';
 const COLORS = ['#27408b', '#1f7a5c', '#b4532a', '#7a3e9d', '#a8324a', '#2f6f8f', '#8a6d1a', '#4a5560'];
 
 /** The rule with its weekdays replaced; no days is stored as absent, not as an empty list. */
@@ -68,7 +68,7 @@ function blankDraft(count: number): Draft {
   return {
     title: '',
     defaultTitle: '',
-    color: COLORS[count % COLORS.length]!,
+    color: COLORS[count % COLORS.length] ?? DEFAULT_COLOR,
     material: 'none',
     cycle: 'dafYomi',
     section: '',
@@ -260,7 +260,7 @@ export function TracksView() {
   const startFrom = (p: Preset) => {
     const d = blankDraft(tracks.length);
     d.material = p.material;
-    d.defaultTitle = p.cycle ? cycles[p.cycle] : p.key === 'custom' || p.key === 'language' ? '' : p.label!(t);
+    d.defaultTitle = p.cycle ? cycles[p.cycle] : p.key === 'custom' || p.key === 'language' ? '' : (p.label?.(t) ?? '');
     if (p.cycle) d.cycle = p.cycle;
     if (p.when) d.when = p.when;
     if (p.times) d.times = String(p.times);
@@ -269,7 +269,7 @@ export function TracksView() {
     if (p.totalUnits) d.totalUnits = String(p.totalUnits);
     if (p.urlTemplate) d.urlTemplate = p.urlTemplate;
     const curriculum = getCurriculum(curriculumOf(p.material));
-    if (curriculum) d.section = curriculum.sections[0]!.name;
+    d.section = curriculum?.sections[0]?.name ?? d.section;
     setDraft(d);
     setPicking(false);
     setCategory(null);
@@ -300,7 +300,7 @@ export function TracksView() {
       setPicking(false);
       setCategory(null);
     };
-    const presets = category?.groups ? category.groups[groupIndex]!.presets : (category?.presets ?? []);
+    const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (
       <section className="card">
         <div className="list-head">
@@ -324,7 +324,8 @@ export function TracksView() {
                 className="category"
                 onClick={() => {
                   // A field with a single choice needs no second screen.
-                  if (!c.groups && c.presets?.length === 1) return startFrom(c.presets[0]!);
+                  const only = c.presets?.length === 1 ? c.presets[0] : undefined;
+                  if (!c.groups && only) return startFrom(only);
                   setGroupIndex(0);
                   setCategory(c);
                 }}
@@ -339,6 +340,7 @@ export function TracksView() {
               <div className="subtabs" role="tablist">
                 {category.groups.map((g, i) => (
                   <button
+                    // oxlint-disable-next-line react/no-array-index-key -- a fixed list from presets.ts that never reorders
                     key={i}
                     role="tab"
                     className="tab"
@@ -354,7 +356,7 @@ export function TracksView() {
             <div className="presets">
               {presets.map((p) => (
                 <button key={p.key} className="preset" onClick={() => startFrom(p)}>
-                  {p.cycle ? cycles[p.cycle] : p.label!(t)}
+                  {p.cycle ? cycles[p.cycle] : p.label?.(t)}
                 </button>
               ))}
             </div>
@@ -413,7 +415,7 @@ export function TracksView() {
             onChange={(e) => {
               const material = e.target.value as Material;
               const c = getCurriculum(curriculumOf(material));
-              set({ material, section: c ? c.sections[0]!.name : '', onlySection: false });
+              set({ material, section: c?.sections[0]?.name ?? '', onlySection: false });
             }}
           >
             {materials.map(([k, label]) => (
@@ -516,6 +518,7 @@ export function TracksView() {
             {dayNames.map((name, i) => (
               <button
                 type="button"
+                // oxlint-disable-next-line react/no-array-index-key -- a fixed list of weekdays; the index is the weekday number
                 key={i}
                 className="day-toggle"
                 aria-pressed={draft.daysOfWeek.includes(i)}

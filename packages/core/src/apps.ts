@@ -167,9 +167,10 @@ export function resolveAppLinks(session: { appRef?: AppRef | undefined }, origin
 /** What the apps send back: `#done=<track>&day=<date>`, read when Az Kavanu opens. */
 export function parseDoneHash(hash: string): LinkOrigin | null {
   const match = /^#done=([^&]{1,100})&day=(\d{4}-\d{2}-\d{2})$/.exec(hash);
-  if (!match) return null;
+  const [, track, date] = match ?? [];
+  if (!track || !date) return null;
   try {
-    return { trackId: decodeURIComponent(match[1]!), date: match[2]! };
+    return { trackId: decodeURIComponent(track), date };
   } catch {
     return null; // a malformed %-escape
   }

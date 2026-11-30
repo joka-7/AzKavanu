@@ -180,6 +180,12 @@ export class SyncController {
     return granted;
   }
 
+  /** The group-file adapter, for actions offered only when Drive is configured. */
+  requireGroupFiles(): GoogleGroupFiles {
+    if (!this.groupFiles) throw new Error('Google Drive is not configured');
+    return this.groupFiles;
+  }
+
   /** A current access token, for Google UI components such as the Picker. */
   token(): Promise<string> {
     if (!this.auth) throw new Error('Google Drive is not configured');

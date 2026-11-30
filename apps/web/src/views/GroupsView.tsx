@@ -1,6 +1,6 @@
 import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
-import { useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
+import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
 import { AuthRequiredError } from '../platform/googleAuth';
@@ -135,7 +135,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
 
 function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const repo = useRepo();
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { t } = useLocale();
   const tracks = repo.tracks();
   const [name, setName] = useState('');
@@ -293,7 +293,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
 
 function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
   const repo = useRepo();
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [info, setInfo] = useState<GroupPreview | null>(null);
@@ -311,7 +311,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
       } catch (err) {
         // Not yet visible to this app: ask the user to grant access to this one file.
         if (!(err instanceof DriveHttpError) || !err.accessDenied) throw err;
-        if (!pickerAvailable()) throw new Error(t.joinNeedsPicker);
+        if (!pickerAvailable()) throw new Error(t.joinNeedsPicker, { cause: err });
         if (!(await grantFileAccess(fileId, await sync.token()))) return;
         setInfo(await groups.peek(fileId, ownerKey));
       }
@@ -406,7 +406,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
 /** Right after creating or joining: offer to put the group's study in the calendar. */
 function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => void }) {
   const repo = useRepo();
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { t } = useLocale();
   const membership = repo.memberships()[groupId];
   const track = membership ? repo.track(membership.trackId) : undefined;
@@ -429,7 +429,7 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
 }
 
 function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: boolean) => void }) {
-  const groups = useGroups()!;
+  const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
@@ -476,7 +476,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
 
   const invite = () =>
     run(async () => {
-      await sync.groupFiles!.share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', inviteText);
+      await sync.requireGroupFiles().share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', inviteText);
       setNotice(t.inviteSent(email.trim()));
       setEmail('');
       setInviteOpen(false);
@@ -500,14 +500,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
 
   const loadPeople = () =>
     run(async () => {
-      setPeople(await sync.groupFiles!.peopleWithAccess(group.driveFileId));
+      setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
     });
 
   const removeAccess = (person: PersonWithAccess) =>
     run(async () => {
       if (!confirm(t.confirmRemoveAccess(person.email))) return;
-      await sync.groupFiles!.unshare(group.driveFileId, person.permissionId);
-      setPeople(await sync.groupFiles!.peopleWithAccess(group.driveFileId));
+      await sync.requireGroupFiles().unshare(group.driveFileId, person.permissionId);
+      setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
       setNotice(t.accessRemoved(person.email));
     });
 
@@ -516,14 +516,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       if (!confirm(owner ? t.confirmLeaveOwner : t.confirmLeave)) return;
       const { withdrawn } = await groups.leaveGroup(group.id);
       // A member also gives up access to the file itself; harmless if it fails. An owner cannot.
-      if (!owner && sync.accountId) await sync.groupFiles!.unshare(group.driveFileId, sync.accountId).catch(() => {});
+      if (!owner && sync.accountId) await sync.requireGroupFiles().unshare(group.driveFileId, sync.accountId).catch(() => {});
       onLeft(withdrawn);
     });
 
   const remove = () =>
     run(async () => {
       if (!confirm(t.confirmDeleteGroup)) return;
-      await sync.groupFiles!.remove(group.driveFileId);
+      await sync.requireGroupFiles().remove(group.driveFileId);
       await groups.forgetGroup(group.id);
     });
 
