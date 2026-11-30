@@ -22,7 +22,6 @@ import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 import { WeekdayPicker } from './WeekdayPicker';
 
-/** Consecutive assigned sessions completed, counting back from today (today may still be open). */
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
 function isSefaria(url: string): boolean {
   let host: string;
@@ -36,6 +35,7 @@ function isSefaria(url: string): boolean {
 
 const HEBREW_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] as const;
 
+/** Consecutive assigned sessions completed, counting back from today (today may still be open). */
 function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
   let n = 0;
   for (let i = 0; i < 730; i++) {

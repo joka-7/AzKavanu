@@ -59,7 +59,8 @@ interface Draft {
   timeStart: string;
   timeEnd: string;
   remindAtStart: boolean;
-  extraLinks: { label: string; urlTemplate: string }[];
+  /** `key` exists only in the form, to keep each row's identity while rows are removed. */
+  extraLinks: { key: string; label: string; urlTemplate: string }[];
   reminders: ReminderRule[];
 }
 
@@ -107,7 +108,7 @@ function toDraft(t: StudyTrack): Draft {
     d.timeEnd = t.time.end ?? '';
     d.remindAtStart = t.reminders.some((r) => r.id === AT_START);
   }
-  d.extraLinks = t.extraLinks ?? [];
+  d.extraLinks = (t.extraLinks ?? []).map((l) => ({ ...l, key: crypto.randomUUID() }));
   d.notes = t.notes ?? '';
   d.builtinLink = t.link.provider === 'builtin';
   d.urlTemplate = t.link.provider === 'template' ? t.link.urlTemplate : '';
@@ -638,7 +639,7 @@ export function TracksView() {
         <fieldset className="field">
           <legend>{t.extraLinks}</legend>
           {draft.extraLinks.map((l, i) => (
-            <div className="extra-link" key={i}>
+            <div className="extra-link" key={l.key}>
               <input
                 value={l.label}
                 maxLength={40}
@@ -662,7 +663,7 @@ export function TracksView() {
             </div>
           ))}
           {draft.extraLinks.length < 5 && (
-            <button type="button" className="btn" onClick={() => set({ extraLinks: [...draft.extraLinks, { label: '', urlTemplate: '' }] })}>
+            <button type="button" className="btn" onClick={() => set({ extraLinks: [...draft.extraLinks, { key: crypto.randomUUID(), label: '', urlTemplate: '' }] })}>
               {t.addLink}
             </button>
           )}
