@@ -334,8 +334,9 @@ describe('shared-progress groups made before entries were signed', () => {
     content.records[`member:${memberId}`].hlc = formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil');
     await files.update(fileId, content);
     await dana.groups.sync();
-    expect(dana.groups.groups()[0]!.error).toMatch(/invalid timestamps/);
-    await files.update(fileId, healed);
+    // A stamp too far ahead is left out, not trusted and not fatal: the section is put back.
+    expect(dana.groups.groups()[0]!.error).toBeUndefined();
+    expect(((await files.download(fileId)) as any).records[`member:${memberId}`].recent).toEqual({ '2026-11-11': true });
 
     // Wholesale wipe of members: restored from the cached copy.
     await files.update(fileId, { schemaVersion: 1, records: { meta: healed.records.meta } });
@@ -437,6 +438,19 @@ describe('signed shared-progress groups', () => {
     await dana.groups.sync();
     expect(dana.groups.groups()[0]!.error).toBeUndefined();
     expect(eliRow(dana)).toBeDefined();
+  });
+
+  it('drops a member\'s own validly signed far-future section instead of failing the whole group', async () => {
+    const { dana, eli, groupId, eliId, read, write, eliKey } = await trio();
+    const content = await read();
+    const future = { ...content.records[eliKey], displayName: 'Evil', hlc: formatHlc(Date.now() + 10 * 86_400_000, 0, 'evil') };
+    future.sig = await new WebCryptoSigner(eli.store).sign(eliId, recordMessage(groupId, eliKey, future));
+    content.records[eliKey] = future;
+    await write(content);
+
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.error).toBeUndefined();
+    expect(eliRow(dana)!.displayName).toBe('Eli');
   });
 
   it('reports a missing key instead of overwriting the member\'s section', async () => {

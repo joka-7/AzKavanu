@@ -515,17 +515,21 @@ export class GroupManager {
 
   /**
    * Stamps in a shared file come from other people. One far in the future would
-   * win every merge forever, so refuse it; otherwise advance our clock past it
-   * so that our own next write sorts later.
+   * win every merge forever, so leave that record out (the merge keeps our copy);
+   * otherwise advance our clock past it so that our own next write sorts later.
+   * Dropping rather than failing matters: a member can sign their own section with
+   * any stamp, and must not be able to stop everyone else's sync that way.
    */
   private admit(doc: GroupDoc): GroupDoc {
     const limit = Date.now() + 86_400_000;
-    for (const rec of Object.values(doc.records)) {
+    const records: Record<string, GroupRecord> = {};
+    for (const [key, rec] of Object.entries(doc.records)) {
       const { ms } = parseHlc(rec.hlc);
-      if (!Number.isFinite(ms) || ms > limit) throw new Error('Group file contains invalid timestamps');
+      if (!Number.isFinite(ms) || ms > limit) continue;
       this.repo.clock.observe(rec.hlc);
+      records[key] = rec;
     }
-    return doc;
+    return { ...doc, records };
   }
 
   private projection(displayName: string, trackId: string): Omit<GroupMember, 'hlc'> & { hlc: string } {
