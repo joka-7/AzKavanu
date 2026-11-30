@@ -120,7 +120,37 @@ deleting; deleting moves the file to the owner's Drive trash (`GoogleGroupFiles.
 record whose stamp is more than a day ahead is left out of the merge (`admit`), like a record
 whose signature fails, so one member cannot stop the others' sync. The owner's People with
 access list (`GoogleGroupFiles.peopleWithAccess`, `unshare`) shows and removes the named
-accounts on the file. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+accounts on the file.
+
+Signed groups at file version 4 add three optional fields to the owner-signed `meta` record:
+
+| Field | Written by | Meaning |
+|---|---|---|
+| `admitted` | owner (`createGroup`, `approveMember`, or on sync for an older limited group) | Member place → public key approved. In a group with `maxMembers`, only these sections count against the limit and are shown to others (`counts`); the rest appear to the owner as `GroupView.pending` and to themselves as `awaitingApproval`. Also pins each approved member's key |
+| `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer` until it is signed) | The member offered the group, their key, and `at`, the offer's stamp. Nothing is signed for them at this point |
+| `successor.link` | owner's app, on sync | Added once the chosen member's own signed section carries `takeOver: <at>`, accepting this very offer (`acceptOwnership`): the owner's signature over `chainMessage(group, index, key)`. From then on the offer cannot be withdrawn |
+| `chain` | new owner's app, on sync | Every owner's key from the first, each later one with the previous owner's `link`. The record is then signed by the new owner, and `pub` is the last key in the chain |
+
+A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned
+key to its own (`chainLeads`), each step verified. Since an owner signs a step only after the member
+accepted, a withdrawn offer leaves nothing usable behind, and members offline through several
+handovers, or holding an invitation that names an earlier owner (`peek`), follow the chain.
+Every member's sync re-pins `Membership.ownerKey` to the record's key and sets `role` to `owner`
+only on the device that holds it; rejoining after a handover checks the old pin the same way. The
+handover completes only when the owner's app syncs after the acceptance. Group files are
+validated with `parseGroupDoc` before every upload of a new group record, and a device signs a
+group record only under the key that record names, so a device that has just lost the group does
+not keep writing as its owner. The Drive file stays in the first owner's Drive; only they can
+delete it.
+
+What the chain cannot prevent, with no server to keep order: a former owner still holds a key the
+chain vouches for, and could sign a second handover from their place in it, or write a record that
+stops at themselves. Members pinned to the newest owner reject both, since their pin is not in that
+branch; members still pinned to an earlier owner (offline through the later handovers, or joining
+with an old invitation) could follow such a branch until they see the newest owner's record, and if
+the former owner keeps writing, the two sides can stay split. Owners are people the group already
+trusts, so this is accepted rather than designed away; a group can be recreated by its owner
+(`restoreGroup('recreate')`) with a new invitation if it happens. At most 20 owners fit the chain. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
 `GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
 (anyone with the link, or `null` to stop).
 
@@ -267,5 +297,8 @@ at load, which is skipped with a console warning so the app still opens.
 sync cycle with several devices sharing one `MemoryDrive`, and groups through
 `MemoryGroupFiles`. `apps/web/test` covers the web code that needs no DOM: Drive requests and
 retries (a scripted `fetch` passed as `DriveFetchDeps`), group-file requests, the local-store
-fallback, token sign-out across tabs, invitation links and `describeError`. The React screens
-have no automated tests. Run both with `npm test`.
+fallback, token sign-out across tabs, invitation links and `describeError`. Screen tests
+(`*.test.tsx`, React Testing Library in happy-dom, opted in per file with a
+`@vitest-environment happy-dom` docblock) render `App`, `StartupError`, `TracksView` and
+`SettingsView` over a real `Repository` in memory (`test/services.tsx`). Run both packages with
+`npm test`.

@@ -1,0 +1,104 @@
+// @vitest-environment happy-dom
+import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SyncController } from '../../src/services';
+import { GroupsView } from '../../src/views/GroupsView';
+import { renderWith, testServices } from '../services';
+
+const TODAY = '2026-11-12';
+const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
+
+/** Drive connected with group access, and groups kept in memory instead of Drive. */
+class ConnectedSync extends SyncController {
+  override get connected(): boolean {
+    return true;
+  }
+  override hasGroupAccess(): boolean {
+    return true;
+  }
+}
+
+async function person(name: string, files: MemoryGroupFiles) {
+  const store = new MemoryStore();
+  const repo = new Repository(store, `dev_${name}`);
+  await repo.load();
+  await repo.setSetting('displayName', name);
+  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
+  return { repo, store, groups };
+}
+
+async function show(p: Awaited<ReturnType<typeof person>>) {
+  const sync = new ConnectedSync(p.repo, p.store, null);
+  sync.groups = p.groups;
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
+}
+
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+
+describe('GroupsView', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('lets the owner of a limited group approve a member who is waiting', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Small', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, maxMembers: 3 });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+
+    await show(dana);
+    expect(screen.getByText('Waiting for your approval')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve: Eli' }));
+    await settle();
+
+    expect(screen.getByText('Eli is now a member.')).toBeTruthy();
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
+  });
+
+  it('lets a member accept a group offered to them, and says the owner\'s app finishes it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    await dana.groups.offerOwnership(id, eli.repo.memberships()[id]!.memberId);
+    await eli.groups.sync();
+
+    await show(eli);
+    fireEvent.click(screen.getByRole('button', { name: 'Accept ownership' }));
+    await settle();
+
+    expect(screen.getByText("Accepted. You become the owner once the owner's app has signed the handover.")).toBeTruthy();
+    expect(screen.getByText("You accepted. You become the owner once the owner's app has synced and signed the handover.")).toBeTruthy();
+    // The owner's app signs it on its next sync, and the member takes over on theirs.
+    await dana.groups.sync();
+    await eli.groups.sync();
+    expect(eli.repo.memberships()[id]!.role).toBe('owner');
+  });
+
+  it('asks the owner to confirm before offering the group, and shows the offer', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    // The page's own confirm dialog, which the simulated browser does not have.
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Hand over ownership' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'New owner' }), { target: { value: eli.repo.memberships()[id]!.memberId } });
+    fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
+    await settle();
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(screen.getByText('Offered to Eli. They become the owner when they accept.')).toBeTruthy();
+  });
+});

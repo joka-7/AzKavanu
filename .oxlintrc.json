@@ -44,7 +44,8 @@
   "overrides": [
     {
       "files": [
-        "**/test/**/*.ts"
+        "**/test/**/*.ts",
+        "**/test/**/*.tsx"
       ],
       "rules": {
         "typescript/no-non-null-assertion": "off",
