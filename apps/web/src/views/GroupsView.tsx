@@ -445,8 +445,10 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  /** Owner: the one Invite panel, holding the link and, for a closed group, the accounts added. */
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
+  /** Owner: handing over, repairing the file, deleting. */
+  const [moreOpen, setMoreOpen] = useState(false);
   /** Owner only: the named accounts the file is shared with; null while the list is closed. */
   const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
   const [handOverOpen, setHandOverOpen] = useState(false);
@@ -457,18 +459,9 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link);
-  // Email invitations matter wherever the link alone does not open the file: a link-open group needs none.
-  const emailInvites = group.access !== 'link';
-  const accessNote =
-    group.access === 'link'
-      ? group.mode === 'progress'
-        ? t.accessNoteLinkEdit
-        : t.accessNoteLink
-      : group.mode === 'progress'
-        ? t.accessNoteInvited
-        : group.access === 'accounts'
-          ? t.accessNoteAccounts
-          : null;
+  // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
+  const closed = group.access !== 'link';
+  const accessWarning = group.access === 'link' && group.mode === 'progress' ? t.accessNoteLinkEdit : null;
   const dayFmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {
@@ -489,8 +482,15 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       await sync.requireGroupFiles().share(group.driveFileId, email.trim(), group.mode === 'schedule' ? 'reader' : 'writer', inviteText);
       setNotice(t.inviteSent(email.trim()));
       setEmail('');
-      setInviteOpen(false);
+      setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
     });
+
+  const toggleInvite = () => {
+    const opening = !inviteOpen;
+    setInviteOpen(opening);
+    setMoreOpen(false);
+    if (opening && closed) void loadPeople();
+  };
 
   const restore = (how: 'overwrite' | 'recreate') =>
     run(async () => {
@@ -503,7 +503,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         throw err;
       }
       setRestoreFailed(false);
-      if (how === 'recreate') setShareOpen(true);
+      if (how === 'recreate') setInviteOpen(true);
       // The invited addresses are not kept, so a new file is shared only with a link-open group's link.
       setNotice(how === 'overwrite' ? t.restored : group.access === 'link' ? t.restoredNew : t.restoredNewReinvite);
     });
@@ -584,7 +584,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
         {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
-        {owner && accessNote && <p className="muted small">{accessNote}</p>}
+        {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
       {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
@@ -678,33 +678,47 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       </div>
       )}
 
-      {owner && inviteOpen && emailInvites && (
-        <form
-          className="invite-panel"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void invite();
-          }}
-        >
-          <p className="muted small">{group.mode === 'schedule' ? t.inviteHelpSchedule : t.inviteHelpProgress}</p>
-          <div className="invite">
-            <input
-              type="email"
-              required
-              dir="ltr"
-              placeholder={t.inviteEmail}
-              aria-label={t.inviteEmail}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <button className="btn primary" disabled={busy}>
-              {t.invite}
-            </button>
-          </div>
-        </form>
-      )}
-      {owner && shareOpen && (
+      {owner && inviteOpen && (
         <div className="invite-panel">
+          <p className="muted small">{closed ? t.inviteClosedSteps : t.inviteOpenLink}</p>
+          {closed && (
+            <form
+              className="invite"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void invite();
+              }}
+            >
+              <input
+                type="email"
+                required
+                dir="ltr"
+                placeholder={t.inviteEmail}
+                aria-label={t.inviteEmail}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <button className="btn primary" disabled={busy}>
+                {t.addPerson}
+              </button>
+            </form>
+          )}
+          {closed && people && people.length > 0 && (
+            <>
+              <h3 className="section-label">{t.addedPeople}</h3>
+              <ul className="access-list">
+                {people.map((p) => (
+                  <li key={p.permissionId}>
+                    <span dir="ltr">{p.email}</span>
+                    <button className="btn danger" disabled={busy} onClick={() => void removeAccess(p)} aria-label={`${t.removeAccess}: ${p.email}`}>
+                      {t.removeAccess}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <h3 className="section-label">{t.sendLink}</h3>
           <div className="session-links">
             {canShare && (
               <button
@@ -735,23 +749,23 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           <input readOnly dir="ltr" aria-label={t.linkField} value={link} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
-      {owner && people && (
+      {owner && moreOpen && (
         <div className="invite-panel">
-          {people.length === 0 ? (
-            <p className="muted small">{t.noPeopleWithAccess}</p>
-          ) : (
-            <ul className="access-list">
-              {people.map((p) => (
-                <li key={p.permissionId}>
-                  <span dir="ltr">{p.email}</span>
-                  <span className="muted small">{p.role === 'writer' ? t.roleWriter : t.roleReader}</span>
-                  <button className="btn danger" disabled={busy} onClick={() => void removeAccess(p)} aria-label={`${t.removeAccess}: ${p.email}`}>
-                    {t.removeAccess}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {group.signed && others.length > 0 && !group.successor && (
+            <button className="session-link" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
+              {t.handOver}
+            </button>
           )}
+          <p className="muted small">{t.restoreHint}</p>
+          <button className="session-link" disabled={busy} onClick={() => void restore(restoreFailed ? 'recreate' : 'overwrite')}>
+            {restoreFailed ? t.recreateFile : t.restoreFile}
+          </button>
+          <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
+            {t.leaveGroup}
+          </button>
+          <button className="session-link danger" disabled={busy} onClick={() => void remove()}>
+            {t.deleteGroup}
+          </button>
         </div>
       )}
       {owner && handOverOpen && (
@@ -784,28 +798,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
 
       <div className="group-actions">
         {owner && (
-          <>
-            <button className="session-link" aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}>
-              {t.shareLink}
-            </button>
-            {emailInvites && (
-              <button className="session-link" aria-expanded={inviteOpen} onClick={() => setInviteOpen(!inviteOpen)}>
-                {t.inviteByEmail}
-              </button>
-            )}
-            <button className="session-link" aria-expanded={people !== null} disabled={busy} onClick={() => (people ? setPeople(null) : void loadPeople())}>
-              {t.peopleWithAccess}
-            </button>
-            {group.signed && others.length > 0 && !group.successor && (
-              <button className="session-link" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
-                {t.handOver}
-              </button>
-            )}
-          </>
-        )}
-        {owner && (
-          <button className="session-link" disabled={busy} onClick={() => void restore(restoreFailed ? 'recreate' : 'overwrite')}>
-            {restoreFailed ? t.recreateFile : t.restoreFile}
+          <button className="session-link" aria-expanded={inviteOpen} onClick={toggleInvite}>
+            {t.invitePeople}
           </button>
         )}
         {myTrack && (
@@ -813,12 +807,20 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
             {t.addToCalendarBtn}
           </button>
         )}
-        <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
-          {t.leaveGroup}
-        </button>
-        {owner && (
-          <button className="session-link danger" disabled={busy} onClick={() => void remove()}>
-            {t.deleteGroup}
+        {owner ? (
+          <button
+            className="session-link"
+            aria-expanded={moreOpen}
+            onClick={() => {
+              setMoreOpen(!moreOpen);
+              setInviteOpen(false);
+            }}
+          >
+            {t.groupMore}
+          </button>
+        ) : (
+          <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
+            {t.leaveGroup}
           </button>
         )}
       </div>
