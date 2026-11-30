@@ -1,11 +1,13 @@
 import { parseDoneHash } from '@kavanu/core';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { parseJoinHash } from './joinLink';
-import { GroupsView } from './views/GroupsView';
 import { CalendarView } from './views/CalendarView';
-import { SettingsView } from './views/SettingsView';
-import { TracksView } from './views/TracksView';
+
+// The calendar is what opens; the other screens load when first visited, which keeps the first download small.
+const TracksView = lazy(() => import('./views/TracksView').then((m) => ({ default: m.TracksView })));
+const GroupsView = lazy(() => import('./views/GroupsView').then((m) => ({ default: m.GroupsView })));
+const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
 
 type Tab = 'calendar' | 'tracks' | 'groups' | 'settings';
 
@@ -124,6 +126,7 @@ export function App() {
         </p>
       )}
       <main className="main">
+        <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         {tab === 'calendar' && <CalendarView onAddTrack={() => setTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
         {tab === 'groups' && (
@@ -137,6 +140,7 @@ export function App() {
           />
         )}
         {tab === 'settings' && <SettingsView />}
+        </Suspense>
       </main>
     </div>
   );
