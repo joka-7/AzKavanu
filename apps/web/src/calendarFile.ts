@@ -10,18 +10,10 @@ import {
   type Repository,
   type StudyTrack,
 } from '@kavanu/core';
+import { saveFile } from './download';
 
 function save(text: string, name: string): void {
-  const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  // Attached to the page: some browsers ignore the file name of a detached link.
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveFile(text, name, 'text/calendar;charset=utf-8');
 }
 
 /** Some browsers discard a file name made only of non-Latin letters, so keep the name ASCII. */

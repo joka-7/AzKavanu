@@ -1,6 +1,7 @@
 import { APP_BASE, defaultsForLanguage } from '@kavanu/core';
 import { useEffect, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
+import { saveFile } from '../download';
 import type { Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
@@ -66,12 +67,7 @@ export function SettingsView() {
   const docErrors = status.state === 'synced' ? status.report.errors : [];
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify(repo.exportAll(), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `kavanu-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveFile(JSON.stringify(repo.exportAll(), null, 2), `kavanu-export-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
   };
 
   const deleteLocal = async () => {
