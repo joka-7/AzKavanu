@@ -534,6 +534,15 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       setNotice(t.ownershipAccepted);
     });
 
+  const upgrade = () =>
+    run(async () => {
+      if (!confirm(t.confirmUpgrade)) return;
+      await groups.upgradeGroup(group.id);
+      setMoreOpen(false);
+      setInviteOpen(true);
+      setNotice(t.upgraded);
+    });
+
   const loadPeople = () =>
     run(async () => {
       setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
@@ -751,6 +760,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       )}
       {owner && moreOpen && (
         <div className="invite-panel">
+          {group.mode === 'progress' && !group.signed && (
+            <>
+              <p className="muted small">{t.upgradeHint}</p>
+              <button className="session-link" disabled={busy} onClick={() => void upgrade()}>
+                {t.upgradeGroup}
+              </button>
+            </>
+          )}
           {group.signed && others.length > 0 && !group.successor && (
             <button className="session-link" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
               {t.handOver}

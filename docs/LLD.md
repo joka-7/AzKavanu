@@ -122,6 +122,14 @@ whose signature fails, so one member cannot stop the others' sync. The owner's P
 access list (`GoogleGroupFiles.peopleWithAccess`, `unshare`) shows and removes the named
 accounts on the file.
 
+A shared-progress group made before signing (file version 1) can be signed by its owner
+(`upgradeGroup`): the owner's app rewrites the file at version 4 from its own copy, with the group
+record and the owner's section signed under the owner's key, and returns that key for a new
+invitation link. A member's app that knew the group as unsigned and has no owner key refuses the
+signed file (`GroupUpgradedError`) rather than trusting the first signature it sees, since any
+member could have written it; opening the owner's link pins the key, and the member continues in
+the same section, now signed. A limited group then waits for the owner to approve each member again.
+
 Signed groups at file version 4 add three optional fields to the owner-signed `meta` record:
 
 | Field | Written by | Meaning |
