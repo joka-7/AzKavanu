@@ -303,7 +303,7 @@ AzKavanu/
 ├── packages/
 │   └── core/                                     # Platform-free TypeScript: model, schedules, merge, sync, groups, reminders
 │       ├── src/
-│       │   ├── apps.ts                           # Addresses of Shas Radar, Ot va-Ot and Helech va-Ruach, and which studies open in each
+│       │   ├── apps.ts                           # Addresses of Shas Radar, Ot va-Ot and Helech va-Ruach, and which studies open…
 │       │   ├── calendarEvent.ts                  # Calendar events for a study: repeat rules, end conditions, Google Calendar…
 │       │   ├── crdt.ts                           # Per-record last-writer-wins merge of record documents
 │       │   ├── curricula.ts                      # Ordered unit lists: Talmud by daf, Mishnah by mishna

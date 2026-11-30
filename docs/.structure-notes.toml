@@ -50,7 +50,7 @@
 "apps/web/src/views/GroupsView.tsx" = "Create, join, invite to and leave study groups"
 "apps/web/src/views/SettingsView.tsx" = "Language, Drive connection, reminders, export and reset"
 "packages/core" = "Platform-free TypeScript: model, schedules, merge, sync, groups, reminders"
-"packages/core/src/apps.ts" = "Addresses of Shas Radar and Ot va-Ot, and which studies open in each"
+"packages/core/src/apps.ts" = "Addresses of Shas Radar, Ot va-Ot and Helech va-Ruach, and which studies open in each"
 "packages/core/src/calendarEvent.ts" = "Calendar events for a study: repeat rules, end conditions, Google Calendar links"
 "packages/core/src/ics.ts" = "iCalendar (.ics) text: escaping, line folding, events"
 "packages/core/src/crdt.ts" = "Per-record last-writer-wins merge of record documents"
