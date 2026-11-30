@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RecordDoc } from './crdt';
+import type { RecordDoc, Stamped } from './crdt';
 
 export const SCHEMA_VERSION = 1;
 /**
@@ -249,10 +249,10 @@ export class SchemaTooNewError extends Error {
 }
 
 /** Validate untrusted JSON (from Drive or disk) as a document of the kind implied by its name. */
-export function parseDoc(name: string, raw: unknown): RecordDoc<any> {
+export function parseDoc(name: string, raw: unknown): RecordDoc<Stamped> {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError(name, version);
-  return schemas[kind].parse(raw) as RecordDoc<any>;
+  return schemas[kind].parse(raw) as RecordDoc<Stamped>;
 }

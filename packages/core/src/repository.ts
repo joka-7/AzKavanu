@@ -34,7 +34,7 @@ export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?
  * reconciles it with Drive in the background.
  */
 export class Repository {
-  private docs = new Map<string, RecordDoc<any>>();
+  private docs = new Map<string, RecordDoc<Stamped>>();
   private dirty = new Set<string>();
   private listeners = new Set<() => void>();
   private revision = 0;
@@ -88,7 +88,7 @@ export class Repository {
   }
 
   progress(trackId: string, date: ISODate): ProgressRecord | undefined {
-    return this.docs.get(progressDocName(yearOf(date)))?.records[progressKey(trackId, date)];
+    return this.docs.get(progressDocName(yearOf(date)))?.records[progressKey(trackId, date)] as ProgressRecord | undefined;
   }
 
   isDone = (trackId: string, date: ISODate): boolean => this.progress(trackId, date)?.done === true;
@@ -262,7 +262,7 @@ export class Repository {
     return [...this.docs.keys()];
   }
 
-  getDoc(name: string): RecordDoc<any> {
+  getDoc(name: string): RecordDoc<Stamped> {
     return this.docs.get(name) ?? emptyDoc(SCHEMA_VERSION);
   }
 
@@ -278,7 +278,7 @@ export class Repository {
   }
 
   /** Replace a document with the result of merging in remote state. */
-  async applyMerged(name: string, doc: RecordDoc<any>): Promise<void> {
+  async applyMerged(name: string, doc: RecordDoc<Stamped>): Promise<void> {
     this.observe(doc);
     this.docs.set(name, doc);
     await this.store.set(DOC_PREFIX + name, doc);
@@ -286,7 +286,7 @@ export class Repository {
   }
 
   /** Everything, for user-initiated export. */
-  exportAll(): Record<string, RecordDoc<any>> {
+  exportAll(): Record<string, RecordDoc<Stamped>> {
     return Object.fromEntries(this.docs);
   }
 
