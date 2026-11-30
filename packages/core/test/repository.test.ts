@@ -54,3 +54,14 @@ describe('Repository.importAll', () => {
     expect(into.exportAll()).toEqual(before);
   });
 });
+
+describe('Repository.setSessionLink', () => {
+  it('refuses a link whose stored form would exceed the schema limit', async () => {
+    const r = await repo('a');
+    const track = await r.saveTrack(daf);
+    // 400 Hebrew letters become 2400 characters once percent-encoded.
+    await expect(r.setSessionLink(track.id, '2026-11-11', `https://example.org/${'א'.repeat(400)}`)).rejects.toThrow();
+    await r.setSessionLink(track.id, '2026-11-11', 'https://example.org/ok');
+    expect(r.progress(track.id, '2026-11-11')?.link).toBe('https://example.org/ok');
+  });
+});
