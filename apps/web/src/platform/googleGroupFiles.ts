@@ -1,5 +1,5 @@
 import type { GroupFilePort, GroupRole } from '@kavanu/core';
-import { API, DriveHttpError, UPLOAD, driveFetch, multipartBody } from './googleDrive';
+import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, type DriveFetchDeps } from './googleDrive';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const FOLDER_NAME = 'Kavanu';
@@ -11,10 +11,13 @@ const FOLDER_NAME = 'Kavanu';
 export class GoogleGroupFiles implements GroupFilePort {
   private folderId: string | null = null;
 
-  constructor(private readonly getToken: () => Promise<string>) {}
+  constructor(
+    private readonly getToken: () => Promise<string>,
+    private readonly deps: DriveFetchDeps = defaultDeps,
+  ) {}
 
   private call(url: string, init: RequestInit = {}): Promise<Response> {
-    return driveFetch(this.getToken, url, init);
+    return driveFetch(this.getToken, url, init, this.deps);
   }
 
   private async folder(): Promise<string> {
@@ -94,7 +97,12 @@ export class GoogleGroupFiles implements GroupFilePort {
     });
   }
 
+  /** To the owner's Drive trash, not gone for good: a mistaken delete can be undone there for 30 days. */
   async remove(id: string): Promise<void> {
-    await this.call(`${API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await this.call(`${API}/files/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trashed: true }),
+    });
   }
 }

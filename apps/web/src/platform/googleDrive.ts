@@ -37,7 +37,7 @@ export interface DriveFetchDeps {
   readonly timeoutMs: number;
 }
 
-const defaultDeps: DriveFetchDeps = {
+export const defaultDeps: DriveFetchDeps = {
   fetch: (input, init) => fetch(input, init),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeoutMs: 30_000,
