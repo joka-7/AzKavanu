@@ -473,7 +473,20 @@ describe('links to the user\'s own apps', () => {
   });
 
   it('has no link for material the apps do not contain', () => {
-    expect(urlsOn('rambam1', '2026-11-11')).toEqual([]);
+    expect(urlsOn('perekYomi', '2026-11-11')).toEqual([]);
+    expect(urlsOn('tanyaYomi', '2026-11-11')).toEqual([]);
+  });
+
+  it('opens the day of a halacha or mussar cycle in the same cycle of Helech va-Ruach', () => {
+    const helech = 'https://helech-va-ruach.onrender.com/#/daily';
+    expect(urlsOn('rambam1', '2026-11-26')).toEqual([`${helech}/rambam-1/2026-11-26`]);
+    expect(urlsOn('rambam3', '2026-11-26')).toEqual([`${helech}/rambam-3/2026-11-26`]);
+    expect(urlsOn('kitzurShulchanAruch', '2026-11-26')).toEqual([`${helech}/kitzur-shulchan-arukh/2026-11-26`]);
+    expect(urlsOn('arukhHaShulchanYomi', '2026-11-26')).toEqual([`${helech}/arukh-hashulchan/2026-11-26`]);
+    expect(urlsOn('shemiratHaLashon', '2026-11-26')).toEqual([`${helech}/shemirat-halashon/2026-11-26`]);
+    expect(urlsOn('chofetzChaim', '2026-11-26')).toEqual([`${helech}/chafetz-chaim/2026-11-26`]);
+    expect(urlsOn('seferHaMitzvot', '2026-11-26')).toEqual([`${helech}/sefer-hamitzvot/2026-11-26`]);
+    expect(urlsOn('dirshuDafHalacha', '2026-11-26')).toEqual([`${helech}/dirshu-daf-halacha/2026-11-26`]);
   });
 
   it('opens the Mishna Yomi chapter in the Talmud app, narrowed to the day\'s mishnayot', () => {
@@ -619,6 +632,9 @@ describe('links to the user\'s own apps', () => {
     );
     expect(resolveAppLinks({ appRef: { kind: 'mishnah', tractate: 'משנה ברכות', chapter: 2 } }, origin)[0]!.url).toBe(
       `https://shas-radar.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/mishnah/${encodeURIComponent('משנה ברכות')}/2`,
+    );
+    expect(resolveAppLinks({ appRef: { kind: 'study', cycle: 'rambam-1', date: '2026-11-28' } }, origin)[0]!.url).toBe(
+      'https://helech-va-ruach.onrender.com/?kavanu=t_a%20b&day=2026-11-28#/daily/rambam-1/2026-11-28',
     );
     expect(parseDoneHash('#done=t_a%20b&day=2026-11-28')).toEqual(origin);
   });
