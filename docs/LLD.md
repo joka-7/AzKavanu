@@ -127,8 +127,8 @@ Signed groups at file version 4 add three optional fields to the owner-signed `m
 | Field | Written by | Meaning |
 |---|---|---|
 | `admitted` | owner (`createGroup`, `approveMember`, or on sync for an older limited group) | Member place → public key approved. In a group with `maxMembers`, only these sections count against the limit and are shown to others (`counts`); the rest appear to the owner as `GroupView.pending` and to themselves as `awaitingApproval`. Also pins each approved member's key |
-| `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer`) | The member offered the group and their key. Nothing is signed for them at this point |
-| `successor.link` | owner's app, on sync | Added once the chosen member's own signed section carries `takeOver: true` (`acceptOwnership`): the owner's signature over `chainMessage(group, index, key)` |
+| `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer` until it is signed) | The member offered the group, their key, and `at`, the offer's stamp. Nothing is signed for them at this point |
+| `successor.link` | owner's app, on sync | Added once the chosen member's own signed section carries `takeOver: <at>`, accepting this very offer (`acceptOwnership`): the owner's signature over `chainMessage(group, index, key)`. From then on the offer cannot be withdrawn |
 | `chain` | new owner's app, on sync | Every owner's key from the first, each later one with the previous owner's `link`. The record is then signed by the new owner, and `pub` is the last key in the chain |
 
 A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned
@@ -138,8 +138,19 @@ handovers, or holding an invitation that names an earlier owner (`peek`), follow
 Every member's sync re-pins `Membership.ownerKey` to the record's key and sets `role` to `owner`
 only on the device that holds it; rejoining after a handover checks the old pin the same way. The
 handover completes only when the owner's app syncs after the acceptance. Group files are
-validated with `parseGroupDoc` before every upload of a new group record. The Drive file stays in
-the first owner's Drive; only they can delete it. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+validated with `parseGroupDoc` before every upload of a new group record, and a device signs a
+group record only under the key that record names, so a device that has just lost the group does
+not keep writing as its owner. The Drive file stays in the first owner's Drive; only they can
+delete it.
+
+What the chain cannot prevent, with no server to keep order: a former owner still holds a key the
+chain vouches for, and could sign a second handover from their place in it, or write a record that
+stops at themselves. Members pinned to the newest owner reject both, since their pin is not in that
+branch; members still pinned to an earlier owner (offline through the later handovers, or joining
+with an old invitation) could follow such a branch until they see the newest owner's record, and if
+the former owner keeps writing, the two sides can stay split. Owners are people the group already
+trusts, so this is accepted rather than designed away; a group can be recreated by its owner
+(`restoreGroup('recreate')`) with a new invitation if it happens. At most 20 owners fit the chain. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
 `GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
 (anyone with the link, or `null` to stop).
 

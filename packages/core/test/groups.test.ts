@@ -810,6 +810,42 @@ describe('handing over ownership', () => {
     }
   });
 
+  it('cannot be withdrawn once the member accepted and the owner\'s app signed it', async () => {
+    const { dana, eli, groupId } = await group();
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await eli.groups.sync();
+    await eli.groups.acceptOwnership(groupId);
+    await expect(dana.groups.withdrawOwnershipOffer(groupId)).rejects.toThrow(/accepted/);
+  });
+
+  it('does not let an old acceptance answer a new offer', async () => {
+    const { files, dana, eli, groupId, fileId } = await group();
+    // Eli's section still says takeOver from an offer that is gone.
+    const content = (await files.download(fileId)) as any;
+    const key = `member:${eli.memberId}`;
+    const { sig: _sig, ...section } = content.records[key];
+    const stale = { ...section, takeOver: formatHlc(Date.now() - 60_000, 0, 'old-offer'), hlc: formatHlc(Date.now(), 5, 'eli') };
+    content.records[key] = { ...stale, sig: await new WebCryptoSigner(eli.store).sign(eli.memberId, recordMessage(groupId, key, stale)) };
+    await files.update(fileId, content);
+
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.successor).toMatchObject({ accepted: false });
+    expect((await files.download(fileId) as any).records.meta.successor.link).toBeUndefined();
+  });
+
+  it('stops acting as owner as soon as a sync shows the group changed hands', async () => {
+    const { dana, eli, noa, groupId } = await group();
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await eli.groups.sync();
+    await eli.groups.acceptOwnership(groupId);
+    await dana.groups.sync();
+    await eli.groups.sync(); // Eli owns the group; Dana's app has not seen it yet
+    await expect(dana.groups.approveMember(groupId, noa.memberId)).rejects.toThrow(/owner/);
+    await noa.groups.sync();
+    expect(noa.groups.groups()[0]!.error).toBeUndefined();
+  });
+
   it('lets a member who left before a handover join again', async () => {
     const { dana, eli, noa, groupId, fileId } = await group();
     await noa.groups.leaveGroup(groupId);

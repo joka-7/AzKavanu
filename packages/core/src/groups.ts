@@ -24,6 +24,8 @@ export const GROUP_WINDOW_DAYS = 60;
 const CACHE_PREFIX = 'group:';
 /** A device-local note that I accepted the owner's offer of a group, published in my section until it completes. */
 const TAKEOVER_PREFIX = 'takeover:';
+/** The schema's limit on the chain of owners. */
+const MAX_OWNERS = 20;
 
 /** The slice of Drive needed for shared group files (visible files, not the app-data folder). */
 export interface GroupFilePort {
@@ -162,7 +164,7 @@ function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): b
   if (!a || a.kind !== 'member') return false;
   const { hlc: _hlc, ...rest } = a;
   const norm = (m: Omit<GroupMember, 'hlc'>) =>
-    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver === true]);
+    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null]);
   return norm(rest) === norm(b);
 }
 
@@ -237,8 +239,8 @@ export class GroupManager {
   private cache = new Map<string, CachedGroup>();
   /** The errors behind the cached messages; kept in memory, since an error object does not survive storage. */
   private failures = new Map<string, unknown>();
-  /** Groups whose owner's offer I accepted on this device, until the handover completes. */
-  private takeovers = new Set<string>();
+  /** Groups whose owner's offer I accepted on this device, with the offer's stamp, until the handover completes. */
+  private takeovers = new Map<string, string>();
   private listeners = new Set<() => void>();
   private revision = 0;
   private inFlight: Promise<void> | null = null;
@@ -253,7 +255,10 @@ export class GroupManager {
 
   async load(): Promise<void> {
     for (const key of await this.store.keys()) {
-      if (key.startsWith(TAKEOVER_PREFIX)) this.takeovers.add(key.slice(TAKEOVER_PREFIX.length));
+      if (key.startsWith(TAKEOVER_PREFIX)) {
+        const at = await this.store.get<unknown>(key);
+        if (typeof at === 'string') this.takeovers.set(key.slice(TAKEOVER_PREFIX.length), at);
+      }
       if (!key.startsWith(CACHE_PREFIX)) continue;
       const cached = await this.store.get<CachedGroup>(key);
       try {
@@ -310,7 +315,7 @@ export class GroupManager {
               memberId: meta.successor.key.slice('member:'.length),
               displayName: heir.displayName,
               isMe: meta.successor.key === memberKey(m.memberId),
-              accepted: heir.takeOver === true || this.takeovers.has(id),
+              accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
             }
           : undefined;
       out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
@@ -412,9 +417,11 @@ export class GroupManager {
     // A copy of the file with the same signed records would otherwise take a member away from the real group.
     if (rejoining && existing.driveFileId !== input.fileId && !input.switchFile) throw new GroupFileChangedError();
     // The owner this group was joined with must lead to this file's owner, directly or through handovers.
-    if (existing?.ownerKey !== undefined && existing.ownerKey !== info.ownerKey) await this.peek(input.fileId, existing.ownerKey).catch(() => {
-      throw new GroupKeyMismatchError('membership');
-    });
+    if (existing?.ownerKey !== undefined && existing.ownerKey !== info.ownerKey) {
+      await this.peek(input.fileId, existing.ownerKey).catch((err: unknown) => {
+        throw err instanceof GroupKeyMismatchError ? new GroupKeyMismatchError('membership') : err;
+      });
+    }
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
     const trackId = input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
@@ -504,7 +511,7 @@ export class GroupManager {
     }
 
     const displayName = this.repo.setting<string>('displayName', '') || 'Member';
-    const mine = this.projection(displayName, m.trackId, id);
+    let mine = this.projection(displayName, m.trackId, id);
     const key = memberKey(m.memberId);
     if (cached && !isSchedule(cached.doc) && cached.version === version && sameContent(cached.doc.records[key], mine) && (await this.ownsSection(cached.doc, m.memberId))) {
       if (cached.error) await this.setCache(id, { doc: cached.doc, version });
@@ -548,6 +555,8 @@ export class GroupManager {
     }
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
+    // Projected again: the handover step may have settled my acceptance.
+    mine = this.projection(displayName, m.trackId, id);
     const existing = doc.records[key];
     const pub = signed ? await this.ownKey(id, doc, version, m.memberId) : undefined;
     if (!sameContent(existing, mine) || (signed && (existing as GroupMember | undefined)?.pub !== pub)) {
@@ -637,10 +646,14 @@ export class GroupManager {
 
   /** My membership in a signed group I own, with a fresh copy of its file. */
   private async owned(groupId: string): Promise<{ m: Membership; doc: GroupDoc; meta: GroupMeta }> {
+    const before = this.repo.memberships()[groupId];
+    if (!before || before.left) throw new Error('Not a member of this group');
+    if (before.role !== 'owner') throw new Error('Only the owner can do this');
+    const fresh = await this.freshSigned(groupId, before);
+    // The sync may have shown that the group changed hands.
     const m = this.repo.memberships()[groupId];
-    if (!m || m.left) throw new Error('Not a member of this group');
-    if (m.role !== 'owner') throw new Error('Only the owner can do this');
-    return { m, ...(await this.freshSigned(groupId, m)) };
+    if (!m || m.role !== 'owner' || fresh.meta.pub !== m.ownerKey) throw new Error('Only the owner can do this');
+    return { m, ...fresh };
   }
 
   private async freshSigned(groupId: string, m: Membership): Promise<{ doc: GroupDoc; meta: GroupMeta }> {
@@ -654,6 +667,7 @@ export class GroupManager {
   /** Sign a new group record with my key and write it, at the version that understands its fields. */
   private async writeMeta(groupId: string, m: Membership, doc: GroupDoc, meta: GroupMeta): Promise<void> {
     const { sig: _sig, ...unsigned } = meta;
+    if (unsigned.pub !== (await this.signer.existingPublicKey(m.memberId))) throw new Error('Only the owner can do this');
     const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.repo.clock.tick() });
     // Validated before upload: a file this app cannot read back would lock every member out.
     const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, GROUP_SCHEMA_VERSION), records: { ...doc.records, meta: next } });
@@ -681,11 +695,14 @@ export class GroupManager {
     const key = memberKey(memberId);
     const rec = doc.records[key];
     if (memberId === m.memberId || rec?.kind !== 'member' || rec.left || rec.pub === undefined || !counts(meta, key, rec)) throw new Error('Choose another member of this group');
-    await this.writeMeta(groupId, m, doc, { ...meta, successor: { key, pub: rec.pub } });
+    if (owners(meta).length >= MAX_OWNERS) throw new Error('This group has changed hands too many times to hand over again');
+    await this.writeMeta(groupId, m, doc, { ...meta, successor: { key, pub: rec.pub, at: this.repo.clock.tick() } });
   }
 
   async withdrawOwnershipOffer(groupId: string): Promise<void> {
     const { m, doc, meta } = await this.owned(groupId);
+    // Once signed the link is in the file for the member to use: too late to take back.
+    if (meta.successor?.link !== undefined) throw new Error('The member already accepted, and the handover is signed');
     const { successor: _successor, ...rest } = meta;
     await this.writeMeta(groupId, m, doc, rest);
   }
@@ -697,8 +714,8 @@ export class GroupManager {
     const { meta } = await this.freshSigned(groupId, m);
     const offer = meta.successor;
     if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== (await this.signer.existingPublicKey(m.memberId))) throw new Error('This group was not offered to you');
-    this.takeovers.add(groupId);
-    await this.store.set(TAKEOVER_PREFIX + groupId, true);
+    this.takeovers.set(groupId, offer.at);
+    await this.store.set(TAKEOVER_PREFIX + groupId, offer.at);
     await this.syncGroup(groupId, m);
   }
 
@@ -714,13 +731,14 @@ export class GroupManager {
   private async handoverStep(groupId: string, m: Membership, doc: GroupDoc, meta: GroupMeta): Promise<GroupMeta | null> {
     const offer = meta.successor;
     const mine = await this.signer.existingPublicKey(m.memberId);
-    if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== mine) await this.forgetTakeover(groupId);
+    if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== mine || this.takeovers.get(groupId) !== offer.at) await this.forgetTakeover(groupId);
     if (!offer || meta.pub === undefined) return null;
     const chain = owners(meta);
     const index = chain.length;
     if (m.role === 'owner' && offer.link === undefined) {
       const section = doc.records[offer.key];
-      if (section?.kind !== 'member' || section.takeOver !== true || section.pub !== offer.pub) return null;
+      // Only an acceptance of this very offer counts, not one left over from an earlier one.
+      if (section?.kind !== 'member' || section.takeOver !== offer.at || section.pub !== offer.pub) return null;
       return { ...meta, successor: { ...offer, link: await this.signer.sign(m.memberId, chainMessage(groupId, index, offer.pub)) } };
     }
     if (offer.key === memberKey(m.memberId) && offer.pub === mine && offer.link !== undefined) {
@@ -791,7 +809,7 @@ export class GroupManager {
       displayName: displayName.trim().slice(0, 60) || 'Member',
       recent,
       left: false,
-      ...(this.takeovers.has(groupId) ? { takeOver: true as const } : {}),
+      ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
       hlc: this.repo.clock.tick(),
     };
   }
