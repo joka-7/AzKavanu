@@ -31,6 +31,10 @@ jobs:
           VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
           VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
       - run: node scripts/check-privacy-page.mjs
+      - name: End-to-end tests (critical paths, desktop and phone)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
       - uses: actions/upload-artifact@v4
         with:
           name: kavanu-web

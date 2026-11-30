@@ -123,7 +123,7 @@ AzKavanu/
 │   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── android.yml                           # On main: build, sign with the permanent key and publish AzKavanu.apk as a…
-│   │   ├── build.yml                             # CI: typecheck, lint, test and build the web app, build an unsigned debug APK,…
+│   │   ├── build.yml                             # CI: typecheck, lint, test, build and end-to-end test the web app, build an…
 │   │   ├── pages.yml                             # Deploys the web build to GitHub Pages on every push to main
 │   │   └── security.yml                          # Gitleaks, npm audit, Trivy and CodeQL
 │   ├── dependabot.yml                            # Weekly updates for npm, Actions, Gradle and the .ai submodule
@@ -143,6 +143,7 @@ AzKavanu/
 │       │   │   │   │   ├── java/
 │       │   │   │   │   │   └── app/
 │       │   │   │   │   │       └── kavanu/
+│       │   │   │   │   │           ├── DeviceCalendarPlugin.java
 │       │   │   │   │   │           └── MainActivity.java
 │       │   │   │   │   ├── res/
 │       │   │   │   │   │   ├── drawable/
@@ -245,6 +246,7 @@ AzKavanu/
 │       │   └── sw-notify.js                      # Service-worker hook: tapping a reminder opens the day's study link
 │       ├── src/
 │       │   ├── platform/
+│       │   │   ├── deviceCalendar.ts             # Opens the phone's calendar app on a filled-in event, through the app's own…
 │       │   │   ├── googleAuth.ts                 # AccessTokenSource contract and the browser's Google Identity Services token…
 │       │   │   ├── googleDrive.ts                # DrivePort over the Drive REST API, confined to the app-data folder
 │       │   │   ├── googleGroupFiles.ts           # Shared group files in the visible Kavanu folder, and their permissions
@@ -253,6 +255,7 @@ AzKavanu/
 │       │   │   ├── nativeGoogleAuth.ts           # Android: Drive tokens from the OS through @joka-07/capacitor-auth
 │       │   │   ├── notifications.ts              # Reminder schedulers: timers in the browser, local notifications on Android
 │       │   │   ├── picker.ts                     # Google Picker: the one explicit grant needed to join someone else's group
+│       │   │   ├── prefs.ts                      # Per-device values in localStorage, held in memory when the browser blocks it
 │       │   │   └── share.ts
 │       │   ├── views/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
@@ -262,6 +265,7 @@ AzKavanu/
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   └── WeekdayPicker.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
+│       │   ├── InstallBanner.tsx                 # On a phone without the app installed: how to install it, or the APK on Android
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
@@ -280,15 +284,19 @@ AzKavanu/
 │       │   │   ├── googleAuth.test.ts
 │       │   │   ├── googleDrive.test.ts
 │       │   │   ├── googleGroupFiles.test.ts
-│       │   │   └── idbStore.test.ts
+│       │   │   ├── idbStore.test.ts
+│       │   │   └── prefs.test.ts
 │       │   ├── views/
+│       │   │   ├── EventPanel.test.tsx
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   └── TracksView.test.tsx
 │       │   ├── App.test.tsx
+│       │   ├── InstallBanner.test.tsx
 │       │   ├── StartupError.test.tsx
 │       │   ├── errors.test.ts
 │       │   ├── joinLink.test.ts
+│       │   ├── services.test.ts
 │       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
@@ -321,6 +329,9 @@ AzKavanu/
 │   ├── HLD.md                                    # High-level design
 │   ├── LLD.md                                    # Low-level design
 │   └── STRUCTURE.md                              # Repository structure
+├── e2e/                                          # Playwright end-to-end tests of the critical paths, desktop and phone
+│   ├── critical-paths.spec.ts
+│   └── tsconfig.json
 ├── packages/
 │   └── core/                                     # Platform-free TypeScript: model, schedules, merge, sync, groups, reminders
 │       ├── src/
@@ -370,6 +381,7 @@ AzKavanu/
 ├── ai-config.local.md                            # Project rules appended to AGENTS.md
 ├── ai-config.toml                                # Which ogen-ai rule fragments, tools and options ai-sync compiles
 ├── package-lock.json
-└── package.json
+├── package.json
+└── playwright.config.ts                          # End-to-end test settings: serves the build with vite preview
 ```
 <!-- END GENERATED TREE -->

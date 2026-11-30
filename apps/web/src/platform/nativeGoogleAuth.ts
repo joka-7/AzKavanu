@@ -42,6 +42,20 @@ export class NativeGoogleAuth implements AccessTokenSource {
     this.token = null;
   }
 
+  renew(): Promise<string> {
+    this.token = null;
+    return this.getAccessToken(true);
+  }
+
+  /** Android renews a granted token by itself, with no gesture needed. */
+  needsRenewal(): boolean {
+    return false;
+  }
+
+  setAccountHint(): void {}
+
+  preload(): void {}
+
   async getAccessToken(interactive: boolean): Promise<string> {
     if (this.token && Date.now() < this.expiresAt - RENEW_MARGIN_MS) return this.token;
     const granted = await this.request(interactive);

@@ -36,7 +36,7 @@ export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?
  * reconciles it with Drive in the background.
  */
 export class Repository {
-  private docs = new Map<string, RecordDoc<Stamped>>();
+  private docs = new Map<string, RecordDoc>();
   private dirty = new Set<string>();
   private listeners = new Set<() => void>();
   private revision = 0;
@@ -144,8 +144,9 @@ export class Repository {
     return rec === undefined ? fallback : (rec.value as T);
   }
 
-  manifestValue<T>(key: string): T | undefined {
-    return (this.docs.get('manifest')?.records[key] as { value: T } | undefined)?.value;
+  /** A manifest value as stored; callers narrow it, since another device may have written it. */
+  manifestValue(key: string): unknown {
+    return (this.docs.get('manifest')?.records[key] as { value: unknown } | undefined)?.value;
   }
 
   /** Group memberships keyed by group id, including ones the user has left. */
@@ -266,7 +267,7 @@ export class Repository {
     return [...this.docs.keys()];
   }
 
-  getDoc(name: string): RecordDoc<Stamped> {
+  getDoc(name: string): RecordDoc {
     return this.docs.get(name) ?? emptyDoc(SCHEMA_VERSION);
   }
 
@@ -282,7 +283,7 @@ export class Repository {
   }
 
   /** Replace a document with the result of merging in remote state. */
-  async applyMerged(name: string, doc: RecordDoc<Stamped>): Promise<void> {
+  async applyMerged(name: string, doc: RecordDoc): Promise<void> {
     this.observe(doc);
     this.docs.set(name, doc);
     await this.store.set(DOC_PREFIX + name, doc);
@@ -290,7 +291,7 @@ export class Repository {
   }
 
   /** Everything, for user-initiated export. */
-  exportAll(): Record<string, RecordDoc<Stamped>> {
+  exportAll(): Record<string, RecordDoc> {
     return Object.fromEntries(this.docs);
   }
 
@@ -300,7 +301,7 @@ export class Repository {
    */
   async importAll(raw: unknown, now: number = Date.now()): Promise<{ changed: number }> {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ImportError('Not an Az Kavanu export');
-    const docs: [string, RecordDoc<Stamped>][] = [];
+    const docs: [string, RecordDoc][] = [];
     for (const [name, value] of Object.entries(raw)) {
       if (!docKind(name)) throw new ImportError(`Unknown document: ${name}`);
       try {
@@ -338,7 +339,7 @@ export class Repository {
     return Date.now();
   }
 
-  private observe(doc: RecordDoc<Stamped>): void {
+  private observe(doc: RecordDoc): void {
     for (const rec of Object.values(doc.records)) this.clock.observe(rec.hlc);
   }
 

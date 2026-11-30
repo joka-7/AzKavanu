@@ -6,3 +6,5 @@ dev-dist
 *.tsbuildinfo
 release.keystore
 secrets/
+test-results
+playwright-report

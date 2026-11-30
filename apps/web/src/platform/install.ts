@@ -17,6 +17,13 @@ const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
+/** The signed Android build the release workflow publishes on every push to main. */
+export const APK_URL = 'https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk';
+/** The APK installs only on Android; elsewhere the link would download a file that cannot be opened. */
+export const isAndroidBrowser = () => /android/i.test(navigator.userAgent);
+/** A touch device, where an installed app is worth offering. */
+export const isPhone = () => window.matchMedia('(pointer: coarse)').matches;
+
 // The browser fires the event once, early, so it is captured at startup rather than when Settings opens.
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = isStandalone();

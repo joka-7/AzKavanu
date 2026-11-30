@@ -4,6 +4,7 @@ import {
   FIXED_CYCLES,
   SHAS_TRACTATES,
   eventIcs,
+  deviceCalendarEvent,
   firstOccurrence,
   googleCalendarUrl,
   parashaRef,
@@ -661,11 +662,28 @@ describe('calendar events with recurrence', () => {
     ...extra,
   });
 
+  it.each<[string, Parameters<typeof rruleOf>[0], string | undefined]>([
+    ['a one-off event', { freq: 'none', end: { type: 'never' } }, undefined],
+    ['a weekly event', { freq: 'weekly', days: [3], end: { type: 'count', count: 4 } }, 'FREQ=WEEKLY;BYDAY=WE;COUNT=4'],
+  ])('describes %s for the phone\'s own calendar app', (_name, repeat, rrule) => {
+    const event = deviceCalendarEvent(spec(repeat));
+    expect(event).toEqual({
+      title: 'Daf Yomi, בכורות',
+      description: 'Study; with a partner\n\nhttps://www.sefaria.org.il/Bekhorot.54a?lang=he',
+      begin: toLocalDate('2026-11-11', 6, 30).getTime(),
+      end: toLocalDate('2026-11-11', 7, 15).getTime(),
+      ...(rrule ? { rrule } : {}),
+    });
+  });
+
   it('writes RRULEs for daily, weekly, monthly and bounded repeats', () => {
     expect(rruleOf({ freq: 'none', end: { type: 'never' } })).toBeNull();
     expect(rruleOf({ freq: 'daily', end: { type: 'never' } })).toBe('FREQ=DAILY');
     expect(rruleOf({ freq: 'weekly', days: [4, 0, 2], end: { type: 'count', count: 10 } })).toBe('FREQ=WEEKLY;BYDAY=SU,TU,TH;COUNT=10');
-    expect(rruleOf({ freq: 'monthly', monthDays: [15, 1], end: { type: 'until', date: '2027-06-30' } })).toBe('FREQ=MONTHLY;BYMONTHDAY=1,15;UNTIL=20270630T235959');
+    // UNTIL is in UTC (RFC 5545, since the start is a fixed time): the end of that day where the person is.
+    const endOfDay = new Date(toLocalDate('2027-06-30', 23, 59).getTime() + 59_000);
+    const utc = endOfDay.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    expect(rruleOf({ freq: 'monthly', monthDays: [15, 1], end: { type: 'until', date: '2027-06-30' } })).toBe(`FREQ=MONTHLY;BYMONTHDAY=1,15;UNTIL=${utc}`);
   });
 
   it('starts on the first day the rule actually produces', () => {

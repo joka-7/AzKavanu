@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GroupFullError,
   GroupKeyMismatchError,
+  GroupUpgradedError,
   NotAGroupFileError,
   GroupManager,
   MemoryGroupFiles,
@@ -360,6 +361,95 @@ describe('shared-progress groups made before entries were signed', () => {
     await files.update(fileId, { schemaVersion: 1, records: { meta: healed.records.meta } });
     await dana.groups.sync();
     expect(Object.keys(((await files.download(fileId)) as any).records)).toContain(`member:${memberId}`);
+  });
+});
+
+describe('upgrading a group made before signing', () => {
+  async function withMember() {
+    const g = await legacyGroup();
+    const eli = await user('Eli', g.files);
+    await eli.groups.joinGroup({ fileId: g.fileId, displayName: 'Eli', trackId: null });
+    await g.dana.groups.sync();
+    return { ...g, eli };
+  }
+
+  it('signs the group under the owner\'s key and gives an invitation that carries it', async () => {
+    const { files, dana, groupId, fileId } = await withMember();
+    const ownerKey = await dana.groups.upgradeGroup(groupId);
+    const content = (await files.download(fileId)) as any;
+    expect(content.schemaVersion).toBe(4);
+    expect(content.records.meta.pub).toBe(ownerKey);
+    expect(dana.repo.memberships()[groupId]!.ownerKey).toBe(ownerKey);
+    expect(dana.groups.groups()[0]!.signed).toBe(true);
+  });
+
+  it('asks a member to open the owner\'s new link, then carries on in the same group, signed', async () => {
+    const { files, dana, eli, groupId, fileId } = await withMember();
+    const memberId = eli.repo.memberships()[groupId]!.memberId;
+    const ownerKey = await dana.groups.upgradeGroup(groupId);
+
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.failure).toBeInstanceOf(GroupUpgradedError);
+
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: eli.repo.memberships()[groupId]!.trackId, ownerKey });
+    expect(eli.repo.memberships()[groupId]!.memberId).toBe(memberId);
+    expect(eli.groups.groups()[0]!.error).toBeUndefined();
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
+    expect(((await files.download(fileId)) as any).records[`member:${memberId}`].sig).toBeDefined();
+  });
+
+  it('cannot be faked by a member: the others are told to ask the owner, and nobody follows the forger', async () => {
+    const { files, dana, eli, groupId, fileId } = await withMember();
+    const noa = await user('Noa', files);
+    await noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null });
+
+    // Eli signs the group record under his own key, as if he had upgraded it.
+    const content = (await files.download(fileId)) as any;
+    const signer = new WebCryptoSigner(eli.store);
+    const eliId = eli.repo.memberships()[groupId]!.memberId;
+    const pub = await signer.publicKey(eliId);
+    const meta = { ...content.records.meta, pub, hlc: formatHlc(Date.now() + 1000, 0, 'eli') };
+    content.records.meta = { ...meta, sig: await signer.sign(eliId, recordMessage(groupId, 'meta', meta)) };
+    content.schemaVersion = 4;
+    await files.update(fileId, content);
+
+    await noa.groups.sync();
+    expect(noa.groups.groups()[0]!.failure).toBeInstanceOf(GroupUpgradedError);
+    expect(noa.repo.memberships()[groupId]!.ownerKey).toBeUndefined();
+    // The owner's app is not fooled either, and its own upgrade still works.
+    await dana.groups.sync();
+    const ownerKey = await dana.groups.upgradeGroup(groupId);
+    await expect(noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null, ownerKey })).resolves.toBe(groupId);
+  });
+
+  it('is not trusted from a member on a device that has no copy of the group, the owner\'s included', async () => {
+    const { files, dana, eli, groupId, fileId } = await withMember();
+    const content = (await files.download(fileId)) as any;
+    const signer = new WebCryptoSigner(eli.store);
+    const eliId = eli.repo.memberships()[groupId]!.memberId;
+    const pub = await signer.publicKey(eliId);
+    const meta = { ...content.records.meta, pub, hlc: formatHlc(Date.now() + 1000, 0, 'eli') };
+    content.records.meta = { ...meta, sig: await signer.sign(eliId, recordMessage(groupId, 'meta', meta)) };
+    content.schemaVersion = 4;
+    await files.update(fileId, content);
+
+    // A second device of the owner: the same memberships, but no copy of the group yet.
+    const store = new MemoryStore();
+    const repo = new Repository(store, 'dev_Dana2');
+    await repo.load();
+    await repo.saveMembership(groupId, { ...dana.repo.memberships()[groupId]! });
+    const second = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
+    await second.sync();
+    expect(repo.memberships()[groupId]!.role).toBe('owner');
+    expect(repo.memberships()[groupId]!.ownerKey).toBeUndefined();
+  });
+
+  it('is for the owner of an unsigned shared-progress group only', async () => {
+    const { eli, groupId } = await withMember();
+    await expect(eli.groups.upgradeGroup(groupId)).rejects.toThrow(/owner/);
+    const { dana: owner, groupId: signedId } = await setup();
+    await expect(owner.groups.upgradeGroup(signedId)).rejects.toThrow(/already/);
   });
 });
 

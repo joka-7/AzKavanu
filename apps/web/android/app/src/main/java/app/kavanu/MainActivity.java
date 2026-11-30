@@ -1,6 +1,7 @@
 package app.kavanu;
 
 import android.content.Intent;
+import android.os.Bundle;
 import android.util.Log;
 
 import com.getcapacitor.BridgeActivity;
@@ -14,9 +15,16 @@ import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 /**
  * Hands Google's Drive-consent result back to the SocialLogin plugin. Without
  * this the plugin refuses to request any scope beyond sign-in, and Drive sync
- * gets no access token.
+ * gets no access token. Also registers the app's own plugins.
  */
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        // Local plugins must be registered before the bridge starts.
+        registerPlugin(DeviceCalendarPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {

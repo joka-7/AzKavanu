@@ -332,11 +332,9 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       <button className="btn" aria-expanded={open === 'reminder'} onClick={() => togglePanel('reminder')}>
                         {t.remindMe}
                       </button>
-                      {!isNative && (
-                        <button className="btn" aria-expanded={open === 'event'} onClick={() => togglePanel('event')}>
-                          {t.addToCalendarBtn}
-                        </button>
-                      )}
+                      <button className="btn" aria-expanded={open === 'event'} onClick={() => togglePanel('event')}>
+                        {t.addToCalendarBtn}
+                      </button>
                     </div>
                   )}
 

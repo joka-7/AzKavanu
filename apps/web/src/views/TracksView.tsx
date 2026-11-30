@@ -162,7 +162,7 @@ const int = (s: string, min: number, max = Number.MAX_SAFE_INTEGER) =>
 function toInput(d: Draft): TrackInput {
   const recurrence: Recurrence =
     d.when === 'weekly' && d.daysOfWeek.length > 0
-      ? { type: 'weekly', daysOfWeek: [...d.daysOfWeek].sort() }
+      ? { type: 'weekly', daysOfWeek: [...d.daysOfWeek].sort((a, b) => a - b) }
       : d.when === 'monthly' && d.daysOfMonth.length > 0
         ? {
             type: 'monthly',

@@ -1,4 +1,4 @@
-import { GroupFileChangedError, GroupFullError, GroupKeyMismatchError, GroupVerificationError, NotAGroupFileError, SchemaTooNewError, SigningKeyMissingError, parseGroupDoc } from '@kavanu/core';
+import { GroupFileChangedError, GroupFullError, GroupKeyMismatchError, GroupUpgradedError, GroupVerificationError, NotAGroupFileError, SchemaTooNewError, SigningKeyMissingError, parseGroupDoc } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
 import { describeError } from '../src/errors';
 import { strings } from '../src/i18n';
@@ -29,6 +29,7 @@ describe('describeError', () => {
     ['a file that is not a group', new NotAGroupFileError(), t.errNotGroup],
     ['a file signed by another owner', new GroupKeyMismatchError('invitation'), t.errKeyMismatch],
     ['a failed signature check', new GroupVerificationError(), t.errVerification],
+    ['a group the owner upgraded', new GroupUpgradedError(), t.errGroupUpgraded],
     ['a missing signing key', new SigningKeyMissingError(), t.groupKeyMissing],
     ['a file from a newer app', new SchemaTooNewError('group', 9), t.errUpdateApp],
     ['a damaged file', zodError(), t.errInvalidData],

@@ -18,7 +18,7 @@ export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)[
     rec.type === 'daily'
       ? t.whenDaily
       : rec.type === 'weekly'
-        ? [...rec.daysOfWeek].sort().map((d) => days[d]).join(', ')
+        ? [...rec.daysOfWeek].sort((a, b) => a - b).map((d) => days[d]).join(', ')
         : rec.type === 'monthly'
           ? rec.calendar === 'hebrew'
             ? t.hebrewMonthDays(

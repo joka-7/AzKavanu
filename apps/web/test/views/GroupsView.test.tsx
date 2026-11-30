@@ -93,6 +93,7 @@ describe('GroupsView', () => {
     vi.stubGlobal('confirm', confirm);
 
     await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hand over ownership' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'New owner' }), { target: { value: eli.repo.memberships()[id]!.memberId } });
     fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
@@ -100,5 +101,23 @@ describe('GroupsView', () => {
 
     expect(confirm).toHaveBeenCalledOnce();
     expect(screen.getByText('Offered to Eli. They become the owner when they accept.')).toBeTruthy();
+  });
+
+  it.each([
+    ['open to anyone with the link', { kind: 'link' } as const, 'Anyone with this link can join. Send it any way you like.', false],
+    ['closed to the accounts the owner adds', undefined, 'Only people you add can open this group.', true],
+  ])('shows the owner one Invite panel for a group %s', async (_name, access, explanation, asksForEmail) => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, ...(access ? { access } : {}) });
+
+    await show(dana);
+    expect(screen.queryByRole('button', { name: 'People with access' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    await settle();
+
+    expect(screen.getByText(explanation, { exact: false })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Google account email' }) !== null).toBe(asksForEmail);
+    expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeTruthy();
   });
 });

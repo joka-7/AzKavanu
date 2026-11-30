@@ -71,13 +71,14 @@ export function rruleOf(repeat: EventRepeat): string | null {
   if (repeat.freq === 'none') return null;
   const parts = [`FREQ=${repeat.freq.toUpperCase()}`];
   if (repeat.freq === 'weekly' && repeat.days?.length) {
-    parts.push(`BYDAY=${[...repeat.days].sort().map((d) => DAY_CODES[d]).join(',')}`);
+    parts.push(`BYDAY=${[...repeat.days].sort((a, b) => a - b).map((d) => DAY_CODES[d]).join(',')}`);
   }
   if (repeat.freq === 'monthly' && repeat.monthDays?.length) {
     parts.push(`BYMONTHDAY=${[...repeat.monthDays].sort((a, b) => a - b).join(',')}`);
   }
   if (repeat.end.type === 'count') parts.push(`COUNT=${Math.max(1, Math.floor(repeat.end.count))}`);
-  if (repeat.end.type === 'until') parts.push(`UNTIL=${repeat.end.date.replace(/-/g, '')}T235959`);
+  // In UTC, as RFC 5545 requires when the start is a fixed time: the end of that day where the person is.
+  if (repeat.end.type === 'until') parts.push(`UNTIL=${utcStamp(toLocalDate(repeat.end.date, 23, 59).getTime() + 59_000)}`);
   return parts.join(';');
 }
 
@@ -130,6 +131,24 @@ export function eventIcs(spec: EventSpec, now = Date.now()): string {
     'END:VCALENDAR',
   ];
   return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** What the phone's own calendar app needs to open a new event already filled in (Android's insert screen). */
+export interface DeviceCalendarEvent {
+  title: string;
+  description?: string;
+  /** Milliseconds since the epoch. */
+  begin: number;
+  end: number;
+  /** Without the `RRULE:` prefix; absent for a one-off event. */
+  rrule?: string;
+}
+
+export function deviceCalendarEvent(spec: EventSpec): DeviceCalendarEvent {
+  const { start, end } = span(spec);
+  const rrule = rruleOf(spec.repeat);
+  const description = descriptionOf(spec);
+  return { title: spec.title, ...(description ? { description } : {}), begin: start, end, ...(rrule ? { rrule } : {}) };
 }
 
 /** Opens Google Calendar's "new event" page already filled in, recurrence included. */
