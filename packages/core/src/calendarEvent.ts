@@ -77,7 +77,8 @@ export function rruleOf(repeat: EventRepeat): string | null {
     parts.push(`BYMONTHDAY=${[...repeat.monthDays].sort((a, b) => a - b).join(',')}`);
   }
   if (repeat.end.type === 'count') parts.push(`COUNT=${Math.max(1, Math.floor(repeat.end.count))}`);
-  if (repeat.end.type === 'until') parts.push(`UNTIL=${repeat.end.date.replace(/-/g, '')}T235959`);
+  // In UTC, as RFC 5545 requires when the start is a fixed time: the end of that day where the person is.
+  if (repeat.end.type === 'until') parts.push(`UNTIL=${utcStamp(toLocalDate(repeat.end.date, 23, 59).getTime() + 59_000)}`);
   return parts.join(';');
 }
 

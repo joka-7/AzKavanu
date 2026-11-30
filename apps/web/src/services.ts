@@ -79,6 +79,8 @@ export class SyncController {
   private renewal: Promise<void> | null = null;
   /** The person closed Google's window: stop opening it on every tap until they reconnect themselves. */
   private gestureRenewalDeclined = false;
+  /** Counts disconnects, so a renewal that was waiting on Google when one happened does not reconnect. */
+  private disconnects = 0;
   private lastRevisionSynced = -1;
 
   /** `remote` is null when no Google client is configured: the app then works on this device only. */
@@ -150,8 +152,11 @@ export class SyncController {
 
   private async runRenewal(fromGesture: boolean): Promise<void> {
     if (!this.auth) return;
+    const disconnects = this.disconnects;
     try {
       await this.auth.renew();
+      // The tap that started this renewal may have been on Disconnect: then drop the new token too.
+      if (this.disconnects !== disconnects) return await this.auth.signOut();
       prefs.set(CONNECTED_FLAG, '1');
       await this.syncNow();
     } catch (err) {
@@ -164,6 +169,7 @@ export class SyncController {
   }
 
   async disconnect(): Promise<void> {
+    this.disconnects++;
     prefs.remove(CONNECTED_FLAG);
     try {
       await this.auth?.signOut();

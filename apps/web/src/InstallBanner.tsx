@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import { useLocale } from './context';
 import { APK_URL, isAndroidBrowser, isPhone, useInstallState } from './platform/install';
+import { prefs } from './platform/prefs';
 import { isNative } from './platform/notifications';
 
 const DISMISSED_KEY = 'azk.installDismissed';
 
-function wasDismissed(): boolean {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+const wasDismissed = (): boolean => prefs.get(DISMISSED_KEY) === '1';
 
 /** On a phone where the web app is not installed: how to install it, until the person says not now. */
 export function InstallBanner() {
@@ -22,11 +17,7 @@ export function InstallBanner() {
 
   const dismiss = () => {
     setDismissed(true);
-    try {
-      localStorage.setItem(DISMISSED_KEY, '1');
-    } catch {
-      // Without storage the banner returns next visit; nothing else is lost.
-    }
+    prefs.set(DISMISSED_KEY, '1');
   };
 
   return (

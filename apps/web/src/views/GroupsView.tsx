@@ -1,4 +1,4 @@
-import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GroupFileChangedError, GroupUpgradedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -641,7 +641,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </ul>
         </div>
       )}
-      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
+      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : owner && group.failure instanceof GroupUpgradedError ? t.errGroupSignedByOther : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>

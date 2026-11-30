@@ -125,9 +125,9 @@ accounts on the file.
 A shared-progress group made before signing (file version 1) can be signed by its owner
 (`upgradeGroup`): the owner's app rewrites the file at version 4 from its own copy, with the group
 record and the owner's section signed under the owner's key, and returns that key for a new
-invitation link. A member's app that knew the group as unsigned and has no owner key refuses the
-signed file (`GroupUpgradedError`) rather than trusting the first signature it sees, since any
-member could have written it; opening the owner's link pins the key, and the member continues in
+invitation link. A membership with no owner key was made while the group was unsigned; its app
+refuses a signed file (`GroupUpgradedError`), with or without a local copy of the group, rather
+than trusting the first signature it sees, since any member could have written it; opening the owner's link pins the key, and the member continues in
 the same section, now signed. A limited group then waits for the owner to approve each member again.
 
 Signed groups at file version 4 add three optional fields to the owner-signed `meta` record:
@@ -283,7 +283,8 @@ tab or the installed app, so on the web `SyncController` also listens for taps: 
 Google as `login_hint`, so its window closes by itself without the account chooser; the granted
 scopes (never the token) are kept in `localStorage` so a restart knows groups are allowed. A tap
 and the Reconnect button share one renewal, and after the person closes Google's window, taps
-stop renewing until they press Reconnect. Google's sign-in script is loaded at startup when Drive
+stop renewing until they press Reconnect. A renewal that was waiting on Google when Disconnect
+was pressed signs out again instead of reconnecting. Google's sign-in script is loaded at startup when Drive
 is connected, so the gesture is not lost waiting for it. The Google adapters are built in
 `googleRemote()` and passed to `SyncController` as a `Remote`; tests pass in-memory ones.
 

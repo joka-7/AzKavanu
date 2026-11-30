@@ -423,6 +423,28 @@ describe('upgrading a group made before signing', () => {
     await expect(noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null, ownerKey })).resolves.toBe(groupId);
   });
 
+  it('is not trusted from a member on a device that has no copy of the group, the owner\'s included', async () => {
+    const { files, dana, eli, groupId, fileId } = await withMember();
+    const content = (await files.download(fileId)) as any;
+    const signer = new WebCryptoSigner(eli.store);
+    const eliId = eli.repo.memberships()[groupId]!.memberId;
+    const pub = await signer.publicKey(eliId);
+    const meta = { ...content.records.meta, pub, hlc: formatHlc(Date.now() + 1000, 0, 'eli') };
+    content.records.meta = { ...meta, sig: await signer.sign(eliId, recordMessage(groupId, 'meta', meta)) };
+    content.schemaVersion = 4;
+    await files.update(fileId, content);
+
+    // A second device of the owner: the same memberships, but no copy of the group yet.
+    const store = new MemoryStore();
+    const repo = new Repository(store, 'dev_Dana2');
+    await repo.load();
+    await repo.saveMembership(groupId, { ...dana.repo.memberships()[groupId]! });
+    const second = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
+    await second.sync();
+    expect(repo.memberships()[groupId]!.role).toBe('owner');
+    expect(repo.memberships()[groupId]!.ownerKey).toBeUndefined();
+  });
+
   it('is for the owner of an unsigned shared-progress group only', async () => {
     const { eli, groupId } = await withMember();
     await expect(eli.groups.upgradeGroup(groupId)).rejects.toThrow(/owner/);

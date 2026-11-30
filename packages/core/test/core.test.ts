@@ -680,7 +680,10 @@ describe('calendar events with recurrence', () => {
     expect(rruleOf({ freq: 'none', end: { type: 'never' } })).toBeNull();
     expect(rruleOf({ freq: 'daily', end: { type: 'never' } })).toBe('FREQ=DAILY');
     expect(rruleOf({ freq: 'weekly', days: [4, 0, 2], end: { type: 'count', count: 10 } })).toBe('FREQ=WEEKLY;BYDAY=SU,TU,TH;COUNT=10');
-    expect(rruleOf({ freq: 'monthly', monthDays: [15, 1], end: { type: 'until', date: '2027-06-30' } })).toBe('FREQ=MONTHLY;BYMONTHDAY=1,15;UNTIL=20270630T235959');
+    // UNTIL is in UTC (RFC 5545, since the start is a fixed time): the end of that day where the person is.
+    const endOfDay = new Date(toLocalDate('2027-06-30', 23, 59).getTime() + 59_000);
+    const utc = endOfDay.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    expect(rruleOf({ freq: 'monthly', monthDays: [15, 1], end: { type: 'until', date: '2027-06-30' } })).toBe(`FREQ=MONTHLY;BYMONTHDAY=1,15;UNTIL=${utc}`);
   });
 
   it('starts on the first day the rule actually produces', () => {

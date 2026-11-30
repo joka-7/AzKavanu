@@ -531,8 +531,10 @@ export class GroupManager {
 
     const downloaded = parseGroupDoc(await this.files.download(m.driveFileId));
     const knownUnsigned = cached !== undefined && !isSigned(cached.doc);
-    // Anyone with the file can sign a group record; trusting the first signature seen would let a member pose as the owner.
-    if (m.ownerKey === undefined && knownUnsigned && isSigned(downloaded)) throw new GroupUpgradedError();
+    // A membership without an owner key was made while the group was unsigned. Anyone with the file can
+    // sign a group record, so only the owner's invitation can vouch for a signature there, whether or
+    // not this device has a copy of the group yet.
+    if (m.ownerKey === undefined && isSigned(downloaded)) throw new GroupUpgradedError();
     // Once a group is known to be signed it stays so, whatever a later copy of the file claims.
     const signed = m.ownerKey !== undefined || isSigned(cached?.doc ?? downloaded);
     // An unsigned copy says nothing a signed group can rely on: start from the file, checked against the owner key.

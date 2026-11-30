@@ -121,4 +121,21 @@ describe('SyncController.renewOnGesture', () => {
     await settle();
     expect(auth.interactive).toBe(1);
   });
+
+  it('stays disconnected when Disconnect is the tap that started a renewal', async () => {
+    let grant: () => void = () => {};
+    const auth = new FakeAuth([]);
+    auth.renew = () =>
+      new Promise<string>((resolve) => {
+        grant = () => resolve('tok');
+      });
+    const sync = await controller(auth);
+    await sync.syncNow();
+    tap(); // the Disconnect button's tap reaches the renewal listener first
+    await sync.disconnect();
+    grant();
+    await settle();
+    expect(sync.connected).toBe(false);
+    expect(sync.getStatus().state).toBe('disconnected');
+  });
 });
