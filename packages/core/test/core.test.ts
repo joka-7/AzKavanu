@@ -478,7 +478,7 @@ describe('links to the user\'s own apps', () => {
   });
 
   it('opens the day of a halacha or mussar cycle in the same cycle of Helech va-Ruach', () => {
-    const helech = 'https://helech-va-ruach.onrender.com/#/daily';
+    const helech = 'https://helech-va-ruach.vercel.app/#/daily';
     expect(urlsOn('rambam1', '2026-11-26')).toEqual([`${helech}/rambam-1/2026-11-26`]);
     expect(urlsOn('rambam3', '2026-11-26')).toEqual([`${helech}/rambam-3/2026-11-26`]);
     expect(urlsOn('kitzurShulchanAruch', '2026-11-26')).toEqual([`${helech}/kitzur-shulchan-arukh/2026-11-26`]);
@@ -634,7 +634,7 @@ describe('links to the user\'s own apps', () => {
       `https://shas-radar.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/mishnah/${encodeURIComponent('משנה ברכות')}/2`,
     );
     expect(resolveAppLinks({ appRef: { kind: 'study', cycle: 'rambam-1', date: '2026-11-28' } }, origin)[0]!.url).toBe(
-      'https://helech-va-ruach.onrender.com/?kavanu=t_a%20b&day=2026-11-28#/daily/rambam-1/2026-11-28',
+      'https://helech-va-ruach.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/daily/rambam-1/2026-11-28',
     );
     expect(parseDoneHash('#done=t_a%20b&day=2026-11-28')).toEqual(origin);
   });

@@ -4,8 +4,7 @@ import type { ISODate } from './dates';
 export const APP_BASE = {
   shasRadar: 'https://shas-radar.vercel.app',
   otVaOt: 'https://ot-va-ot.vercel.app',
-  // The service itself, which also serves the page; move to its Vercel address once there is one.
-  helechVaRuach: 'https://helech-va-ruach.onrender.com',
+  helechVaRuach: 'https://helech-va-ruach.vercel.app',
 } as const;
 
 export interface MishnahPoint {
