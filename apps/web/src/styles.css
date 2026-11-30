@@ -311,3 +311,6 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 
 .invite-panel { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
 .invite-panel p { margin: 0; }
+.access-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.access-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.access-list li .btn { margin-inline-start: auto; }

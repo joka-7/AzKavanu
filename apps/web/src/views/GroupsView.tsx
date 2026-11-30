@@ -5,6 +5,7 @@ import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
+import type { PersonWithAccess } from '../platform/googleGroupFiles';
 import { isNative } from '../platform/notifications';
 import { canShare, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
@@ -439,6 +440,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  /** Owner only: the named accounts the file is shared with; null while the list is closed. */
+  const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
@@ -493,6 +496,19 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       if (how === 'recreate') setShareOpen(true);
       // The invited addresses are not kept, so a new file is shared only with a link-open group's link.
       setNotice(how === 'overwrite' ? t.restored : group.access === 'link' ? t.restoredNew : t.restoredNewReinvite);
+    });
+
+  const loadPeople = () =>
+    run(async () => {
+      setPeople(await sync.groupFiles!.peopleWithAccess(group.driveFileId));
+    });
+
+  const removeAccess = (person: PersonWithAccess) =>
+    run(async () => {
+      if (!confirm(t.confirmRemoveAccess(person.email))) return;
+      await sync.groupFiles!.unshare(group.driveFileId, person.permissionId);
+      setPeople(await sync.groupFiles!.peopleWithAccess(group.driveFileId));
+      setNotice(t.accessRemoved(person.email));
     });
 
   const leave = () =>
@@ -632,6 +648,25 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           <input readOnly dir="ltr" aria-label={t.linkField} value={link} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
+      {owner && people && (
+        <div className="invite-panel">
+          {people.length === 0 ? (
+            <p className="muted small">{t.noPeopleWithAccess}</p>
+          ) : (
+            <ul className="access-list">
+              {people.map((p) => (
+                <li key={p.permissionId}>
+                  <span dir="ltr">{p.email}</span>
+                  <span className="muted small">{p.role === 'writer' ? t.roleWriter : t.roleReader}</span>
+                  <button className="btn danger" disabled={busy} onClick={() => void removeAccess(p)} aria-label={`${t.removeAccess}: ${p.email}`}>
+                    {t.removeAccess}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error">{error}</p>}
 
@@ -646,6 +681,9 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
                 {t.inviteByEmail}
               </button>
             )}
+            <button className="session-link" aria-expanded={people !== null} disabled={busy} onClick={() => (people ? setPeople(null) : void loadPeople())}>
+              {t.peopleWithAccess}
+            </button>
           </>
         )}
         {owner && (

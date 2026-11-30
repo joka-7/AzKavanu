@@ -1,6 +1,27 @@
 import type { GroupFilePort, GroupRole } from '@kavanu/core';
 import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, type DriveFetchDeps } from './googleDrive';
 
+/** A Google account the group file is shared with by name. */
+export interface PersonWithAccess {
+  readonly permissionId: string;
+  readonly email: string;
+  readonly role: GroupRole;
+}
+
+interface DrivePermission {
+  id?: unknown;
+  type?: unknown;
+  role?: unknown;
+  emailAddress?: unknown;
+}
+
+/** Drive's answer is outside input: keep only well-formed, named, non-owner entries. */
+function toPerson(p: DrivePermission): PersonWithAccess | null {
+  if (p.type !== 'user' || typeof p.id !== 'string' || typeof p.emailAddress !== 'string') return null;
+  if (p.role !== 'reader' && p.role !== 'writer') return null;
+  return { permissionId: p.id, email: p.emailAddress, role: p.role };
+}
+
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const FOLDER_NAME = 'Kavanu';
 
@@ -88,6 +109,13 @@ export class GoogleGroupFiles implements GroupFilePort {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'anyone', role, allowFileDiscovery: false }),
     });
+  }
+
+  /** The named accounts the file is shared with, besides its owner. */
+  async peopleWithAccess(id: string): Promise<PersonWithAccess[]> {
+    const q = new URLSearchParams({ fields: 'permissions(id,type,role,emailAddress)' });
+    const body = (await (await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`)).json()) as { permissions?: DrivePermission[] };
+    return (body.permissions ?? []).map(toPerson).filter((p): p is PersonWithAccess => p !== null);
   }
 
   /** Remove a permission; a member uses this with their own id to withdraw from the file. */
