@@ -14,6 +14,7 @@ import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platfor
 import { GoogleDrive } from './platform/googleDrive';
 import { GoogleGroupFiles } from './platform/googleGroupFiles';
 import { openLocalStore } from './platform/idbStore';
+import { prefs } from './platform/prefs';
 import { NativeGoogleAuth } from './platform/nativeGoogleAuth';
 import { createNotifier, isNative, type Notifier } from './platform/notifications';
 
@@ -97,7 +98,7 @@ export class SyncController {
     this.groupFiles = remote.groupFiles;
     this.groups = remote.groups;
     // A connected app renews its sign-in at startup, so say "syncing", not "needs reconnect", until that fails.
-    this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'syncing' : 'disconnected' };
+    this.status = { state: prefs.get(CONNECTED_FLAG) ? 'syncing' : 'disconnected' };
 
     repo.subscribe(() => this.schedule());
     window.addEventListener('online', () => void this.syncNow());
@@ -120,7 +121,7 @@ export class SyncController {
   getStatus = (): SyncStatus => this.status;
 
   get connected(): boolean {
-    return !!localStorage.getItem(CONNECTED_FLAG);
+    return !!prefs.get(CONNECTED_FLAG);
   }
 
   /** Call from a click handler: may open Google's consent popup. */
@@ -151,7 +152,7 @@ export class SyncController {
     if (!this.auth) return;
     try {
       await this.auth.renew();
-      localStorage.setItem(CONNECTED_FLAG, '1');
+      prefs.set(CONNECTED_FLAG, '1');
       await this.syncNow();
     } catch (err) {
       // A closed or dismissed Google window is not a failure: stay ready for a tap on Reconnect.
@@ -163,7 +164,7 @@ export class SyncController {
   }
 
   async disconnect(): Promise<void> {
-    localStorage.removeItem(CONNECTED_FLAG);
+    prefs.remove(CONNECTED_FLAG);
     try {
       await this.auth?.signOut();
     } catch (err) {
@@ -280,10 +281,10 @@ const PLATFORM = isNative ? 'android' : 'web';
 
 function deviceId(): string {
   const key = 'kavanu.deviceId';
-  let id = localStorage.getItem(key);
+  let id = prefs.get(key);
   if (!id) {
     id = `${PLATFORM}_${crypto.randomUUID().slice(0, 8)}`;
-    localStorage.setItem(key, id);
+    prefs.set(key, id);
   }
   return id;
 }

@@ -255,6 +255,7 @@ AzKavanu/
 │       │   │   ├── nativeGoogleAuth.ts           # Android: Drive tokens from the OS through @joka-07/capacitor-auth
 │       │   │   ├── notifications.ts              # Reminder schedulers: timers in the browser, local notifications on Android
 │       │   │   ├── picker.ts                     # Google Picker: the one explicit grant needed to join someone else's group
+│       │   │   ├── prefs.ts                      # Per-device values in localStorage, held in memory when the browser blocks it
 │       │   │   └── share.ts
 │       │   ├── views/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
@@ -283,7 +284,8 @@ AzKavanu/
 │       │   │   ├── googleAuth.test.ts
 │       │   │   ├── googleDrive.test.ts
 │       │   │   ├── googleGroupFiles.test.ts
-│       │   │   └── idbStore.test.ts
+│       │   │   ├── idbStore.test.ts
+│       │   │   └── prefs.test.ts
 │       │   ├── views/
 │       │   │   ├── EventPanel.test.tsx
 │       │   │   ├── GroupsView.test.tsx
