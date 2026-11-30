@@ -1,5 +1,5 @@
 import { parseDoneHash } from '@kavanu/core';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { parseJoinHash } from './joinLink';
 import { CalendarView } from './views/CalendarView';
@@ -22,25 +22,29 @@ export function App() {
 
   // An invitation, or "done" sent back by one of the author's study apps as `#done=<track>&day=<date>`.
   // Read on arrival and whenever the hash changes, so a link opened in this same tab is not ignored.
+  // An effect event reads the current repo and strings without re-running the effect: re-running it
+  // on a language change would read a still-pending #join= again and jump back to the Groups tab.
+  const handleHash = useEffectEvent(() => {
+    const invite = parseJoinHash(location.hash);
+    if (invite) {
+      setJoin(invite);
+      setTab('groups');
+      return;
+    }
+    const back = parseDoneHash(location.hash);
+    if (!back) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const track = repo.track(back.trackId);
+    if (!track) return setDoneNote(t.doneFromAppUnknown);
+    void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
+  });
   useEffect(() => {
-    const handleHash = () => {
-      const invite = parseJoinHash(location.hash);
-      if (invite) {
-        setJoin(invite);
-        setTab('groups');
-        return;
-      }
-      const back = parseDoneHash(location.hash);
-      if (!back) return;
-      history.replaceState(null, '', location.pathname + location.search);
-      const track = repo.track(back.trackId);
-      if (!track) return setDoneNote(t.doneFromAppUnknown);
-      void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
-    };
+    // oxlint-disable-next-line react/set-state-in-effect -- reading the URL syncs with an external system; a "done" link must be applied once on arrival
     handleHash();
-    window.addEventListener('hashchange', handleHash);
-    return () => window.removeEventListener('hashchange', handleHash);
-  }, [repo, t]);
+    const onHashChange = () => handleHash();
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
