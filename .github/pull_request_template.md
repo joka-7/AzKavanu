@@ -15,6 +15,7 @@ Fixes #<!-- issue number, or remove -->
 ## Testing
 
 - [ ] `npm run typecheck`
+- [ ] `npm run lint`
 - [ ] `npm test`
 - [ ] `npm run build`
 - [ ] Tried on Android (if the Android app or sign-in changed)
