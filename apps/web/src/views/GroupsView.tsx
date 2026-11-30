@@ -301,13 +301,13 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
         setInfo(await groups.peek(fileId, ownerKey));
       } catch (err) {
         // Not yet visible to this app: ask the user to grant access to this one file.
-        if (!(err instanceof DriveHttpError) || (err.status !== 404 && err.status !== 403)) throw err;
+        if (!(err instanceof DriveHttpError) || !err.accessDenied) throw err;
         if (!pickerAvailable()) throw new Error(t.joinNeedsPicker);
         if (!(await grantFileAccess(fileId, await sync.token()))) return;
         setInfo(await groups.peek(fileId, ownerKey));
       }
     } catch (err) {
-      setError(err instanceof DriveHttpError ? t.joinNoAccess : err instanceof Error ? err.message : String(err));
+      setError(err instanceof DriveHttpError && err.accessDenied ? t.joinNoAccess : err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }

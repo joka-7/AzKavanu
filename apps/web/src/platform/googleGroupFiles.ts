@@ -1,5 +1,5 @@
 import type { GroupFilePort, GroupRole } from '@kavanu/core';
-import { API, UPLOAD, driveFetch, multipartBody } from './googleDrive';
+import { API, DriveHttpError, UPLOAD, driveFetch, multipartBody } from './googleDrive';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const FOLDER_NAME = 'Kavanu';
@@ -45,7 +45,7 @@ export class GoogleGroupFiles implements GroupFilePort {
   async version(id: string): Promise<string> {
     const res = await this.call(`${API}/files/${encodeURIComponent(id)}?fields=version,trashed`);
     const body = (await res.json()) as { version: string; trashed?: boolean };
-    if (body.trashed) throw new Error('File not found or access revoked');
+    if (body.trashed) throw new DriveHttpError(404);
     return body.version;
   }
 

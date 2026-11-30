@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "npm run dev -w @kavanu/web",
     "build": "npm run build -w @kavanu/web",
-    "test": "npm run test -w @kavanu/core",
+    "test": "npm run test -w @kavanu/core && npm run test -w @kavanu/web",
     "typecheck": "npm run typecheck -w @kavanu/core && npm run typecheck -w @kavanu/web"
   }
 }
