@@ -127,14 +127,19 @@ Signed groups at file version 4 add three optional fields to the owner-signed `m
 | Field | Written by | Meaning |
 |---|---|---|
 | `admitted` | owner (`createGroup`, `approveMember`, or on sync for an older limited group) | Member place → public key approved. In a group with `maxMembers`, only these sections count against the limit and are shown to others (`counts`); the rest appear to the owner as `GroupView.pending` and to themselves as `awaitingApproval`. Also pins each approved member's key |
-| `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer`) | The member offered the group, their key, the owner's signature over `handoverMessage(group, key, at)`, and `at`, the offer's stamp |
-| `handover` | new owner (`acceptOwnership`) | The previous owner's key, that signature and `at`. A `meta` under a new key is trusted only with a valid handover from the pinned owner key, and not when a later record of that owner (stamp after `at`) no longer carries the same offer |
+| `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer`) | The member offered the group and their key. Nothing is signed for them at this point |
+| `successor.link` | owner's app, on sync | Added once the chosen member's own signed section carries `takeOver: true` (`acceptOwnership`): the owner's signature over `chainMessage(group, index, key)` |
+| `chain` | new owner's app, on sync | Every owner's key from the first, each later one with the previous owner's `link`. The record is then signed by the new owner, and `pub` is the last key in the chain |
 
-Every member's sync follows an accepted handover: it re-pins `Membership.ownerKey` to the new key
-and sets `role` to `owner` only on the device that holds it. Invitation links that name the old
-key keep working (`peek`). A device that missed a withdrawal and has no later record from the old
-owner cannot tell, so the confirm asks owners to withdraw promptly. The Drive file stays in the
-previous owner's Drive; only they can delete it. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned
+key to its own (`chainLeads`), each step verified. Since an owner signs a step only after the member
+accepted, a withdrawn offer leaves nothing usable behind, and members offline through several
+handovers, or holding an invitation that names an earlier owner (`peek`), follow the chain.
+Every member's sync re-pins `Membership.ownerKey` to the record's key and sets `role` to `owner`
+only on the device that holds it; rejoining after a handover checks the old pin the same way. The
+handover completes only when the owner's app syncs after the acceptance. Group files are
+validated with `parseGroupDoc` before every upload of a new group record. The Drive file stays in
+the first owner's Drive; only they can delete it. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
 `GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
 (anyone with the link, or `null` to stop).
 

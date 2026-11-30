@@ -178,11 +178,17 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
     access: z.enum(['link', 'accounts']).optional(),
     /** Signed groups with a size limit: the approved members, by place in the file, with the key each was approved under. */
-    admitted: z.record(z.string().max(80), publicKey).refine((r) => Object.keys(r).length <= 100).optional(),
-    /** Signed groups: the member the owner offered the group to, and the owner's signature over that handover. */
-    successor: z.object({ key: z.string().max(80), pub: publicKey, sig: signature, at: hlc }).optional(),
-    /** Signed groups: present once the group changed hands; the previous owner's key and their handover signature. */
-    handover: z.object({ from: publicKey, sig: signature, at: hlc }).optional(),
+    admitted: z.record(z.string().max(80), publicKey).refine((r) => Object.keys(r).length <= 200).optional(),
+    /**
+     * Signed groups: the member the owner offered the group to. `link` is the owner's signature handing
+     * it over, added only once that member has accepted.
+     */
+    successor: z.object({ key: z.string().max(80), pub: publicKey, link: signature.optional() }).optional(),
+    /**
+     * Signed groups that changed hands: every owner's key from the first, each after the first with the
+     * previous owner's signature handing the group over (`chainMessage`). The last is the current owner.
+     */
+    chain: z.array(z.object({ pub: publicKey, sig: signature.optional() })).min(2).max(20).optional(),
     /** Signed groups: the owner's public key and the signature over this record. */
     pub: publicKey.optional(),
     sig: signature.optional(),
@@ -194,6 +200,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Dates (within a bounded recent window) on which the member completed the group's track. */
     recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
     left: z.boolean(),
+    /** This member accepts the owner's offer of the group. */
+    takeOver: z.literal(true).optional(),
     /** Signed groups: the member's public key and the signature over this record. */
     pub: publicKey.optional(),
     sig: signature.optional(),

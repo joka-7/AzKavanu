@@ -583,18 +583,30 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
       {group.successor?.isMe && (
         <div className="invite-panel">
-          <p>{t.offeredToYou}</p>
-          <button className="btn primary" disabled={busy} onClick={() => void acceptOwnership()}>
-            {t.acceptOwnership}
-          </button>
+          {group.successor.accepted ? (
+            <p role="status">{t.takeoverPending}</p>
+          ) : (
+            <>
+              <p>{t.offeredToYou}</p>
+              <button className="btn primary" disabled={busy} onClick={() => void acceptOwnership()}>
+                {t.acceptOwnership}
+              </button>
+            </>
+          )}
         </div>
       )}
       {owner && group.successor && !group.successor.isMe && (
         <div className="invite-panel">
-          <p>{t.offeredTo(group.successor.displayName)}</p>
-          <button className="btn" disabled={busy} onClick={() => void withdrawOffer()}>
-            {t.withdrawOffer}
-          </button>
+          {group.successor.accepted ? (
+            <p role="status">{t.offerAccepted(group.successor.displayName)}</p>
+          ) : (
+            <>
+              <p>{t.offeredTo(group.successor.displayName)}</p>
+              <button className="btn" disabled={busy} onClick={() => void withdrawOffer()}>
+                {t.withdrawOffer}
+              </button>
+            </>
+          )}
         </div>
       )}
       {owner && group.pending.length > 0 && (

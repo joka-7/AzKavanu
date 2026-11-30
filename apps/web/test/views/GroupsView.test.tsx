@@ -59,7 +59,7 @@ describe('GroupsView', () => {
     expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
   });
 
-  it('lets a member accept a group offered to them', async () => {
+  it('lets a member accept a group offered to them, and says the owner\'s app finishes it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
     const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
@@ -73,7 +73,11 @@ describe('GroupsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept ownership' }));
     await settle();
 
-    expect(screen.getByText('You are now the owner of this group.')).toBeTruthy();
+    expect(screen.getByText("Accepted. You become the owner once the owner's app has signed the handover.")).toBeTruthy();
+    expect(screen.getByText("You accepted. You become the owner once the owner's app has synced and signed the handover.")).toBeTruthy();
+    // The owner's app signs it on its next sync, and the member takes over on theirs.
+    await dana.groups.sync();
+    await eli.groups.sync();
     expect(eli.repo.memberships()[id]!.role).toBe('owner');
   });
 
