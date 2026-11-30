@@ -290,6 +290,17 @@ request is abandoned after 30 s. Signing out on the web tells the other tabs to 
 failed sign-out on disconnect is logged and does not stop the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
 backup rules (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) exclude from backups.
 
+## Adding to a calendar
+
+`EventPanel` builds an `EventSpec` (core `calendarEvent.ts`). Its main button adds the event to the
+device's own calendar app: in a browser by downloading `eventIcs`, which phones and computers open
+in their default calendar; in the Android app through `DeviceCalendarPlugin.java`, a local
+Capacitor plugin registered in `MainActivity`, which opens Android's insert-event screen
+(`Intent.ACTION_INSERT`) with `deviceCalendarEvent(spec)`: title, details, start, end and RRULE.
+It needs no calendar permission and reads nothing back; the person picks the alert and saves there.
+Google Calendar (`googleCalendarUrl`) is the secondary option. One event per day needs a file, so
+the Android app offers only the repeating event.
+
 ## Errors
 
 Core throws typed errors (`SchemaTooNewError`, `GroupFullError`, `GroupFileChangedError`,

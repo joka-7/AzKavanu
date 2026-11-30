@@ -75,7 +75,7 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
   const list = groups.groups();
   return (
     <div className="stack wide">
-      {calendarPrompt && !isNative && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
+      {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
       {join && <JoinPanel fileId={join.fileId} ownerKey={join.ownerKey} onDone={onJoinHandled} onJoined={setCalendarPrompt} />}
       {creating ? (
         <CreatePanel
@@ -808,7 +808,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
             {restoreFailed ? t.recreateFile : t.restoreFile}
           </button>
         )}
-        {!isNative && myTrack && (
+        {myTrack && (
           <button className="session-link" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
             {t.addToCalendarBtn}
           </button>

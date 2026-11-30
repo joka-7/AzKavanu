@@ -32,6 +32,7 @@
 "apps/web/src/App.tsx" = "App shell: tabs for tracks, calendar, groups and settings"
 "apps/web/src/main.tsx" = "Entry point: creates the services and renders the app"
 "apps/web/src/services.ts" = "Composition root: local store, repository, SyncController, reminder replanning"
+"apps/web/src/platform/deviceCalendar.ts" = "Opens the phone's calendar app on a filled-in event, through the app's own Android plugin"
 "apps/web/src/StartupError.tsx" = "Shown instead of the app when it cannot start: retry, save a copy, start over"
 "apps/web/src/download.ts" = "Hands the browser a file to save (exports, calendar files)"
 "apps/web/src/errors.ts" = "Turns each known sync, Drive and group error into a translated sentence"

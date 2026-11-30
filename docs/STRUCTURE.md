@@ -143,6 +143,7 @@ AzKavanu/
 │       │   │   │   │   ├── java/
 │       │   │   │   │   │   └── app/
 │       │   │   │   │   │       └── kavanu/
+│       │   │   │   │   │           ├── DeviceCalendarPlugin.java
 │       │   │   │   │   │           └── MainActivity.java
 │       │   │   │   │   ├── res/
 │       │   │   │   │   │   ├── drawable/
@@ -245,6 +246,7 @@ AzKavanu/
 │       │   └── sw-notify.js                      # Service-worker hook: tapping a reminder opens the day's study link
 │       ├── src/
 │       │   ├── platform/
+│       │   │   ├── deviceCalendar.ts             # Opens the phone's calendar app on a filled-in event, through the app's own…
 │       │   │   ├── googleAuth.ts                 # AccessTokenSource contract and the browser's Google Identity Services token…
 │       │   │   ├── googleDrive.ts                # DrivePort over the Drive REST API, confined to the app-data folder
 │       │   │   ├── googleGroupFiles.ts           # Shared group files in the visible Kavanu folder, and their permissions
@@ -282,6 +284,7 @@ AzKavanu/
 │       │   │   ├── googleGroupFiles.test.ts
 │       │   │   └── idbStore.test.ts
 │       │   ├── views/
+│       │   │   ├── EventPanel.test.tsx
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   └── TracksView.test.tsx
@@ -289,6 +292,7 @@ AzKavanu/
 │       │   ├── StartupError.test.tsx
 │       │   ├── errors.test.ts
 │       │   ├── joinLink.test.ts
+│       │   ├── services.test.ts
 │       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder

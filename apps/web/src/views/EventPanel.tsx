@@ -1,4 +1,5 @@
 import {
+  deviceCalendarEvent,
   googleCalendarUrl,
   recurrenceOf,
   repeatFromRecurrence,
@@ -12,6 +13,9 @@ import {
 } from '@kavanu/core';
 import { useState } from 'react';
 import { downloadDailyEvents, downloadEvent } from '../calendarFile';
+import { describeError } from '../errors';
+import { NoCalendarAppError, addToDeviceCalendar } from '../platform/deviceCalendar';
+import { isNative } from '../platform/notifications';
 import { weekdayNames } from '../describe';
 import { useLocale } from '../context';
 
@@ -43,6 +47,7 @@ export function EventPanel({
   const names = weekdayNames(locale);
   const dow = new Date(`${date}T12:00:00`).getDay();
 
+  // One event per day needs a calendar file, which the Android app cannot hand to the calendar: it adds the repeating event.
   const [mode, setMode] = useState<'recurring' | 'daily'>('recurring');
   const [title, setTitle] = useState(defaultTitle ?? track.title);
   const [first, setFirst] = useState<ISODate>(date);
@@ -91,7 +96,7 @@ export function EventPanel({
   return (
     <form className="session-panel event-panel" onSubmit={(e) => e.preventDefault()}>
       <strong>{t.addToCalendarBtn}</strong>
-      {!flexible && (
+      {!flexible && !isNative && (
         <div className="choices column">
           <label>
             <input type="radio" checked={mode === 'recurring'} onChange={() => setMode('recurring')} /> {t.eventModeRecurring}
@@ -194,29 +199,45 @@ export function EventPanel({
         </>
       )}
 
-      <label className="field narrow">
-        <span>{t.eventAlarm}</span>
-        <select value={alarm} onChange={(e) => setAlarm(e.target.value)}>
-          <option value="none">{t.alarmNone}</option>
-          <option value="0">{t.alarmAtStart}</option>
-          {[10, 15, 30, 60].map((n) => (
-            <option key={n} value={n}>
-              {t.alarmMin(n)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* Android's new-event screen takes no alert, so the person picks it there. */}
+      {isNative ? (
+        <p className="muted small">{t.nativeAlarmNote}</p>
+      ) : (
+        <label className="field narrow">
+          <span>{t.eventAlarm}</span>
+          <select value={alarm} onChange={(e) => setAlarm(e.target.value)}>
+            <option value="none">{t.alarmNone}</option>
+            <option value="0">{t.alarmAtStart}</option>
+            {[10, 15, 30, 60].map((n) => (
+              <option key={n} value={n}>
+                {t.alarmMin(n)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {message && <span role="status">{message}</span>}
       <div className="actions tight">
         {mode === 'recurring' ? (
           <>
-            <a className="btn primary" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
+            {/* The phone's or computer's own calendar app first; Google Calendar only for those who use it. */}
+            <button
+              type="button"
+              className="btn primary"
+              title={isNative ? undefined : t.addToMyCalendarHint}
+              onClick={() => {
+                if (!isNative) return downloadEvent(spec);
+                addToDeviceCalendar(deviceCalendarEvent(spec)).catch((err: unknown) =>
+                  setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)),
+                );
+              }}
+            >
+              {t.addToMyCalendar}
+            </button>
+            <a className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
               {t.openGoogleCalendar}
             </a>
-            <button type="button" className="btn" onClick={() => downloadEvent(spec)}>
-              {t.downloadEvent}
-            </button>
           </>
         ) : (
           <button

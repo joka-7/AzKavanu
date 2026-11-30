@@ -132,6 +132,24 @@ export function eventIcs(spec: EventSpec, now = Date.now()): string {
   return lines.map(fold).join('\r\n') + '\r\n';
 }
 
+/** What the phone's own calendar app needs to open a new event already filled in (Android's insert screen). */
+export interface DeviceCalendarEvent {
+  title: string;
+  description?: string;
+  /** Milliseconds since the epoch. */
+  begin: number;
+  end: number;
+  /** Without the `RRULE:` prefix; absent for a one-off event. */
+  rrule?: string;
+}
+
+export function deviceCalendarEvent(spec: EventSpec): DeviceCalendarEvent {
+  const { start, end } = span(spec);
+  const rrule = rruleOf(spec.repeat);
+  const description = descriptionOf(spec);
+  return { title: spec.title, ...(description ? { description } : {}), begin: start, end, ...(rrule ? { rrule } : {}) };
+}
+
 /** Opens Google Calendar's "new event" page already filled in, recurrence included. */
 export function googleCalendarUrl(spec: EventSpec): string {
   const { start, end } = span(spec);

@@ -4,6 +4,7 @@ import {
   FIXED_CYCLES,
   SHAS_TRACTATES,
   eventIcs,
+  deviceCalendarEvent,
   firstOccurrence,
   googleCalendarUrl,
   parashaRef,
@@ -659,6 +660,20 @@ describe('calendar events with recurrence', () => {
     repeat,
     alarmMinutes: 15,
     ...extra,
+  });
+
+  it.each<[string, Parameters<typeof rruleOf>[0], string | undefined]>([
+    ['a one-off event', { freq: 'none', end: { type: 'never' } }, undefined],
+    ['a weekly event', { freq: 'weekly', days: [3], end: { type: 'count', count: 4 } }, 'FREQ=WEEKLY;BYDAY=WE;COUNT=4'],
+  ])('describes %s for the phone\'s own calendar app', (_name, repeat, rrule) => {
+    const event = deviceCalendarEvent(spec(repeat));
+    expect(event).toEqual({
+      title: 'Daf Yomi, בכורות',
+      description: 'Study; with a partner\n\nhttps://www.sefaria.org.il/Bekhorot.54a?lang=he',
+      begin: toLocalDate('2026-11-11', 6, 30).getTime(),
+      end: toLocalDate('2026-11-11', 7, 15).getTime(),
+      ...(rrule ? { rrule } : {}),
+    });
   });
 
   it('writes RRULEs for daily, weekly, monthly and bounded repeats', () => {
