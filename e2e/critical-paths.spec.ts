@@ -5,6 +5,26 @@ async function dismissInstallBanner(page: Page) {
   if (await notNow.isVisible()) await notNow.click();
 }
 
+/** Resolves once the app's IndexedDB holds a day marked done: the save follows the screen by a moment. */
+async function savedDone(page: Page) {
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const open = indexedDB.open('kavanu');
+        open.onsuccess = () => {
+          const keys = open.result.transaction('kv').objectStore('kv').getAll();
+          keys.onsuccess = () => {
+            const docs = keys.result as { records?: Record<string, { done?: boolean }> }[];
+            resolve(docs.some((d) => Object.values(d.records ?? {}).some((r) => r.done === true)));
+            open.result.close();
+          };
+          keys.onerror = () => resolve(false);
+        };
+        open.onerror = () => resolve(false);
+      }),
+  );
+}
+
 async function addTrack(page: Page, title: string) {
   await page.getByRole('button', { name: 'Tracks', exact: true }).click();
   await page.getByRole('button', { name: 'New track' }).click();
@@ -25,6 +45,7 @@ test('a track added and marked done today is still done after a reload', async (
   const done = page.getByRole('button', { name: /Psalms/ }).filter({ has: page.locator('svg') }).first();
   await done.click();
   await expect(done).toHaveAttribute('aria-pressed', 'true');
+  await savedDone(page);
 
   await page.reload();
   await expect(page.getByRole('button', { name: /Psalms/ }).first()).toHaveAttribute('aria-pressed', 'true');
