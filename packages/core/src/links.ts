@@ -23,7 +23,9 @@ export function safe(url: string | undefined): string | null {
   if (!url) return null;
   try {
     // User-supplied templates are untrusted once synced: never emit javascript: or data: links.
-    return SAFE_PROTOCOLS.has(new URL(url).protocol) ? url : null;
+    // The parsed form, not the input: it has no line breaks to smuggle lines into a calendar file.
+    const parsed = new URL(url);
+    return SAFE_PROTOCOLS.has(parsed.protocol) ? parsed.href : null;
   } catch {
     return null;
   }

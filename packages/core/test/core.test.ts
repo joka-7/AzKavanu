@@ -25,6 +25,7 @@ import {
   mergeDocs,
   planReminders,
   resolveLink,
+  safe,
   sessionOn,
   toLocalDate,
   type RecordDoc,
@@ -430,6 +431,14 @@ describe('calendar file', () => {
     for (const line of ics.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     // Unfolding restores the whole summary, including multi-byte Hebrew.
     expect(ics.replace(/\r\n /g, '')).toContain('SUMMARY:Daf Yomi: בכורות');
+  });
+
+  it('cannot be given extra properties through line breaks in a link', () => {
+    const url = safe('https://example.org/x\r\nATTENDEE:mailto:x@example.org');
+    const item = { id: 'a', fireAt: Date.UTC(2026, 10, 11), title: 't', body: 'b', url, trackId: 't', date: '2026-11-11' };
+    const lines = buildIcs([item], 'c', Date.UTC(2026, 10, 10)).replace(/\r\n /g, '').split('\r\n');
+    expect(lines.some((l) => l.startsWith('ATTENDEE'))).toBe(false);
+    expect(lines).toContain('URL:https://example.org/xATTENDEE:mailto:x@example.org');
   });
 });
 
