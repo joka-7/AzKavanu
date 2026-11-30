@@ -446,14 +446,17 @@ export class GroupManager {
     const downloaded = parseGroupDoc(await this.files.download(m.driveFileId));
     // Once a group is known to be signed it stays so, whatever a later copy of the file claims.
     const signed = m.ownerKey !== undefined || isSigned(cached?.doc ?? downloaded);
-    const remote = this.admit(signed ? await this.verified(id, cached?.doc, downloaded, m.ownerKey) : downloaded);
+    const { doc: remote, rejected } = this.admit(signed ? await this.verified(id, cached?.doc, downloaded, m.ownerKey) : downloaded);
+    // A rejected record stays in the file as it is, unless it is in my own section: writing our older
+    // copy over another member's would only be undone by their next sync, round after round.
+    const keepInFile = Object.fromEntries(Object.entries(rejected).filter(([k]) => k !== key));
     const merged = mergeDocs(cached?.doc ?? { schemaVersion: SCHEMA_VERSION, records: {} }, remote);
     let doc = merged.merged;
     if (isSchedule(remote)) {
       await this.setCache(id, { doc, version });
       return;
     }
-    let mustPush = merged.remoteStale;
+    let mustPush = Object.entries(doc.records).some(([k, rec]) => !(k in keepInFile) && remote.records[k]?.hlc !== rec.hlc);
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
     const existing = doc.records[key];
@@ -465,7 +468,7 @@ export class GroupManager {
     }
 
     let newVersion = version;
-    if (mustPush) newVersion = (await this.files.update(m.driveFileId, doc)).version;
+    if (mustPush) newVersion = (await this.files.update(m.driveFileId, { ...doc, records: { ...doc.records, ...keepInFile } })).version;
     await this.setCache(id, { doc, version: newVersion });
   }
 
@@ -542,21 +545,25 @@ export class GroupManager {
 
   /**
    * Stamps in a shared file come from other people. One far in the future would
-   * win every merge forever, so leave that record out (the merge keeps our copy);
+   * win every merge forever, so leave that record out of the merge (our copy is what we show);
    * otherwise advance our clock past it so that our own next write sorts later.
    * Dropping rather than failing matters: a member can sign their own section with
    * any stamp, and must not be able to stop everyone else's sync that way.
    */
-  private admit(doc: GroupDoc): GroupDoc {
+  private admit(doc: GroupDoc): { doc: GroupDoc; rejected: Record<string, GroupRecord> } {
     const limit = Date.now() + 86_400_000;
     const records: Record<string, GroupRecord> = {};
+    const rejected: Record<string, GroupRecord> = {};
     for (const [key, rec] of Object.entries(doc.records)) {
       const { ms } = parseHlc(rec.hlc);
-      if (!Number.isFinite(ms) || ms > limit) continue;
+      if (!Number.isFinite(ms) || ms > limit) {
+        rejected[key] = rec;
+        continue;
+      }
       this.repo.clock.observe(rec.hlc);
       records[key] = rec;
     }
-    return { ...doc, records };
+    return { doc: { ...doc, records }, rejected };
   }
 
   private projection(displayName: string, trackId: string): Omit<GroupMember, 'hlc'> & { hlc: string } {

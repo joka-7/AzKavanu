@@ -467,6 +467,8 @@ describe('signed shared-progress groups', () => {
     await dana.groups.sync();
     expect(dana.groups.groups()[0]!.error).toBeUndefined();
     expect(eliRow(dana)!.displayName).toBe('Eli');
+    // Left in the file as it is, not overwritten with the old copy: that would start an upload war with Eli.
+    expect((await read()).records[eliKey].displayName).toBe('Evil');
   });
 
   it('reports a missing key instead of overwriting the member\'s section', async () => {
