@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EventPanel } from '../../src/views/EventPanel';
 import { renderWith, testServices } from '../services';
@@ -19,8 +19,40 @@ describe('EventPanel', () => {
     });
     renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
 
-    const buttons = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(buttons[0]).toBe('Add to my calendar');
+    expect(screen.getByRole('button', { name: 'Add to my calendar' }).className).toContain('primary');
     expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href')).toContain('calendar.google.com');
+  });
+
+  async function open() {
+    const services = await testServices();
+    const track = await services.repo.saveTrack({
+      title: 'Daf Yomi',
+      color: '#27408b',
+      schedule: { kind: 'fixedCycle', cycle: 'dafYomi' },
+      link: { provider: 'builtin' },
+      reminders: [],
+      archived: false,
+    });
+    renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
+  }
+
+  it('repeats every N weeks, and gives Google Calendar one link per time when there are several', async () => {
+    await open();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add another time' }));
+    fireEvent.change(screen.getByLabelText('Start 2'), { target: { value: '21:00' } });
+
+    const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
+    expect(links).toHaveLength(2);
+    for (const href of links) expect(href).toContain('FREQ=WEEKLY;INTERVAL=2');
+    expect(links[1]).toContain('T2100');
+    expect(screen.getByRole('combobox', { name: 'Each lasts' })).toBeTruthy();
+  });
+
+  it('lets separate daily events be limited to chosen weekdays', async () => {
+    await open();
+    fireEvent.click(screen.getByLabelText(/A separate event for each day/));
+    expect(screen.getByRole('group', { name: 'Only on these days (none selected = every study day)' })).toBeTruthy();
   });
 });

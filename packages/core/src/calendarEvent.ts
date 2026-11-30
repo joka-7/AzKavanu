@@ -6,6 +6,8 @@ export type EventEnd = { type: 'never' } | { type: 'until'; date: ISODate } | { 
 
 export interface EventRepeat {
   freq: 'none' | 'daily' | 'weekly' | 'monthly';
+  /** Every this many days, weeks or months; 1 when absent. */
+  interval?: number;
   /** Sunday = 0. Used by weekly. */
   days?: number[];
   /** Days of the Gregorian month. Used by monthly. */
@@ -70,6 +72,8 @@ export function firstOccurrence(spec: Pick<EventSpec, 'date' | 'repeat'>): ISODa
 export function rruleOf(repeat: EventRepeat): string | null {
   if (repeat.freq === 'none') return null;
   const parts = [`FREQ=${repeat.freq.toUpperCase()}`];
+  const interval = Math.floor(repeat.interval ?? 1);
+  if (interval > 1) parts.push(`INTERVAL=${interval}`);
   if (repeat.freq === 'weekly' && repeat.days?.length) {
     parts.push(`BYDAY=${[...repeat.days].sort((a, b) => a - b).map((d) => DAY_CODES[d]).join(',')}`);
   }
@@ -99,16 +103,12 @@ function descriptionOf(spec: EventSpec): string {
   return [spec.description?.trim(), spec.url].filter(Boolean).join('\n\n');
 }
 
-/** A calendar file with a single (possibly recurring) event. */
-export function eventIcs(spec: EventSpec, now = Date.now()): string {
+/** The VEVENT lines of one (possibly recurring) event. */
+function eventLines(spec: EventSpec, now: number): string[] {
   const { start, end } = span(spec);
   const rrule = rruleOf(spec.repeat);
   const description = descriptionOf(spec);
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Az Kavanu//Event//EN',
-    'CALSCALE:GREGORIAN',
+  return [
     'BEGIN:VEVENT',
     `UID:${spec.uid.replace(/[^A-Za-z0-9|_-]/g, '')}@az-kavanu`,
     `DTSTAMP:${utcStamp(now)}`,
@@ -128,9 +128,18 @@ export function eventIcs(spec: EventSpec, now = Date.now()): string {
           'END:VALARM',
         ]),
     'END:VEVENT',
-    'END:VCALENDAR',
   ];
+}
+
+/** A calendar file with these (possibly recurring) events: one per time of day the person chose. */
+export function eventsIcs(specs: readonly EventSpec[], now = Date.now()): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Az Kavanu//Event//EN', 'CALSCALE:GREGORIAN', ...specs.flatMap((spec) => eventLines(spec, now)), 'END:VCALENDAR'];
   return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** A calendar file with a single (possibly recurring) event. */
+export function eventIcs(spec: EventSpec, now = Date.now()): string {
+  return eventsIcs([spec], now);
 }
 
 /** What the phone's own calendar app needs to open a new event already filled in (Android's insert screen). */

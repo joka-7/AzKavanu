@@ -534,6 +534,19 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       setNotice(t.ownershipAccepted);
     });
 
+  const updatePlan = () =>
+    run(async () => {
+      if (!confirm(t.confirmUpdatePlan)) return;
+      await groups.updatePlan(group.id);
+      setNotice(t.planUpdated);
+    });
+
+  const applyPlan = () =>
+    run(async () => {
+      await groups.applyPlan(group.id);
+      setNotice(t.planApplied);
+    });
+
   const upgrade = () =>
     run(async () => {
       if (!confirm(t.confirmUpgrade)) return;
@@ -597,6 +610,27 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {group.description && <p>{group.description}</p>}
       </div>
       {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
+      {group.planDiffers && (
+        <div className="invite-panel">
+          <p>{owner ? t.planChangedOwner : t.planChangedMember}</p>
+          <div className="actions tight">
+            {owner ? (
+              <button className="btn primary" disabled={busy} onClick={() => void updatePlan()}>
+                {t.updatePlan}
+              </button>
+            ) : (
+              <>
+                <button className="btn primary" disabled={busy} onClick={() => void applyPlan()}>
+                  {t.applyPlan}
+                </button>
+                <button className="btn" disabled={busy} onClick={() => void run(() => groups.keepOwnPlan(group.id))}>
+                  {t.keepMine}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {group.successor?.isMe && (
         <div className="invite-panel">
           {group.successor.accepted ? (

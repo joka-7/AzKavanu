@@ -122,6 +122,16 @@ whose signature fails, so one member cannot stop the others' sync. The owner's P
 access list (`GoogleGroupFiles.peopleWithAccess`, `unshare`) shows and removes the named
 accounts on the file.
 
+A group's plan is `meta.track`, copied from the owner's track at creation; members get their own
+track from it when they join. The owner can write their track's current schedule and link into it
+again (`updatePlan`; signed in a signed group, a plain rewrite in a schedule-only or older group).
+Plans are compared by `planKey`, which leaves out the pacing (`advance`), title and colour, as
+those are each member's own: `GroupView.planDiffers` tells the owner their track has moved on,
+and a member that the group's plan differs from theirs. `applyPlan` takes the schedule and link
+into the member's track, keeping their pacing; `keepOwnPlan` stores the plan's key on the device
+(`plan-kept:<group>`) so it is not offered again until it changes. Member stats and new joiners
+follow the updated plan; calendar events already added are not changed.
+
 A shared-progress group made before signing (file version 1) can be signed by its owner
 (`upgradeGroup`): the owner's app rewrites the file at version 4 from its own copy, with the group
 record and the owner's section signed under the owner's key, and returns that key for a new
@@ -307,8 +317,12 @@ in their default calendar; in the Android app through `DeviceCalendarPlugin.java
 Capacitor plugin registered in `MainActivity`, which opens Android's insert-event screen
 (`Intent.ACTION_INSERT`) with `deviceCalendarEvent(spec)`: title, details, start, end and RRULE.
 It needs no calendar permission and reads nothing back; the person picks the alert and saves there.
-Google Calendar (`googleCalendarUrl`) is the secondary option. One event per day needs a file, so
-the Android app offers only the repeating event.
+Google Calendar (`googleCalendarUrl`) is the secondary option. A repeat can run every N days,
+weeks or months (`EventRepeat.interval`, RRULE `INTERVAL`). Several times of day make one event per
+time, sharing a length: one calendar file (`eventsIcs`), one Android insert screen after another,
+and one Google Calendar link per time, since a link carries one event. One event per day needs a
+file, so the Android app offers only the repeating event; those per-day events can be limited to
+chosen weekdays.
 
 ## Errors
 
