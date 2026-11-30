@@ -157,6 +157,8 @@ describe('group options', () => {
     await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
     expect(eli.repo.tracks()[0]!.schedule).toMatchObject({ recurrence: { type: 'flexible', times: 2 } });
 
+    await dana.groups.sync();
+    await dana.groups.approveMember(id, eli.repo.memberships()[id]!.memberId);
     const noa = await user('Noa', files);
     await expect(noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null })).rejects.toBeInstanceOf(GroupFullError);
     expect(noa.repo.tracks()).toEqual([]);
@@ -192,7 +194,7 @@ describe('schedule-only groups', () => {
   it('writes a shared-progress group at the signed version with its member section', async () => {
     const { files, fileId } = await setup();
     const doc = files.files.get(fileId)!.content as { schemaVersion: number; records: Record<string, { mode?: string }> };
-    expect(doc.schemaVersion).toBe(3);
+    expect(doc.schemaVersion).toBe(4);
     expect(Object.keys(doc.records).sort()).toEqual([expect.stringMatching(/^member:/), 'meta'].sort());
     expect(doc.records.meta).toMatchObject({ mode: 'progress' });
   });
@@ -294,7 +296,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(4))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(5))).toThrow(SchemaTooNewError);
   });
 });
 
@@ -374,11 +376,11 @@ describe('signed shared-progress groups', () => {
   }
   const eliRow = (g: { groups: GroupManager }) => g.groups.groups()[0]!.members.find((m) => m.displayName === 'Eli' || m.displayName === 'Evil');
 
-  it('writes a version 3 file whose group record and owner section carry the owner key and a signature', async () => {
+  it('writes a version 4 file whose group record and owner section carry the owner key and a signature', async () => {
     const { files, dana, groupId, fileId } = await setup();
     const content = (await files.download(fileId)) as any;
     const ownerKey = `member:${dana.repo.memberships()[groupId]!.memberId}`;
-    expect(content.schemaVersion).toBe(3);
+    expect(content.schemaVersion).toBe(4);
     expect(content.records.meta.pub).toMatch(/^[A-Za-z0-9_-]{87}$/);
     expect(content.records.meta.sig).toMatch(/^[A-Za-z0-9_-]{86}$/);
     expect(content.records[ownerKey].pub).toBe(content.records.meta.pub);
@@ -606,5 +608,187 @@ describe('restoring a group file from the owner copy', () => {
     const eli = await user('Eli', files);
     await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
     await expect(eli.groups.restoreGroup(groupId, 'overwrite')).rejects.toThrow(/owner/);
+  });
+});
+
+describe('member approval in groups with a size limit', () => {
+  async function limited(maxMembers = 3) {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const groupId = await dana.groups.createGroup({ name: 'Small', displayName: 'Dana', trackId: track.id, maxMembers });
+    const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+    const join = async (name: string) => {
+      const u = await user(name, files);
+      await u.groups.joinGroup({ fileId, displayName: name, trackId: null });
+      return { ...u, memberId: u.repo.memberships()[groupId]!.memberId };
+    };
+    return { files, dana, groupId, fileId, join };
+  }
+  const names = (u: { groups: GroupManager }) => u.groups.groups()[0]!.members.map((m) => m.displayName);
+
+  it('shows a new member to others, and counts them, only once the owner approves', async () => {
+    const { dana, groupId, join } = await limited();
+    const eli = await join('Eli');
+    await dana.groups.sync();
+    expect(names(dana)).toEqual(['Dana']);
+    expect(dana.groups.groups()[0]!.pending).toEqual([{ memberId: eli.memberId, displayName: 'Eli' }]);
+    expect(eli.groups.groups()[0]!.awaitingApproval).toBe(true);
+
+    await dana.groups.approveMember(groupId, eli.memberId);
+    await eli.groups.sync();
+    expect(names(dana)).toEqual(['Dana', 'Eli']);
+    expect(dana.groups.groups()[0]!.pending).toEqual([]);
+    expect(eli.groups.groups()[0]!.awaitingApproval).toBe(false);
+    expect(names(eli)).toEqual(['Eli', 'Dana']);
+  });
+
+  it('cannot be filled with made-up members', async () => {
+    const { dana, files, fileId, join } = await limited(2);
+    await join('Fake 1');
+    await join('Fake 2');
+    await dana.groups.sync();
+    // Pending members do not count, so a real person can still join and be approved.
+    const noa = await user('Noa', files);
+    expect((await noa.groups.peek(fileId)).memberCount).toBe(1);
+    await noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null });
+  });
+
+  it('refuses to approve past the limit, and only the owner may approve', async () => {
+    const { dana, groupId, join } = await limited(2);
+    const eli = await join('Eli');
+    const noa = await join('Noa');
+    await dana.groups.sync();
+    await dana.groups.approveMember(groupId, eli.memberId);
+    await expect(dana.groups.approveMember(groupId, noa.memberId)).rejects.toBeInstanceOf(GroupFullError);
+    await expect(eli.groups.approveMember(groupId, noa.memberId)).rejects.toThrow(/owner/);
+  });
+
+  it('approves the members of an older limited group automatically on the owner\'s next sync', async () => {
+    const { dana, files, groupId, fileId, join } = await limited();
+    const eli = await join('Eli');
+    // As written by an app from before approvals: no list of approved members.
+    const content = (await files.download(fileId)) as any;
+    const { admitted: _admitted, sig: _sig, ...meta } = content.records.meta;
+    const ownerId = dana.repo.memberships()[groupId]!.memberId;
+    const old = { ...meta, hlc: formatHlc(Date.now(), 1, 'old') };
+    content.records.meta = { ...old, sig: await new WebCryptoSigner(dana.store).sign(ownerId, recordMessage(groupId, 'meta', old)) };
+    content.schemaVersion = 3;
+    await files.update(fileId, content);
+
+    await dana.groups.sync();
+    expect(names(dana)).toEqual(['Dana', 'Eli']);
+    expect(((await files.download(fileId)) as any).schemaVersion).toBe(4);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.awaitingApproval).toBe(false);
+  });
+
+  it('leaves groups without a limit open, as before', async () => {
+    const { files, dana, fileId } = await setup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    expect(names(dana)).toEqual(['Dana', 'Eli']);
+    expect(dana.groups.groups()[0]!.pending).toEqual([]);
+  });
+});
+
+describe('handing over ownership', () => {
+  async function trio() {
+    const { files, dana, groupId, fileId } = await setup();
+    const join = async (name: string) => {
+      const u = await user(name, files);
+      await u.groups.joinGroup({ fileId, displayName: name, trackId: null });
+      return { ...u, memberId: u.repo.memberships()[groupId]!.memberId };
+    };
+    const eli = await join('Eli');
+    const noa = await join('Noa');
+    await dana.groups.sync();
+    return { files, dana, eli, noa, groupId, fileId };
+  }
+
+  it('makes the chosen member the owner once they accept, on every member\'s device', async () => {
+    const { dana, eli, noa, groupId } = await trio();
+    const ownerKeyBefore = dana.repo.memberships()[groupId]!.ownerKey;
+
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.successor).toMatchObject({ memberId: eli.memberId, isMe: true });
+    await eli.groups.acceptOwnership(groupId);
+
+    await dana.groups.sync();
+    await noa.groups.sync();
+    for (const u of [dana, eli, noa]) expect(u.repo.memberships()[groupId]!.ownerKey).not.toBe(ownerKeyBefore);
+    expect(eli.repo.memberships()[groupId]!.role).toBe('owner');
+    expect(dana.repo.memberships()[groupId]!.role).toBe('member');
+    expect(noa.repo.memberships()[groupId]!.role).toBe('member');
+    expect(eli.groups.groups()[0]!.successor).toBeUndefined();
+
+    // The new owner's changes to the group record are accepted by the others.
+    await eli.groups.restoreGroup(groupId, 'overwrite');
+    await noa.groups.sync();
+    expect(noa.groups.groups()[0]!.error).toBeUndefined();
+  });
+
+  it('is followed by a member who was offline during the offer, and by an old invitation link', async () => {
+    const { files, dana, eli, noa, groupId, fileId } = await trio();
+    const oldKey = dana.repo.memberships()[groupId]!.ownerKey!;
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await eli.groups.sync();
+    await eli.groups.acceptOwnership(groupId);
+
+    // Noa saw neither the offer nor the acceptance until now.
+    await noa.groups.sync();
+    expect(noa.repo.memberships()[groupId]!.ownerKey).toBe(eli.repo.memberships()[groupId]!.ownerKey);
+    const late = await user('Late', files);
+    expect((await late.groups.peek(fileId, oldKey)).ownerKey).toBe(eli.repo.memberships()[groupId]!.ownerKey);
+  });
+
+  it('cannot be claimed by a member the owner did not choose, nor offered by anyone but the owner', async () => {
+    const { files, eli, noa, groupId, fileId } = await trio();
+    await expect(eli.groups.offerOwnership(groupId, noa.memberId)).rejects.toThrow(/owner/);
+    await expect(noa.groups.acceptOwnership(groupId)).rejects.toThrow(/offered/);
+
+    // Noa forges a group record under her own key, with no handover from the owner.
+    const content = (await files.download(fileId)) as any;
+    const pub = await new WebCryptoSigner(noa.store).publicKey(noa.memberId);
+    const forged = { ...content.records.meta, name: 'Mine now', pub, hlc: formatHlc(Date.now() + 1000, 0, 'evil') };
+    delete forged.sig;
+    forged.sig = await new WebCryptoSigner(noa.store).sign(noa.memberId, recordMessage(groupId, 'meta', forged));
+    content.records.meta = forged;
+    await files.update(fileId, content);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.name).toBe('Morning Daf');
+    expect(eli.repo.memberships()[groupId]!.role).toBe('member');
+  });
+
+  it('can be withdrawn before it is accepted', async () => {
+    const { dana, eli, groupId } = await trio();
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await dana.groups.withdrawOwnershipOffer(groupId);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.successor).toBeUndefined();
+    await expect(eli.groups.acceptOwnership(groupId)).rejects.toThrow(/offered/);
+  });
+
+  it('ignores a withdrawn offer that the member uses anyway', async () => {
+    const { files, dana, eli, noa, groupId, fileId } = await trio();
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    const offer = ((await files.download(fileId)) as any).records.meta.successor;
+    await dana.groups.withdrawOwnershipOffer(groupId);
+    await noa.groups.sync();
+
+    // Eli kept the signed offer and writes the takeover by hand.
+    const content = (await files.download(fileId)) as any;
+    const { successor: _s, sig: _sig, ...meta } = content.records.meta;
+    const takeover = { ...meta, name: 'Taken', pub: offer.pub, handover: { from: meta.pub, sig: offer.sig, at: offer.at }, hlc: formatHlc(Date.now() + 1000, 0, 'eli') };
+    content.records.meta = { ...takeover, sig: await new WebCryptoSigner(eli.store).sign(eli.memberId, recordMessage(groupId, 'meta', takeover)) };
+    await files.update(fileId, content);
+
+    for (const u of [dana, noa]) {
+      await u.groups.sync();
+      expect(u.groups.groups()[0]!.name).toBe('Morning Daf');
+      expect(u.repo.memberships()[groupId]!.ownerKey).not.toBe(offer.pub);
+    }
   });
 });

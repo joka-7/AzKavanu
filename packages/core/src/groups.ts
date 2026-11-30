@@ -1,10 +1,11 @@
 import { mergeDocs, type RecordDoc } from './crdt';
 import { addDays, type ISODate } from './dates';
-import { parseHlc } from './hlc';
+import { compareHlc, parseHlc } from './hlc';
 import {
   GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
+  SIGNED_GROUP_SCHEMA_VERSION,
   parseGroupDoc,
   type GroupMember,
   type GroupMeta,
@@ -93,6 +94,12 @@ export interface GroupView {
   role: Membership['role'];
   driveFileId: string;
   members: MemberView[];
+  /** Owner of a group that needs approval: members waiting for it. Empty otherwise. */
+  pending: { memberId: string; displayName: string }[];
+  /** My section waits for the owner's approval, so the others do not see it yet. */
+  awaitingApproval: boolean;
+  /** The member the owner offered the group to, until they accept or the offer is withdrawn. */
+  successor?: { memberId: string; displayName: string; isMe: boolean };
   error?: string | undefined;
   errorCode?: GroupErrorCode;
   /** The error behind `error`, from this session's last sync; absent after a restart. */
@@ -112,7 +119,33 @@ function memberKey(memberId: string): string {
 function isSigned(doc: GroupDoc): boolean {
   const meta = doc.records.meta;
   // A shared-progress file at the signed version counts as signed even if its key was stripped.
-  return meta?.kind === 'meta' && (meta.pub !== undefined || (meta.mode === 'progress' && doc.schemaVersion >= GROUP_SCHEMA_VERSION));
+  return meta?.kind === 'meta' && (meta.pub !== undefined || (meta.mode === 'progress' && doc.schemaVersion >= SIGNED_GROUP_SCHEMA_VERSION));
+}
+
+/**
+ * A group with a size limit lets in only the members its owner approved, so made-up sections
+ * cannot fill it. An older limited group without the list counts everyone until its owner's app
+ * writes one.
+ */
+function needsApproval(meta: GroupMeta): boolean {
+  return meta.mode === 'progress' && meta.maxMembers !== undefined && meta.admitted !== undefined;
+}
+
+/** Whether a member section counts: shown to others and counted against the limit. */
+function counts(meta: GroupMeta, key: string, rec: GroupMember): boolean {
+  return !needsApproval(meta) || (rec.pub !== undefined && meta.admitted?.[key] === rec.pub);
+}
+
+function countedMembers(meta: GroupMeta, doc: GroupDoc): number {
+  return Object.entries(doc.records).filter(([k, r]) => r.kind === 'member' && !r.left && counts(meta, k, r)).length;
+}
+
+/**
+ * What the owner signs to hand the group to the holder of `pub`. `at` is when it was offered: a
+ * group record the owner signed later without this offer (a withdrawal, another offer) outranks it.
+ */
+export function handoverMessage(groupId: string, pub: string, at: string): string {
+  return canonicalJson({ v: 1, group: groupId, handoverTo: pub, at });
 }
 
 /** What a record's signature covers: the group, the record's place in the file and everything in it but the signature. */
@@ -242,9 +275,19 @@ export class GroupManager {
       const meta = cached?.doc.records.meta;
       if (!cached || meta?.kind !== 'meta') continue;
       const members: MemberView[] = [];
+      const pending: GroupView['pending'] = [];
+      let awaitingApproval = false;
       for (const [key, rec] of Object.entries(cached.doc.records)) {
         if (meta.mode === 'schedule' || rec.kind !== 'member' || rec.left) continue;
         const memberId = key.slice('member:'.length);
+        const isMe = memberId === m.memberId;
+        if (!counts(meta, key, rec)) {
+          if (isMe) awaitingApproval = true;
+          else {
+            if (m.role === 'owner') pending.push({ memberId, displayName: rec.displayName });
+            continue;
+          }
+        }
         members.push({
           memberId,
           displayName: rec.displayName,
@@ -253,7 +296,12 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      const heir = meta.successor ? cached.doc.records[meta.successor.key] : undefined;
+      const successor =
+        meta.successor && heir?.kind === 'member'
+          ? { memberId: meta.successor.key.slice('member:'.length), displayName: heir.displayName, isMe: meta.successor.key === memberKey(m.memberId) }
+          : undefined;
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -296,7 +344,9 @@ export class GroupManager {
       // Members' progress is in the file, so every record is signed and the owner's key is pinned in the group record.
       const pub = await this.signer.publicKey(memberId);
       ownerKey = pub;
-      records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, pub });
+      // A limited group admits its members one by one, starting with the owner.
+      const admitted = meta.maxMembers !== undefined ? { admitted: { [memberKey(memberId)]: pub } } : {};
+      records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, ...admitted, pub });
       records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId), pub });
     }
     const doc = parseGroupDoc({ schemaVersion: mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION, records });
@@ -323,9 +373,11 @@ export class GroupManager {
     const meta = doc.records.meta;
     if (meta?.kind !== 'meta') throw new NotAGroupFileError();
     const signed = isSigned(doc);
-    if (ownerKey !== undefined && meta.pub !== ownerKey) throw new GroupKeyMismatchError('invitation');
+    // An invitation from before a handover names the previous owner, who signed the handover.
+    if (ownerKey !== undefined && meta.pub !== ownerKey && !(await this.handedOver(meta.id, meta, ownerKey))) throw new GroupKeyMismatchError('invitation');
     const checked = signed ? await this.verified(meta.id, undefined, doc, ownerKey) : doc;
-    const memberCount = Object.values(checked.records).filter((r) => r.kind === 'member' && !r.left).length;
+    const checkedMeta = checked.records.meta;
+    const memberCount = checkedMeta?.kind === 'meta' ? countedMembers(checkedMeta, checked) : 0;
     return {
       id: meta.id,
       name: meta.name,
@@ -426,7 +478,8 @@ export class GroupManager {
     }
   }
 
-  private async syncGroup(id: string, m: Membership): Promise<void> {
+  private async syncGroup(id: string, membership: Membership): Promise<void> {
+    let m = membership;
     const cached = this.cache.get(id);
     const version = await this.files.version(m.driveFileId);
     // A schedule-only group is read, never written: members keep their progress to themselves.
@@ -457,6 +510,25 @@ export class GroupManager {
       return;
     }
     let mustPush = Object.entries(doc.records).some(([k, rec]) => !(k in keepInFile) && remote.records[k]?.hlc !== rec.hlc);
+
+    // After a handover the group record carries the new owner's key: follow it, and with it who owns the group.
+    const meta = doc.records.meta;
+    if (signed && meta?.kind === 'meta' && meta.pub !== undefined && meta.pub !== m.ownerKey) {
+      const role = meta.pub === (await this.signer.existingPublicKey(m.memberId)) ? 'owner' : 'member';
+      const { hlc: _hlc, ...fields } = m;
+      await this.repo.saveMembership(id, { ...fields, ownerKey: meta.pub, role });
+      m = this.repo.memberships()[id] ?? m;
+    }
+    // An owner's app approves everyone already in a limited group made before approvals.
+    if (signed && m.role === 'owner' && meta?.kind === 'meta' && meta.mode === 'progress' && meta.maxMembers !== undefined && meta.admitted === undefined) {
+      const admitted = Object.fromEntries(
+        Object.entries(doc.records).flatMap(([k, r]) => (r.kind === 'member' && !r.left && r.pub !== undefined ? [[k, r.pub]] : [])),
+      );
+      const { sig: _sig, ...unsigned } = meta;
+      const next = await this.signRecord(id, 'meta', m.memberId, { ...unsigned, admitted, hlc: this.repo.clock.tick() });
+      doc = { schemaVersion: Math.max(doc.schemaVersion, GROUP_SCHEMA_VERSION), records: { ...doc.records, meta: next } };
+      mustPush = true;
+    }
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
     const existing = doc.records[key];
@@ -504,19 +576,102 @@ export class GroupManager {
     const records: Record<string, GroupRecord> = {};
     for (const [key, rec] of Object.entries(doc.records)) {
       // The group record must carry the owner's key from the invitation when this device has it.
-      const pinned = known?.records[key]?.pub ?? (key === 'meta' ? ownerKey : undefined);
-      if (await this.trusted(groupId, key, rec, pinned)) records[key] = rec;
+      const knownMeta = known?.records.meta;
+      const approvedKey = knownMeta?.kind === 'meta' ? knownMeta.admitted?.[key] : undefined;
+      const pinned = known?.records[key]?.pub ?? (key === 'meta' ? ownerKey : approvedKey);
+      if (await this.trusted(groupId, key, rec, pinned, knownMeta?.kind === 'meta' ? knownMeta : undefined)) records[key] = rec;
     }
     // A copy with no trustworthy group record is only fatal when we have no earlier copy to keep.
     if (records.meta?.kind !== 'meta' && known?.records.meta === undefined) throw new GroupVerificationError();
     return { ...doc, records };
   }
 
-  private async trusted(groupId: string, key: string, rec: GroupRecord, pinned: string | undefined): Promise<boolean> {
+  private async trusted(groupId: string, key: string, rec: GroupRecord, pinned: string | undefined, knownMeta?: GroupMeta): Promise<boolean> {
     const placedRight = key === 'meta' ? rec.kind === 'meta' : key.startsWith('member:') && rec.kind === 'member';
     if (!placedRight || rec.pub === undefined || rec.sig === undefined) return false;
-    if (pinned !== undefined && pinned !== rec.pub) return false;
+    // A group record under a new key is accepted only with the pinned owner's signed handover to it.
+    if (pinned !== undefined && pinned !== rec.pub && !(rec.kind === 'meta' && (await this.handedOver(groupId, rec, pinned, knownMeta)))) return false;
     return this.signer.verify(rec.pub, recordMessage(groupId, key, rec), rec.sig);
+  }
+
+  /**
+   * Whether the holder of `from` signed this group record's handover to its key, and has not said
+   * otherwise since: a later record of theirs (`known`) that no longer carries the offer withdrew it.
+   * A device that never saw the withdrawal cannot tell, so an offer is best withdrawn soon.
+   */
+  private async handedOver(groupId: string, meta: GroupMeta, from: string, known?: GroupMeta): Promise<boolean> {
+    const handover = meta.handover;
+    if (meta.pub === undefined || handover?.from !== from) return false;
+    const withdrawn = known !== undefined && known.pub === from && compareHlc(known.hlc, handover.at) > 0 && known.successor?.sig !== handover.sig;
+    if (withdrawn) return false;
+    return this.signer.verify(from, handoverMessage(groupId, meta.pub, handover.at), handover.sig);
+  }
+
+  /** My membership in a signed group I own, with a fresh copy of its file. */
+  private async owned(groupId: string): Promise<{ m: Membership; doc: GroupDoc; meta: GroupMeta }> {
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    if (m.role !== 'owner') throw new Error('Only the owner can do this');
+    return { m, ...(await this.freshSigned(groupId, m)) };
+  }
+
+  private async freshSigned(groupId: string, m: Membership): Promise<{ doc: GroupDoc; meta: GroupMeta }> {
+    await this.syncGroup(groupId, m);
+    const doc = this.cache.get(groupId)?.doc;
+    const meta = doc?.records.meta;
+    if (!doc || meta?.kind !== 'meta' || !isSigned(doc)) throw new Error('This group does not sign its entries');
+    return { doc, meta };
+  }
+
+  /** Sign a new group record with my key and write it, at the version that understands its fields. */
+  private async writeMeta(groupId: string, m: Membership, doc: GroupDoc, meta: GroupMeta): Promise<void> {
+    const { sig: _sig, ...unsigned } = meta;
+    const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.repo.clock.tick() });
+    const updated: GroupDoc = { schemaVersion: Math.max(doc.schemaVersion, GROUP_SCHEMA_VERSION), records: { ...doc.records, meta: next } };
+    const { version } = await this.files.update(m.driveFileId, updated);
+    await this.setCache(groupId, { doc: updated, version });
+  }
+
+  /** Owner of a group with a size limit: let a waiting member in. */
+  async approveMember(groupId: string, memberId: string): Promise<void> {
+    const { m, doc, meta } = await this.owned(groupId);
+    if (!needsApproval(meta)) return;
+    const key = memberKey(memberId);
+    const rec = doc.records[key];
+    if (rec?.kind !== 'member' || rec.left || rec.pub === undefined) throw new Error('This member is not waiting to join');
+    if (meta.maxMembers !== undefined && countedMembers(meta, doc) >= meta.maxMembers) throw new GroupFullError();
+    await this.writeMeta(groupId, m, doc, { ...meta, admitted: { ...meta.admitted, [key]: rec.pub } });
+  }
+
+  /** Owner: offer the group to another member, who becomes its owner when they accept. */
+  async offerOwnership(groupId: string, memberId: string): Promise<void> {
+    const { m, doc, meta } = await this.owned(groupId);
+    const key = memberKey(memberId);
+    const rec = doc.records[key];
+    if (memberId === m.memberId || rec?.kind !== 'member' || rec.left || rec.pub === undefined || !counts(meta, key, rec)) throw new Error('Choose another member of this group');
+    const at = this.repo.clock.tick();
+    const sig = await this.signer.sign(m.memberId, handoverMessage(groupId, rec.pub, at));
+    await this.writeMeta(groupId, m, doc, { ...meta, successor: { key, pub: rec.pub, sig, at } });
+  }
+
+  async withdrawOwnershipOffer(groupId: string): Promise<void> {
+    const { m, doc, meta } = await this.owned(groupId);
+    const { successor: _successor, ...rest } = meta;
+    await this.writeMeta(groupId, m, doc, rest);
+  }
+
+  /** Take over a group whose owner offered it to me: the group record is signed with my key from now on. */
+  async acceptOwnership(groupId: string): Promise<void> {
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    const { doc, meta } = await this.freshSigned(groupId, m);
+    const mine = await this.signer.existingPublicKey(m.memberId);
+    const offer = meta.successor;
+    if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== mine || meta.pub === undefined) throw new Error('This group was not offered to you');
+    const { successor: _successor, ...rest } = meta;
+    await this.writeMeta(groupId, m, doc, { ...rest, pub: offer.pub, handover: { from: meta.pub, sig: offer.sig, at: offer.at } });
+    const { hlc: _hlc, ...membership } = m;
+    await this.repo.saveMembership(groupId, { ...membership, role: 'owner', ownerKey: offer.pub });
   }
 
   /**
