@@ -243,7 +243,7 @@ A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on
 
 ## Web composition (`apps/web/src/services.ts`)
 
-`createServices()` is the composition root: it opens the device store through
+`createServices()` is the composition root (`googleRemote()` builds the Drive, group-file and group adapters): it opens the device store through
 `openLocalStore` (an in-memory store when IndexedDB cannot open, reported as
 `persistent: false` and shown as a banner), asks the browser to keep the storage once there are
 tracks (`navigator.storage.persist`), makes a per-browser device id, loads the `Repository`, wires reminder
@@ -267,6 +267,17 @@ explains both permissions before connecting.
 |---|---|---|
 | `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, held in memory and in `sessionStorage` (restored after a reload while still valid). A background call (`getAccessToken(false)`) never opens Google's popup: without a valid token it throws `AuthRequiredError` and the app shows its reconnect state. Connecting, a user gesture, asks for `drive.appdata` and `drive.file`. A tab with no valid token asks the app's other open tabs for theirs over a same-origin `BroadcastChannel` (`kavanu:google-token`, 400 ms wait), and answers such requests while it holds a valid one, so an invitation or "done" link that opens the app in a new tab does not ask to sign in again; the token is still never in `localStorage`. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
 | `NativeGoogleAuth` | Android | `@joka-07/capacitor-auth` over Credential Manager, asking for `drive.appdata`, `drive.file`, `email` and `profile` at connect (the sign-in plugin keeps one scope list for every renewal). What was granted is read from Google's tokeninfo for each new token. Android renews a granted token without the user, 5 s before expiry; if the grant was removed, even a silent renewal shows Google's consent screen. Network and token-check failures stay ordinary errors |
+
+A browser can renew a token only from a user gesture, and the token does not survive closing the
+tab or the installed app, so on the web `SyncController` also listens for taps: when the status is
+`needsReconnect`, or the token has under five minutes left (`needsRenewal`), the tap renews it
+(`renew`). The connected account's email (`meta:accountEmail`, from Drive's `about`) is passed to
+Google as `login_hint`, so its window closes by itself without the account chooser; the granted
+scopes (never the token) are kept in `localStorage` so a restart knows groups are allowed. A tap
+and the Reconnect button share one renewal, and after the person closes Google's window, taps
+stop renewing until they press Reconnect. Google's sign-in script is loaded at startup when Drive
+is connected, so the gesture is not lost waiting for it. The Google adapters are built in
+`googleRemote()` and passed to `SyncController` as a `Remote`; tests pass in-memory ones.
 
 Both raise `AuthRequiredError` when Google needs the user again, which becomes
 `needsReconnect`. Every Drive call goes through `driveFetch` (`platform/googleDrive.ts`): a 401

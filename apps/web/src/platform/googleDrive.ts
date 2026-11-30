@@ -151,11 +151,11 @@ export class GoogleDrive implements DrivePort {
     await this.call(`${API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
-  /** Stable id of the signed-in Google account, used to keep two people's data apart. */
-  async accountId(): Promise<string> {
-    const body = (await (await this.call(`${API}/about?fields=user(permissionId)`)).json()) as {
-      user: { permissionId: string };
+  /** The signed-in Google account: a stable id, used to keep two people's data apart, and its email. */
+  async account(): Promise<{ id: string; email: string | undefined }> {
+    const body = (await (await this.call(`${API}/about?fields=user(permissionId,emailAddress)`)).json()) as {
+      user: { permissionId: string; emailAddress?: unknown };
     };
-    return body.user.permissionId;
+    return { id: body.user.permissionId, email: typeof body.user.emailAddress === 'string' ? body.user.emailAddress : undefined };
   }
 }

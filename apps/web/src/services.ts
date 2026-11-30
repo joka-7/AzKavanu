@@ -6,6 +6,7 @@ import {
   defaultsForLanguage,
   planReminders,
   toISODate,
+  type DrivePort,
   type LocalStorePort,
   type SyncReport,
 } from '@kavanu/core';
@@ -30,6 +31,8 @@ export type SyncStatus =
 
 const CONNECTED_FLAG = 'kavanu.driveConnected';
 const ACCOUNT_KEY = 'meta:account';
+/** The connected account's email, kept on this device only, so a renewal can skip Google's account chooser. */
+const ACCOUNT_EMAIL_KEY = 'meta:accountEmail';
 const DEBOUNCE_MS = 3000;
 const INTERVAL_MS = 5 * 60_000;
 /** On Android a renewal right after coming back to the app can fail before the screen is ready; one retry after this. */
@@ -37,12 +40,32 @@ const AUTH_RETRY_MS = 4000;
 /** Android has not finished bringing the app forward when the page first becomes visible. */
 const NATIVE_RESUME_DELAY_MS = 1500;
 
+/** The Drive account the app syncs with, and the adapters that reach it. */
+export interface Remote {
+  readonly auth: AccessTokenSource;
+  readonly drive: DrivePort & { account(): Promise<{ id: string; email: string | undefined }> };
+  readonly groupFiles: GoogleGroupFiles;
+  readonly groups: GroupManager;
+}
+
+/** Builds the Google adapters; the one place that knows which concrete classes back the app. */
+export function googleRemote(repo: Repository, store: LocalStorePort, auth: AccessTokenSource): Remote {
+  const token = () => auth.getAccessToken(false);
+  const groupFiles = new GoogleGroupFiles(token);
+  return {
+    auth,
+    drive: new GoogleDrive(token),
+    groupFiles,
+    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store), () => toISODate(new Date())),
+  };
+}
+
 /** Owns Drive connection state and decides when to run the sync engine. */
 export class SyncController {
   private status: SyncStatus;
   private listeners = new Set<() => void>();
   private readonly auth: AccessTokenSource | null;
-  private drive: GoogleDrive | null = null;
+  private readonly drive: Remote['drive'] | null = null;
   private engine: SyncEngine | null = null;
   /** Present only when Google sign-in is configured. */
   groups: GroupManager | null = null;
@@ -51,23 +74,28 @@ export class SyncController {
   accountId: string | null = null;
   private debounce: number | undefined;
   private running = false;
+  /** A renewal in progress, shared so a tap and the Reconnect button never open two Google windows. */
+  private renewal: Promise<void> | null = null;
+  /** The person closed Google's window: stop opening it on every tap until they reconnect themselves. */
+  private gestureRenewalDeclined = false;
   private lastRevisionSynced = -1;
 
+  /** `remote` is null when no Google client is configured: the app then works on this device only. */
   constructor(
     private readonly repo: Repository,
     private readonly store: LocalStorePort,
-    auth: AccessTokenSource | null,
+    remote: Remote | null,
   ) {
-    this.auth = auth;
-    if (!auth) {
+    this.auth = remote?.auth ?? null;
+    if (!remote) {
       this.status = { state: 'unconfigured' };
       return;
     }
-    const token = () => auth.getAccessToken(false);
-    this.drive = new GoogleDrive(token);
+    const auth = remote.auth;
+    this.drive = remote.drive;
     this.engine = new SyncEngine(repo, this.drive, store);
-    this.groupFiles = new GoogleGroupFiles(token);
-    this.groups = new GroupManager(repo, store, this.groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()));
+    this.groupFiles = remote.groupFiles;
+    this.groups = remote.groups;
     // A connected app renews its sign-in at startup, so say "syncing", not "needs reconnect", until that fails.
     this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'syncing' : 'disconnected' };
 
@@ -77,6 +105,12 @@ export class SyncController {
       if (document.visibilityState === 'visible') window.setTimeout(() => void this.syncNow(), isNative ? NATIVE_RESUME_DELAY_MS : 0);
     });
     window.setInterval(() => void this.syncNow(), INTERVAL_MS);
+    if (!isNative) {
+      // A browser renews only from a tap: the first tap after the hour runs out renews quietly.
+      document.addEventListener('click', () => this.renewOnGesture(), { capture: true });
+      if (this.connected) auth.preload();
+      void store.get<string>(ACCOUNT_EMAIL_KEY).then((email) => email && auth.setAccountHint(email));
+    }
   }
 
   subscribe = (l: () => void) => {
@@ -91,15 +125,40 @@ export class SyncController {
 
   /** Call from a click handler: may open Google's consent popup. */
   async connect(): Promise<void> {
+    this.gestureRenewalDeclined = false;
+    await this.renew(false);
+  }
+
+  /**
+   * Called on every tap in a browser. When the sign-in has run out, or is about to, renews it from
+   * this tap, so the reconnect banner rarely shows; with the account known, Google's window closes
+   * by itself. Not again after the person closed that window, until they reconnect.
+   */
+  renewOnGesture(): void {
+    if (!this.auth || !this.connected || this.gestureRenewalDeclined || this.status.state === 'accountMismatch') return;
+    if (this.status.state !== 'needsReconnect' && !this.auth.needsRenewal()) return;
+    void this.renew(true);
+  }
+
+  private renew(fromGesture: boolean): Promise<void> {
+    this.renewal ??= this.runRenewal(fromGesture).finally(() => {
+      this.renewal = null;
+    });
+    return this.renewal;
+  }
+
+  private async runRenewal(fromGesture: boolean): Promise<void> {
     if (!this.auth) return;
     try {
-      await this.auth.getAccessToken(true);
+      await this.auth.renew();
       localStorage.setItem(CONNECTED_FLAG, '1');
       await this.syncNow();
     } catch (err) {
-      // A closed or dismissed Google window is not a failure: stay ready for another tap.
-      if (err instanceof AuthRequiredError) this.set({ state: 'needsReconnect' });
-      else this.set({ state: 'error', error: err });
+      // A closed or dismissed Google window is not a failure: stay ready for a tap on Reconnect.
+      if (err instanceof AuthRequiredError) {
+        if (fromGesture) this.gestureRenewalDeclined = true;
+        if (this.status.state !== 'synced') this.set({ state: 'needsReconnect' });
+      } else this.set({ state: 'error', error: err });
     }
   }
 
@@ -137,7 +196,11 @@ export class SyncController {
   private async attempt(retryOnAuth: boolean): Promise<void> {
     if (!this.engine || !this.drive) return;
     try {
-      const account = await this.drive.accountId();
+      const { id: account, email } = await this.drive.account();
+      if (email && this.auth) {
+        this.auth.setAccountHint(email);
+        await this.store.set(ACCOUNT_EMAIL_KEY, email);
+      }
       const bound = await this.store.get<string>(ACCOUNT_KEY);
       if (bound && bound !== account) return this.set({ state: 'accountMismatch' });
       if (!bound) await this.store.set(ACCOUNT_KEY, account);
@@ -284,7 +347,8 @@ export async function createServices(): Promise<Services> {
   window.setInterval(replanReminders, 60 * 60_000);
   replanReminders();
 
-  const sync = new SyncController(repo, store, createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined));
+  const auth = createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined);
+  const sync = new SyncController(repo, store, auth ? googleRemote(repo, store, auth) : null);
   await sync.groups?.load();
   void sync.resume();
 

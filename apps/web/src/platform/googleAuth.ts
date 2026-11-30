@@ -31,6 +31,7 @@ declare global {
             scope: string;
             callback: (r: TokenResponse) => void;
             error_callback?: (e: { type: string }) => void;
+            login_hint?: string;
           }): TokenClient;
           revoke(token: string, done?: () => void): void;
         };
@@ -43,6 +44,14 @@ declare global {
 export interface AccessTokenSource {
   /** `interactive` may show Google UI, so pass true only from a user gesture. */
   getAccessToken(interactive: boolean): Promise<string>;
+  /** A new token even if the current one is still valid; call only from a user gesture. */
+  renew(): Promise<string>;
+  /** The token is gone or about to expire, and only a user gesture can renew it. */
+  needsRenewal(): boolean;
+  /** The signed-in account's email, so a renewal can skip Google's account chooser. */
+  setAccountHint(email: string): void;
+  /** Load what a renewal needs ahead of time, so the gesture is not lost waiting for it. */
+  preload(): void;
   /** Forget the cached token, after Drive rejected it. */
   invalidate(): void;
   signOut(): Promise<void>;
@@ -75,6 +84,27 @@ function loadGis(): Promise<void> {
 }
 
 const SESSION_KEY = 'kavanu:google-token';
+/** Which permissions were granted (never the token), so a restart knows groups are allowed before it has a token. */
+const SCOPES_KEY = 'kavanu:google-scopes';
+/** Renew this far ahead of expiry, at the next tap, so sync does not stop for the hour boundary. */
+const RENEW_AHEAD_MS = 5 * 60_000;
+
+function readScopes(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SCOPES_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeScopes(scopes: readonly string[]): void {
+  try {
+    if (scopes.length) localStorage.setItem(SCOPES_KEY, JSON.stringify(scopes));
+    else localStorage.removeItem(SCOPES_KEY);
+  } catch {
+    // Without storage the next start asks Google again; nothing is lost.
+  }
+}
 /** A token this close to expiry is treated as expired, so a request in flight does not outlive it. */
 const EXPIRY_MARGIN_MS = 60_000;
 
@@ -137,8 +167,9 @@ async function revokeAtGoogle(token: string): Promise<void> {
 export class GoogleAuth implements AccessTokenSource {
   private token: string | null = null;
   private expiresAt = 0;
-  private granted = new Set<string>();
+  private granted = new Set<string>(readScopes());
   private channel: BroadcastChannel | null = null;
+  private accountHint: string | undefined;
   /** Settles once a token from another tab has been adopted, or none came. */
   private handover: Promise<void> = Promise.resolve();
 
@@ -229,6 +260,22 @@ export class GoogleAuth implements AccessTokenSource {
     return this.granted.has(GROUP_SCOPE);
   }
 
+  renew(): Promise<string> {
+    return this.request(`${SYNC_SCOPE} ${GROUP_SCOPE}`);
+  }
+
+  needsRenewal(): boolean {
+    return this.token === null || Date.now() >= this.expiresAt - RENEW_AHEAD_MS;
+  }
+
+  setAccountHint(email: string): void {
+    this.accountHint = email;
+  }
+
+  preload(): void {
+    void loadGis().catch(() => {}); // A failed load is retried, and reported, by the renewal that needs it.
+  }
+
   async requestGroupAccess(): Promise<boolean> {
     await this.request(`${SYNC_SCOPE} ${GROUP_SCOPE}`);
     return this.hasGroupAccess();
@@ -242,6 +289,8 @@ export class GoogleAuth implements AccessTokenSource {
       const client = oauth2.initTokenClient({
         client_id: this.clientId,
         scope,
+        // With the account named, Google skips its chooser and the window closes by itself.
+        ...(this.accountHint ? { login_hint: this.accountHint } : {}),
         callback: (r) => {
           if (r.error || !r.access_token) return reject(new AuthRequiredError(r.error));
           const granted = new Set((r.scope ?? '').split(' '));
@@ -251,6 +300,7 @@ export class GoogleAuth implements AccessTokenSource {
           this.token = r.access_token;
           this.expiresAt = Date.now() + (r.expires_in ?? 3600) * 1000;
           this.granted = granted;
+          writeScopes([...granted]);
           writeStored({ token: r.access_token, expiresAt: this.expiresAt, granted: [...granted] });
           resolve(r.access_token);
         },
@@ -264,6 +314,7 @@ export class GoogleAuth implements AccessTokenSource {
   async signOut(): Promise<void> {
     const token = this.token;
     this.forget();
+    writeScopes([]);
     this.channel?.postMessage({ type: 'signedOut' } satisfies ChannelMessage);
     if (token) await this.revoke(token);
   }

@@ -39,14 +39,21 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
   const [leftNote, setLeftNote] = useState(false);
 
   if (!groups) return <section className="card"><p>{t.groupsUnavailable}</p></section>;
-  if (!sync.connected || status.state === 'needsReconnect') {
+  // While the sign-in waits to be renewed, the groups stay on screen from this device's copy; the
+  // reconnect banner above covers it. Only a device never connected needs Drive first.
+  if (!sync.connected) {
     return (
       <section className="card">
         <h2>{join ? t.joinTitle : t.navGroups}</h2>
         <p>{t.groupsNeedDrive}</p>
-        <button className="btn primary" onClick={onOpenSettings}>
-          {t.navSettings}
-        </button>
+        <div className="actions">
+          <button className="btn primary" onClick={() => void sync.connect()}>
+            {t.driveConnect}
+          </button>
+          <button className="btn" onClick={onOpenSettings}>
+            {t.navSettings}
+          </button>
+        </div>
       </section>
     );
   }
