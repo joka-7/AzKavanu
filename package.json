@@ -7,11 +7,12 @@
     "build": "npm run build -w @kavanu/web",
     "test": "npm run test -w @kavanu/core && npm run test -w @kavanu/web",
     "typecheck": "npm run typecheck -w @kavanu/core && npm run typecheck -w @kavanu/web && tsc --noEmit -p e2e",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint --type-aware --deny-warnings",
     "e2e": "playwright test --trace off"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
-    "oxlint": "^1.96.0"
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009"
   }
 }

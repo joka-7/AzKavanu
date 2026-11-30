@@ -75,9 +75,12 @@ export async function driveFetch(
 ): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const token = await getToken();
+    // Headers, not an object spread: a caller may pass a Headers instance or pairs, which a spread would lose.
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${token}`);
     const res = await deps.fetch(url, {
       ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${token}` },
+      headers,
       signal: AbortSignal.timeout(deps.timeoutMs),
     });
     if (res.status === 401) throw new AuthRequiredError('Google session expired');

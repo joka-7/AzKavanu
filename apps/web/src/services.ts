@@ -274,7 +274,7 @@ export interface Services {
   notifier: Notifier;
   /** False when the device store could not open: everything lives in memory and is lost on reload. */
   persistent: boolean;
-  replanReminders(): void;
+  replanReminders: () => void;
 }
 
 const PLATFORM = isNative ? 'android' : 'web';

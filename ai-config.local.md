@@ -13,7 +13,7 @@ server of ours that could read it, and there must never be one.
 
 ### Commands
 - `npm ci`, then `npm run typecheck && npm run lint && npm test && npm run build` (all must pass before a commit)
-- Lint is Oxlint (`.oxlintrc.json`), not ESLint: typescript-eslint does not support TypeScript 7. Tests may use `!` and `any`; source may not, except on a line disabled with a reason.
+- Lint is Oxlint with type-aware rules (`.oxlintrc.json`, `oxlint-tsgolint`), not ESLint: typescript-eslint does not support TypeScript 7. Tests may use `!` and `any`; source may not, except on a line disabled with a reason.
 - APK locally: `npm run build && (cd apps/web && npx cap sync android) && (cd apps/web/android && ./gradlew assembleDebug)`
 - Regenerate the repo map after adding, renaming or deleting a file: `python .ai/skills/repo-tree/gen_tree.py --project .`
 - Regenerate AI config after editing `ai-config.*`: `python .ai/bin/ai-sync`

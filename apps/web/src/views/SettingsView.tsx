@@ -143,9 +143,11 @@ export function SettingsView() {
         {permission === 'default' && (
           <button
             className="btn primary"
-            onClick={async () => {
-              setPermission(await notifier.requestPermission());
-              replanReminders();
+            onClick={() => {
+              void notifier.requestPermission().then((granted) => {
+                setPermission(granted);
+                replanReminders();
+              });
             }}
           >
             {t.notifEnable}

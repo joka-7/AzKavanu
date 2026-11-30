@@ -71,7 +71,7 @@ export function rruleOf(repeat: EventRepeat): string | null {
   if (repeat.freq === 'none') return null;
   const parts = [`FREQ=${repeat.freq.toUpperCase()}`];
   if (repeat.freq === 'weekly' && repeat.days?.length) {
-    parts.push(`BYDAY=${[...repeat.days].sort().map((d) => DAY_CODES[d]).join(',')}`);
+    parts.push(`BYDAY=${[...repeat.days].sort((a, b) => a - b).map((d) => DAY_CODES[d]).join(',')}`);
   }
   if (repeat.freq === 'monthly' && repeat.monthDays?.length) {
     parts.push(`BYMONTHDAY=${[...repeat.monthDays].sort((a, b) => a - b).join(',')}`);

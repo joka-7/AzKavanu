@@ -88,7 +88,7 @@ npm install
 npm run dev        # web app at http://localhost:5173
 npm test           # core and web unit tests
 npm run typecheck
-npm run lint       # Oxlint, configured in .oxlintrc.json
+npm run lint       # Oxlint with type-aware rules, configured in .oxlintrc.json
 npm run e2e        # end-to-end tests of the built site (after npm run build)
 npm run build      # static site in apps/web/dist
 python scripts/gen-icons.py   # after changing the logo in apps/web/icon/ (needs Pillow)
