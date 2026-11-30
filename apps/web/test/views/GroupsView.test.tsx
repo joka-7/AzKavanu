@@ -146,4 +146,13 @@ describe('GroupsView', () => {
     expect(screen.getByText("Your track now follows the group's plan.")).toBeTruthy();
     expect(eli.repo.track(eli.repo.memberships()[id]!.trackId)!.schedule).toMatchObject({ recurrence: { daysOfWeek: [0, 2, 4] } });
   });
+
+  it('tells the owner of a signed link-open group that edits to others\' entries are ignored, not that they could be changed', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Open', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+    await show(dana);
+    expect(screen.getByText(/Entries are signed, so changes to someone else's entry are ignored/)).toBeTruthy();
+    expect(screen.queryByText(/could change or delete other members' entries/)).toBeNull();
+  });
 });

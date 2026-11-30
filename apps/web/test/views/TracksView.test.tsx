@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
 import { renderWith, testServices } from '../services';
 
@@ -15,7 +15,10 @@ async function openNewTrackForm() {
 const submit = () => act(async () => void fireEvent.submit(document.querySelector('form') as HTMLFormElement));
 
 describe('TracksView', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it.each([
     ['no title', '', 'Give the track a title.'],
@@ -34,5 +37,17 @@ describe('TracksView', () => {
     await submit();
     expect(repo.tracks().map((t) => t.title)).toEqual(['Psalms']);
     expect(screen.getByText('Psalms')).toBeTruthy();
+  });
+
+  it('asks before deleting a track, and says nothing about groups when it has none', async () => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
+    await submit();
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    fireEvent.click(screen.getByRole('button', { name: /Edit: Psalms/ }));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete this track\? Its history/));
+    expect(repo.tracks()).toHaveLength(0);
   });
 });

@@ -14,7 +14,7 @@ import {
 } from '@kavanu/core';
 import { gematriya } from '@hebcal/core';
 import { useState } from 'react';
-import { useLocale, useRepo } from '../context';
+import { useGroups, useLocale, useRepo } from '../context';
 import { describeSchedule, weekdayNames } from '../describe';
 import { describeError } from '../errors';
 import { WeekdayPicker } from './WeekdayPicker';
@@ -233,6 +233,7 @@ function toInput(d: Draft): TrackInput {
 
 export function TracksView() {
   const repo = useRepo();
+  const groups = useGroups();
   const { locale, t, cycles } = useLocale();
   const tracks = repo.tracks();
   const [picking, setPicking] = useState(false);
@@ -290,7 +291,11 @@ export function TracksView() {
   };
 
   const remove = async () => {
-    if (!draft?.id || !confirm(t.confirmDelete)) return;
+    if (!draft?.id) return;
+    // A group follows a track of each member's; deleting it leaves the group running without new days.
+    const id = draft.id;
+    const groupNames = (groups?.groups() ?? []).filter((g) => repo.memberships()[g.id]?.trackId === id).map((g) => g.name);
+    if (!confirm(groupNames.length ? t.confirmDeleteGrouped(groupNames.join(', ')) : t.confirmDelete)) return;
     await repo.deleteTrack(draft.id);
     setDraft(null);
   };

@@ -461,7 +461,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const inviteText = t.inviteMessage(group.name, link);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
-  const accessWarning = group.access === 'link' && group.mode === 'progress' ? t.accessNoteLinkEdit : null;
+  // With signed entries, editing the file can no longer change other members' entries.
+  const accessWarning = group.access === 'link' && group.mode === 'progress' ? (group.signed ? t.accessNoteLinkSigned : t.accessNoteLinkEdit) : null;
   const dayFmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {
@@ -605,7 +606,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
-        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
+        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : owner ? t.unsignedNoteOwner : t.unsignedNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
