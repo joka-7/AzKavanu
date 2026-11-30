@@ -71,6 +71,7 @@
 "packages/core/src/repository.ts" = "Repository: the local replica, writes stamped with HLCs, dirty tracking"
 "packages/core/src/schedule.ts" = "Schedule engine: which session falls on a date, period progress"
 "packages/core/src/sync.ts" = "SyncEngine: pull, merge and push documents with Drive"
-"apps/web/test" = "Vitest for web code that needs no DOM: Drive requests, sign-out, errors, links"
+"apps/web/test" = "Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom"
+"apps/web/test/services.tsx" = "Test services: real Repository and SyncController over memory, rendered in context"
 "apps/web/vitest.config.ts" = "Vitest settings, kept apart from vite.config.ts so tests skip the PWA plugin"
 "packages/core/test" = "Vitest: schedules, links, merge, multi-device sync and groups"

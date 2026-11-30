@@ -267,5 +267,8 @@ at load, which is skipped with a console warning so the app still opens.
 sync cycle with several devices sharing one `MemoryDrive`, and groups through
 `MemoryGroupFiles`. `apps/web/test` covers the web code that needs no DOM: Drive requests and
 retries (a scripted `fetch` passed as `DriveFetchDeps`), group-file requests, the local-store
-fallback, token sign-out across tabs, invitation links and `describeError`. The React screens
-have no automated tests. Run both with `npm test`.
+fallback, token sign-out across tabs, invitation links and `describeError`. Screen tests
+(`*.test.tsx`, React Testing Library in happy-dom, opted in per file with a
+`@vitest-environment happy-dom` docblock) render `App`, `StartupError`, `TracksView` and
+`SettingsView` over a real `Repository` in memory (`test/services.tsx`). Run both packages with
+`npm test`.

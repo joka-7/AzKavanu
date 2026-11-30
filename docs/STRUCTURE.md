@@ -275,7 +275,7 @@ AzKavanu/
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
 │       │   └── vite-env.d.ts
-│       ├── test/                                 # Vitest for web code that needs no DOM: Drive requests, sign-out, errors, links
+│       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
 │       │   ├── platform/
 │       │   │   ├── googleAuth.test.ts
 │       │   │   ├── googleDrive.test.ts
