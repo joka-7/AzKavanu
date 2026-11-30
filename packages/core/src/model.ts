@@ -237,6 +237,11 @@ export function progressKey(trackId: string, date: string): string {
   return `${trackId}|${date}`;
 }
 
+/** Whether `err` is a schema validation failure: the data was damaged or not ours. */
+export function isInvalidDataError(err: unknown): boolean {
+  return err instanceof z.ZodError;
+}
+
 export class SchemaTooNewError extends Error {
   constructor(readonly name_: string, readonly version: number, supported: number = SCHEMA_VERSION) {
     super(`Document ${name_} uses schema ${version}, newer than this client supports (${supported}).`);

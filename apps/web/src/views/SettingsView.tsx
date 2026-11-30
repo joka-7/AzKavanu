@@ -2,6 +2,7 @@ import { APP_BASE, defaultsForLanguage } from '@kavanu/core';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
+import { describeError } from '../errors';
 import type { Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
@@ -59,7 +60,7 @@ export function SettingsView() {
       case 'accountMismatch':
         return t.driveMismatch;
       case 'error':
-        return t.driveError(status.message);
+        return t.driveError(describeError(status.error, t));
       case 'synced':
         return t.driveSynced(new Date(status.at).toLocaleTimeString(locale === 'he' ? 'he-IL' : 'en-GB', { timeStyle: 'short' }));
     }

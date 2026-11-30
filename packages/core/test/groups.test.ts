@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   GroupFullError,
+  GroupKeyMismatchError,
+  NotAGroupFileError,
   GroupManager,
   MemoryGroupFiles,
   MemoryStore,
@@ -117,9 +119,13 @@ describe('GroupManager', () => {
     const { files, dana, fileId } = await setup();
     const bad = await files.create('x', { schemaVersion: 1, records: { meta: { kind: 'meta', name: 'x' } } });
     await expect(dana.groups.peek(bad.id)).rejects.toThrow();
+    const empty = await files.create('y', { schemaVersion: 1, records: {} });
+    await expect(dana.groups.peek(empty.id)).rejects.toBeInstanceOf(NotAGroupFileError);
     files.files.delete(fileId);
     await dana.groups.sync();
     expect(dana.groups.groups()[0]!.error).toMatch(/revoked/);
+    // The error itself, so the app can explain it in the reader's language.
+    expect(dana.groups.groups()[0]!.failure).toBeInstanceOf(Error);
   });
 
   it('keeps showing groups from cache after a restart', async () => {
@@ -500,13 +506,13 @@ describe('signed shared-progress groups', () => {
       content.schemaVersion = 1;
       await write(content);
       const noa = await user('Noa', files);
-      await expect(noa.groups.peek(fileId, ownerKey)).rejects.toThrow(/not signed by the key/);
+      await expect(noa.groups.peek(fileId, ownerKey)).rejects.toBeInstanceOf(GroupKeyMismatchError);
     });
 
     it('refuses an invitation key that is not the one the file names', async () => {
       const { files, fileId } = await trio();
       const other = await new WebCryptoSigner(new MemoryStore()).publicKey('x');
-      await expect((await user('Noa', files)).groups.peek(fileId, other)).rejects.toThrow(/not signed by the key/);
+      await expect((await user('Noa', files)).groups.peek(fileId, other)).rejects.toBeInstanceOf(GroupKeyMismatchError);
     });
 
     it('treats a version 3 file without a key as signed, so it fails instead of passing as unsigned', async () => {

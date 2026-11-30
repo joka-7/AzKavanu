@@ -25,7 +25,8 @@ export type SyncStatus =
   | { state: 'synced'; at: number; report: SyncReport }
   | { state: 'offline' }
   | { state: 'accountMismatch' }
-  | { state: 'error'; message: string };
+  /** `error` is shown through describeError, in the reader's language. */
+  | { state: 'error'; error: unknown };
 
 const CONNECTED_FLAG = 'kavanu.driveConnected';
 const ACCOUNT_KEY = 'meta:account';
@@ -98,7 +99,7 @@ export class SyncController {
     } catch (err) {
       // A closed or dismissed Google window is not a failure: stay ready for another tap.
       if (err instanceof AuthRequiredError) this.set({ state: 'needsReconnect' });
-      else this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+      else this.set({ state: 'error', error: err });
     }
   }
 
@@ -157,7 +158,7 @@ export class SyncController {
         this.auth?.invalidate();
         this.set({ state: 'needsReconnect', ...(err.message ? { reason: err.message } : {}) });
       } else {
-        this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+        this.set({ state: 'error', error: err });
       }
     }
   }

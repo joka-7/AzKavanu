@@ -1,7 +1,8 @@
-import { GroupFileChangedError, GroupFullError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
+import { describeError } from '../errors';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import { isNative } from '../platform/notifications';
@@ -110,7 +111,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
       if (await sync.requestGroupAccess()) onGranted();
       else setError(t.groupsAccessDenied);
     } catch (err) {
-      setError(err instanceof AuthRequiredError ? t.groupsAccessDenied : err instanceof Error ? err.message : String(err));
+      setError(err instanceof AuthRequiredError ? t.groupsAccessDenied : describeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -187,7 +188,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       });
       onDone(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(describeError(err, t));
       setBusy(false);
     }
   };
@@ -314,7 +315,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
         setInfo(await groups.peek(fileId, ownerKey));
       }
     } catch (err) {
-      setError(err instanceof DriveHttpError && err.accessDenied ? t.joinNoAccess : err instanceof Error ? err.message : String(err));
+      setError(err instanceof DriveHttpError && err.accessDenied ? t.joinNoAccess : describeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -336,7 +337,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
       onJoined(id);
       onDone();
     } catch (err) {
-      setError(err instanceof GroupFullError ? t.groupFull : err instanceof Error ? err.message : String(err));
+      setError(describeError(err, t));
       setBusy(false);
     }
   };
@@ -464,7 +465,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
     try {
       await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(describeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -528,7 +529,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {owner && accessNote && <p className="muted small">{accessNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
-      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : t.groupError(group.error)}</p>}
+      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>

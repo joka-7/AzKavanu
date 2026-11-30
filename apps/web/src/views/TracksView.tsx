@@ -1,4 +1,5 @@
 import {
+  isInvalidDataError,
   FIXED_CYCLES,
   findDuplicateTracks,
   getCurriculum,
@@ -16,6 +17,7 @@ import { useState } from 'react';
 import { useLocale, useRepo } from '../context';
 import { isNative } from '../platform/notifications';
 import { describeSchedule, weekdayNames } from '../describe';
+import { describeError } from '../errors';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
 
@@ -248,7 +250,7 @@ export function TracksView() {
     try {
       await mergeDuplicateTracks(repo);
     } catch (err) {
-      setMergeError(err instanceof Error ? err.message : String(err));
+      setMergeError(describeError(err, t));
     }
   };
 
@@ -276,12 +278,13 @@ export function TracksView() {
     if (!draft) return;
     try {
       const input = toInput(draft);
-      if (!input.title) throw new Error(t.title);
+      if (!input.title) return setError(t.errTitleRequired);
       await repo.saveTrack(input);
       setDraft(null);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      // A form value the track schema refuses; the raw validation text means nothing to the reader.
+      setError(isInvalidDataError(err) ? t.errTrackInvalid : describeError(err, t));
     }
   };
 
