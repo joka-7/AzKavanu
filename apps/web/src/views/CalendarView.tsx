@@ -2,6 +2,7 @@ import { HDate, HebrewCalendar, gematriya } from '@hebcal/core';
 import {
   addDays,
   dayOfWeek,
+  defaultsForLanguage,
   parseISODate,
   occurrence,
   periodProgress,
@@ -19,8 +20,8 @@ import { downloadCalendarFile } from '../calendarFile';
 import { useLocale, useRepo, useServices } from '../context';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
+import { WeekdayPicker } from './WeekdayPicker';
 
-/** Consecutive assigned sessions completed, counting back from today (today may still be open). */
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
 function isSefaria(url: string): boolean {
   let host: string;
@@ -46,6 +47,7 @@ function appLinkLabel(t: { openInShasRadar: string; openInOtVaOt: string; openIn
 
 const HEBREW_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] as const;
 
+/** Consecutive assigned sessions completed, counting back from today (today may still be open). */
 function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
   let n = 0;
   for (let i = 0; i < 730; i++) {
@@ -113,6 +115,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   const [linkText, setLinkText] = useState('');
   const [reminderTime, setReminderTime] = useState('20:00');
   const [reminderOnlyIfNotDone, setReminderOnlyIfNotDone] = useState(true);
+  const [reminderDays, setReminderDays] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   // Whether the month grid is shown; a per-device preference, so it is kept in this browser only.
   const [monthOpen, setMonthOpen] = useState(() => {
@@ -157,7 +160,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   );
   const hebrewText = locale === 'he' ? selectedHd.renderGematriya(true) : selectedHd.render('en');
   const selectedOther = hebrew ? gregorianText : hebrewText;
-  const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', false)) ?? [])
+  const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', defaultsForLanguage(navigator.language).israel)) ?? [])
     .map((ev) => ev.render(locale === 'he' ? 'he' : 'en'))
     .join(' · ');
 
@@ -220,7 +223,8 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
         ) : (
           <ul className="sessions">
             {sessions.map((s) => {
-              const track = trackById.get(s.trackId)!;
+              const track = trackById.get(s.trackId);
+              if (!track) return null;
               const done = repo.isDone(track.id, selected);
               const url = resolveLink(track, s, locale);
               const extra = resolveExtraLinks(track, s, locale);
@@ -391,7 +395,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       onSubmit={(e) => {
                         e.preventDefault();
                         // The reminder planner re-runs on every change, so the new reminder is scheduled right away.
-                        void repo.addReminder(track.id, reminderTime, reminderOnlyIfNotDone).then(() => setMessage(t.reminderSaved(reminderTime)));
+                        void repo.addReminder(track.id, reminderTime, reminderOnlyIfNotDone, reminderDays).then(() => setMessage(t.reminderSaved(reminderTime)));
                       }}
                     >
                       <strong>{t.remindMe}</strong>
@@ -408,6 +412,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         />{' '}
                         {t.onlyIfNotDone}
                       </label>
+                      <WeekdayPicker selected={reminderDays} onChange={setReminderDays} />
                       {!notifier.background && <span className="muted small">{t.browserReminderNote}</span>}
                       {message && <span role="status">{message}</span>}
                       <div className="actions tight">
@@ -499,7 +504,8 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                 </span>
                 <span className="dots">
                   {daySessions.map((s) => {
-                    const track = trackById.get(s.trackId)!;
+                    const track = trackById.get(s.trackId);
+                    if (!track) return null;
                     return (
                       <span
                         key={s.trackId}

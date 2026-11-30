@@ -1,6 +1,6 @@
 import { DailyLearning, HDate, HebrewCalendar, ParshaEvent } from '@hebcal/core';
 import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
-import { mishnahRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
+import { mishnahDayRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
 import type { FixedCycle, Recurrence, Schedule, StudyTrack } from './model';
@@ -16,13 +16,13 @@ export interface Session {
   firstUnit?: number;
   lastUnit?: number;
   /** Link supplied by the curriculum itself, if any. */
-  builtinUrl?: string;
+  builtinUrl?: string | undefined;
   /** A Hebrew-language page for the same material, where it differs from the localised main link. */
   builtinUrlHe?: string;
   /** A link the user attached to this day; takes priority over the built-in link. */
-  customUrl?: string;
+  customUrl?: string | undefined;
   /** Where this day's page is in the user's own Talmud and Tanakh apps, when it has one. */
-  appRef?: AppRef;
+  appRef?: AppRef | undefined;
   /** True for flexible tracks: the day is available for a session, not assigned one. */
   optional: boolean;
 }
@@ -115,7 +115,7 @@ function lowerBound(sorted: readonly string[], value: string): number {
   let hi = sorted.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (sorted[mid]! < value) lo = mid + 1;
+    if ((sorted[mid] ?? Infinity) < value) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -202,10 +202,11 @@ function appRefFor(cycle: FixedCycle, ev: any, date: ISODate): AppRef | null {
       case 'dirshuAmudYomi':
         return talmudRef(hebrewTractate(ev.amud.name, ev.amud.amud), ev.amud.amud, ev.amud.side === 'b' ? 'b' : 'a');
       case 'mishnaYomi': {
-        // A day can cross into the next tractate, so name the first mishna alone: "נגעים 4:3-3".
+        // A day can cross into the next tractate, so the tractate is the first mishna's: "נגעים 4:3-3".
         const first = ev.mishnaYomi[0];
+        const last = ev.mishnaYomi[ev.mishnaYomi.length - 1];
         const he: string = new MishnaYomiEvent(ev.date, [first, first]).render('he');
-        return mishnahRef(he.slice(0, he.lastIndexOf(' ')), parseInt(first.v, 10));
+        return mishnahDayRef(he.slice(0, he.lastIndexOf(' ')), first.v, last.v, first.k === last.k);
       }
       case 'nachYomi':
         return tanakhRef(ev.k, parseInt(ev.v, 10));
@@ -213,7 +214,7 @@ function appRefFor(cycle: FixedCycle, ev: any, date: ISODate): AppRef | null {
         return tanakhRef(ev.reading.book, ev.reading.bookChap);
       case 'tanakhYomi': {
         const m = /^(.*?) (\d+):/.exec(ev.daf.verses);
-        return m ? tanakhRef(m[1]!, Number(m[2])) : null;
+        return m?.[1] ? tanakhRef(m[1], Number(m[2])) : null;
       }
       case 'psalms':
         return tanakhRef('Psalms', Array.isArray(ev.reading) ? parseInt(String(ev.reading[0]), 10) : NaN);
@@ -232,15 +233,16 @@ function fixedCycleMaterial(cycle: FixedCycle, date: ISODate, israel: boolean): 
     if (cycle === 'parasha') {
       // The parasha read on the Shabbat on or after this date.
       const result = HebrewCalendar.getSedra(hd.getFullYear(), israel).lookup(hd);
-      if (result.chag || !result.parsha?.length) return null;
+      const parsha = result.parsha?.[0];
+      if (result.chag || !parsha) return null;
       const ev = new ParshaEvent(result);
       return {
         label: ev.render('en'),
         labelHe: ev.render('he'),
         builtinUrl: ev.url(),
         // Sefaria resolves a parasha name to its Torah reading and has a Hebrew edition.
-        builtinUrlHe: `https://www.sefaria.org.il/Parashat_${encodeURIComponent(result.parsha[0]!.replace(/ /g, '_'))}?lang=he`,
-        appRef: parashaRef(result.parsha[0]!) ?? undefined,
+        builtinUrlHe: `https://www.sefaria.org.il/Parashat_${encodeURIComponent(parsha.replace(/ /g, '_'))}?lang=he`,
+        appRef: parashaRef(parsha) ?? undefined,
       };
     }
     const ev = DailyLearning.lookup(cycle, hd, israel);
@@ -287,9 +289,9 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
   if (firstUnit > end) return null;
   const lastUnit = Math.min(firstUnit + s.unitsPerSession - 1, end);
 
-  if (curriculum) {
-    const a = curriculum.units[firstUnit - 1]!;
-    const b = curriculum.units[lastUnit - 1]!;
+  const a = curriculum?.units[firstUnit - 1];
+  const b = curriculum?.units[lastUnit - 1];
+  if (a && b) {
     const same = a.section === b.section;
     return {
       ...base,
@@ -301,9 +303,9 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
       builtinUrl: a.url || undefined,
       appRef:
         (s.curriculum === 'talmud'
-          ? talmudRef(a.sectionHe, Number(a.ref), 'a')
+          ? talmudRef(a.sectionHe, Number(a.ref), 'a', same ? Number(b.ref) : undefined)
           : s.curriculum === 'mishnah'
-            ? mishnahRef(a.sectionHe, parseInt(a.ref, 10)) // a.ref is "chapter:mishna"
+            ? mishnahDayRef(a.sectionHe, a.ref, b.ref, same) // a.ref is "chapter:mishna"
             : null) ?? undefined,
     };
   }

@@ -111,7 +111,7 @@ One Google Cloud project, three OAuth client IDs (one per platform type), same s
 
 | Platform | Flow | Token lifetime and storage |
 |---|---|---|
-| Web | Google Identity Services **token model** (popup, access token returned to the page) | Access token only, about 1 hour, held in memory and in `sessionStorage` so a reload keeps sync going. No refresh token is available to a browser-only app, because Google's web client type requires a client secret for the code exchange. |
+| Web | Google Identity Services **token model** (popup, access token returned to the page) | Access token only, about 1 hour, held in memory and in `sessionStorage` so a reload keeps sync going, and handed to a new tab of the app by an already-open one over a same-origin `BroadcastChannel`. No refresh token is available to a browser-only app, because Google's web client type requires a client secret for the code exchange. |
 | Android | Native Google authorization (Credential Manager for sign-in, `AuthorizationClient` for Drive scopes), client bound to package name and signing certificate | The OS account manager silently mints fresh access tokens, so background sync works. |
 | Desktop | Authorization code + **PKCE** in the system browser with a loopback redirect (`http://127.0.0.1:<random port>`) | Refresh token stored in the OS keychain (Keychain, Credential Manager, libsecret). The "desktop" client secret is not confidential and is treated as public. |
 

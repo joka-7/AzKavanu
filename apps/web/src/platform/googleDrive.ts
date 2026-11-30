@@ -4,18 +4,89 @@ import { AuthRequiredError } from './googleAuth';
 export const API = 'https://www.googleapis.com/drive/v3';
 export const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
+/** Drive's reasons for a 403 that means "slow down", not "no access". */
+const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
+
 export class DriveHttpError extends Error {
-  constructor(readonly status: number) {
-    super(status === 404 || status === 403 ? 'File not found or access revoked' : `Drive request failed (${status})`);
+  constructor(
+    readonly status: number,
+    /** Drive's own reason code from the error body, when it gave one. */
+    readonly reason?: string,
+  ) {
+    super(`Drive request failed (${status}${reason ? `: ${reason}` : ''})`);
+  }
+
+  get rateLimited(): boolean {
+    return this.status === 429 || (this.status === 403 && this.reason !== undefined && RATE_LIMIT_REASONS.has(this.reason));
+  }
+
+  /** The owner's Drive storage is full. */
+  get quotaExceeded(): boolean {
+    return this.status === 403 && this.reason === 'storageQuotaExceeded';
+  }
+
+  /** The file is gone, or this account may not open it. */
+  get accessDenied(): boolean {
+    return this.status === 404 || (this.status === 403 && !this.rateLimited && !this.quotaExceeded);
+  }
+
+  /**
+   * A rate limit means Drive refused the request unread, so any request may be sent again. A server
+   * error may come after the change was made, so only requests that are safe to repeat are: a
+   * repeated POST could create a second file or send an invitation email twice.
+   */
+  retryable(method: string): boolean {
+    return this.rateLimited || (this.status >= 500 && method.toUpperCase() !== 'POST');
   }
 }
 
-export async function driveFetch(getToken: () => Promise<string>, url: string, init: RequestInit = {}): Promise<Response> {
-  const token = await getToken();
-  const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
-  if (res.status === 401) throw new AuthRequiredError('Google session expired');
-  if (!res.ok) throw new DriveHttpError(res.status);
-  return res;
+export interface DriveFetchDeps {
+  readonly fetch: typeof fetch;
+  readonly sleep: (ms: number) => Promise<void>;
+  /** A request that has not answered by then is abandoned, so a sync cannot hang forever. */
+  readonly timeoutMs: number;
+}
+
+export const defaultDeps: DriveFetchDeps = {
+  fetch: (input, init) => fetch(input, init),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  timeoutMs: 30_000,
+};
+
+/** Waits before each retry of a rate-limited or failed request; growing, so a busy Drive gets room. */
+const RETRY_DELAYS_MS = [1_000, 4_000, 16_000] as const;
+
+async function errorReason(res: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await res.json();
+    const errors = (body as { error?: { errors?: { reason?: unknown }[] } } | null)?.error?.errors;
+    const reason = errors?.[0]?.reason;
+    return typeof reason === 'string' ? reason : undefined;
+  } catch {
+    return undefined; // An error without a JSON body has no reason to give.
+  }
+}
+
+export async function driveFetch(
+  getToken: () => Promise<string>,
+  url: string,
+  init: RequestInit = {},
+  deps: DriveFetchDeps = defaultDeps,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const token = await getToken();
+    const res = await deps.fetch(url, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(deps.timeoutMs),
+    });
+    if (res.status === 401) throw new AuthRequiredError('Google session expired');
+    if (res.ok) return res;
+    const err = new DriveHttpError(res.status, await errorReason(res));
+    const delay = RETRY_DELAYS_MS[attempt];
+    if (!err.retryable(init.method ?? 'GET') || delay === undefined) throw err;
+    await deps.sleep(delay);
+  }
 }
 
 export function multipartBody(meta: object, content: unknown): FormData {

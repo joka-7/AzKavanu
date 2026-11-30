@@ -32,6 +32,13 @@ export function useLocale(): { locale: Locale; t: (typeof strings)['en']; cycles
 const noSubscribe = () => () => {};
 const zero = () => 0;
 
+/** For screens shown only when groups are available: fails loudly instead of rendering without them. */
+export function useGroupManager() {
+  const groups = useGroups();
+  if (!groups) throw new Error('Groups need Google Drive, which is not configured');
+  return groups;
+}
+
 /** The group manager (null when Drive is not configured); re-renders on group changes. */
 export function useGroups() {
   const { sync } = useServices();

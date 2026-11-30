@@ -5,6 +5,20 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   // Relative base so the build can be served from any static path (e.g. GitHub Pages).
   base: './',
+  build: {
+    rolldownOptions: {
+      output: {
+        // The calendar libraries are most of the download and change rarely: their own chunk stays
+        // cached across app updates. React likewise.
+        codeSplitting: {
+          groups: [
+            { name: 'hebcal', test: /node_modules[\\/]@hebcal[\\/]/ },
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({

@@ -1,10 +1,22 @@
 import { z } from 'zod';
-import type { RecordDoc } from './crdt';
+import type { RecordDoc, Stamped } from './crdt';
 
 export const SCHEMA_VERSION = 1;
+/**
+ * Group files have their own version so that an app which predates a kind of group refuses it
+ * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
+ * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
+ * shared-progress group whose entries are signed.
+ */
+export const GROUP_SCHEMA_VERSION = 3;
+/** The version a schedule-only group file is written at. */
+export const SCHEDULE_GROUP_SCHEMA_VERSION = 2;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hlc = z.string().min(23);
+/** An ECDSA P-256 public key in uncompressed form (65 bytes) and a raw r||s signature (64 bytes), base64url without padding. */
+const publicKey = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
+const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 export const recurrenceSchema = z.discriminatedUnion('type', [
@@ -85,6 +97,8 @@ export const reminderRuleSchema = z.object({
   id: z.string(),
   time: timeOfDay,
   onlyIfNotDone: z.boolean(),
+  /** Days of the week (0 = Sunday) the reminder is limited to; absent or empty means every scheduled day. */
+  days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
 });
 export type ReminderRule = z.infer<typeof reminderRuleSchema>;
 
@@ -132,6 +146,8 @@ export const membershipSchema = z.object({
   /** The local track whose progress is published to the group. */
   trackId: z.string().min(1),
   left: z.boolean(),
+  /** A signed group: the owner's public key as the invitation named it, so no copy of the file can pose as another owner's. */
+  ownerKey: publicKey.optional(),
   hlc,
 });
 export type Membership = z.infer<typeof membershipSchema>;
@@ -154,6 +170,13 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Chosen by the owner; clients refuse to join a full group. */
     maxMembers: z.number().int().min(2).max(100).optional(),
     track: trackTemplateSchema,
+    /** `schedule`: the file holds only the plan and members keep their progress to themselves. */
+    mode: z.enum(['schedule', 'progress']).default('progress'),
+    /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
+    access: z.enum(['link', 'accounts']).optional(),
+    /** Signed groups: the owner's public key and the signature over this record. */
+    pub: publicKey.optional(),
+    sig: signature.optional(),
     hlc,
   }),
   z.object({
@@ -162,11 +185,15 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Dates (within a bounded recent window) on which the member completed the group's track. */
     recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
     left: z.boolean(),
+    /** Signed groups: the member's public key and the signature over this record. */
+    pub: publicKey.optional(),
+    sig: signature.optional(),
     hlc,
   }),
 ]);
 export type GroupRecord = z.infer<typeof groupRecordSchema>;
 export type GroupMeta = Extract<GroupRecord, { kind: 'meta' }>;
+export type GroupMode = GroupMeta['mode'];
 export type GroupMember = Extract<GroupRecord, { kind: 'member' }>;
 
 const groupDocSchema = z.object({
@@ -177,7 +204,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError('group', version);
+  if (typeof version === 'number' && version > GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
@@ -210,17 +237,22 @@ export function progressKey(trackId: string, date: string): string {
   return `${trackId}|${date}`;
 }
 
+/** Whether `err` is a schema validation failure: the data was damaged or not ours. */
+export function isInvalidDataError(err: unknown): boolean {
+  return err instanceof z.ZodError;
+}
+
 export class SchemaTooNewError extends Error {
-  constructor(readonly name_: string, readonly version: number) {
-    super(`Document ${name_} uses schema ${version}, newer than this client supports (${SCHEMA_VERSION}).`);
+  constructor(readonly name_: string, readonly version: number, supported: number = SCHEMA_VERSION) {
+    super(`Document ${name_} uses schema ${version}, newer than this client supports (${supported}).`);
   }
 }
 
 /** Validate untrusted JSON (from Drive or disk) as a document of the kind implied by its name. */
-export function parseDoc(name: string, raw: unknown): RecordDoc<any> {
+export function parseDoc(name: string, raw: unknown): RecordDoc<Stamped> {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError(name, version);
-  return schemas[kind].parse(raw) as RecordDoc<any>;
+  return schemas[kind].parse(raw) as RecordDoc<Stamped>;
 }

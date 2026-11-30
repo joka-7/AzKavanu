@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
+import { StartupError } from './StartupError';
 import { ServicesContext } from './context';
 import { isNative } from './platform/notifications';
 import { createServices } from './services';
@@ -13,12 +14,20 @@ import './styles.css';
 // The native shell serves bundled files itself; a service worker there would only add stale-cache risk.
 if (!isNative) registerSW({ immediate: true });
 
-const services = await createServices();
+const container = document.getElementById('root');
+if (!container) throw new Error('index.html has no #root element');
+const root = createRoot(container);
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ServicesContext.Provider value={services}>
-      <App />
-    </ServicesContext.Provider>
-  </StrictMode>,
-);
+try {
+  const services = await createServices();
+  root.render(
+    <StrictMode>
+      <ServicesContext.Provider value={services}>
+        <App />
+      </ServicesContext.Provider>
+    </StrictMode>,
+  );
+} catch (err) {
+  console.error('Az Kavanu could not start', err);
+  root.render(<StartupError error={err} />);
+}

@@ -1,5 +1,26 @@
-import type { GroupFilePort } from '@kavanu/core';
-import { API, UPLOAD, driveFetch, multipartBody } from './googleDrive';
+import type { GroupFilePort, GroupRole } from '@kavanu/core';
+import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, type DriveFetchDeps } from './googleDrive';
+
+/** A Google account the group file is shared with by name. */
+export interface PersonWithAccess {
+  readonly permissionId: string;
+  readonly email: string;
+  readonly role: GroupRole;
+}
+
+interface DrivePermission {
+  id?: unknown;
+  type?: unknown;
+  role?: unknown;
+  emailAddress?: unknown;
+}
+
+/** Drive's answer is outside input: keep only well-formed, named, non-owner entries. */
+function toPerson(p: DrivePermission): PersonWithAccess | null {
+  if (p.type !== 'user' || typeof p.id !== 'string' || typeof p.emailAddress !== 'string') return null;
+  if (p.role !== 'reader' && p.role !== 'writer') return null;
+  return { permissionId: p.id, email: p.emailAddress, role: p.role };
+}
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const FOLDER_NAME = 'Kavanu';
@@ -11,10 +32,13 @@ const FOLDER_NAME = 'Kavanu';
 export class GoogleGroupFiles implements GroupFilePort {
   private folderId: string | null = null;
 
-  constructor(private readonly getToken: () => Promise<string>) {}
+  constructor(
+    private readonly getToken: () => Promise<string>,
+    private readonly deps: DriveFetchDeps = defaultDeps,
+  ) {}
 
   private call(url: string, init: RequestInit = {}): Promise<Response> {
-    return driveFetch(this.getToken, url, init);
+    return driveFetch(this.getToken, url, init, this.deps);
   }
 
   private async folder(): Promise<string> {
@@ -45,7 +69,7 @@ export class GoogleGroupFiles implements GroupFilePort {
   async version(id: string): Promise<string> {
     const res = await this.call(`${API}/files/${encodeURIComponent(id)}?fields=version,trashed`);
     const body = (await res.json()) as { version: string; trashed?: boolean };
-    if (body.trashed) throw new Error('File not found or access revoked');
+    if (body.trashed) throw new DriveHttpError(404);
     return body.version;
   }
 
@@ -62,14 +86,36 @@ export class GoogleGroupFiles implements GroupFilePort {
     return (await res.json()) as { version: string };
   }
 
-  /** Grant one named Google account edit access. Drive emails them the invitation with `message`. */
-  async share(id: string, email: string, message: string): Promise<void> {
+  /** Grant one named Google account access at `role`. Drive emails them the invitation with `message`. */
+  async share(id: string, email: string, role: GroupRole, message: string): Promise<void> {
     const q = new URLSearchParams({ sendNotificationEmail: 'true', emailMessage: message, fields: 'id' });
     await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }),
+      body: JSON.stringify({ type: 'user', role, emailAddress: email }),
     });
+  }
+
+  /** Let anyone with the file's link open it at `role`; `null` removes that, leaving only named accounts. */
+  async setLinkAccess(id: string, role: GroupRole | null): Promise<void> {
+    const file = encodeURIComponent(id);
+    if (role === null) {
+      // Drive gives the "anyone with the link" permission this fixed id.
+      await this.call(`${API}/files/${file}/permissions/anyoneWithLink`, { method: 'DELETE' });
+      return;
+    }
+    await this.call(`${API}/files/${file}/permissions?fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'anyone', role, allowFileDiscovery: false }),
+    });
+  }
+
+  /** The named accounts the file is shared with, besides its owner. */
+  async peopleWithAccess(id: string): Promise<PersonWithAccess[]> {
+    const q = new URLSearchParams({ fields: 'permissions(id,type,role,emailAddress)' });
+    const body = (await (await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`)).json()) as { permissions?: DrivePermission[] };
+    return (body.permissions ?? []).map(toPerson).filter((p): p is PersonWithAccess => p !== null);
   }
 
   /** Remove a permission; a member uses this with their own id to withdraw from the file. */
@@ -79,7 +125,12 @@ export class GoogleGroupFiles implements GroupFilePort {
     });
   }
 
+  /** To the owner's Drive trash, not gone for good: a mistaken delete can be undone there for 30 days. */
   async remove(id: string): Promise<void> {
-    await this.call(`${API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await this.call(`${API}/files/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trashed: true }),
+    });
   }
 }

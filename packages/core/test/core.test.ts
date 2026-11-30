@@ -9,7 +9,9 @@ import {
   parashaRef,
   repeatFromRecurrence,
   parseDoneHash,
+  mishnahDayRef,
   mishnahRef,
+  talmudRef,
   resolveAppLinks,
   rruleOf,
   buildIcs,
@@ -23,6 +25,7 @@ import {
   mergeDocs,
   planReminders,
   resolveLink,
+  safe,
   sessionOn,
   toLocalDate,
   type RecordDoc,
@@ -161,6 +164,11 @@ describe('links', () => {
     expect(resolveLink(chapters, s)).toBe('https://example.org/book/3?d=2026-11-02');
   });
 
+  it('leaves a placeholder that names no session value as typed, even one Object.prototype has', () => {
+    const t: StudyTrack = { ...chapters, link: { provider: 'template', urlTemplate: 'https://example.org/{constructor}/{unknown}' } };
+    expect(resolveLink(t, sessionOn(t, '2026-11-02')!)).toBe('https://example.org/%7Bconstructor%7D/%7Bunknown%7D');
+  });
+
   it('refuses non-http links', () => {
     const t: StudyTrack = { ...chapters, link: { provider: 'template', urlTemplate: 'javascript:alert({date})' } };
     expect(resolveLink(t, sessionOn(t, '2026-11-02')!)).toBeNull();
@@ -187,6 +195,33 @@ describe('planReminders', () => {
     const plan = planReminders([t], () => ({ doneDates: ['2026-11-01'] }), now, { windowDays: 3 });
     expect(plan.map((n) => n.id)).not.toContain('t_hist|2026-11-01|pm');
     expect(plan).toHaveLength(2);
+  });
+
+  describe('on chosen weekdays', () => {
+    // Daf Yomi runs every day; 1 Nov 2026 is a Sunday.
+    const daily = (days?: number[]): StudyTrack => ({ ...daf, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: true, ...(days ? { days } : {}) }] });
+    const morning = toLocalDate('2026-11-01', 8, 0);
+    const dates = (plan: { date: string }[]) => plan.map((n) => n.date);
+
+    it.each([
+      { name: 'no weekdays means every scheduled day', days: undefined, expected: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'] },
+      { name: 'an empty list also means every day', days: [], expected: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'] },
+      { name: 'Sunday and Tuesday only', days: [0, 2], expected: ['2026-11-01', '2026-11-03'] },
+      { name: 'Saturday only', days: [6], expected: ['2026-11-07'] },
+    ])('$name', ({ days, expected }) => {
+      expect(dates(planReminders([daily(days)], () => ({}), morning, { windowDays: 7 }))).toEqual(expected);
+    });
+
+    it('still stays quiet on a chosen weekday once the day is done', () => {
+      const plan = planReminders([daily([0, 2])], () => ({ doneDates: ['2026-11-03'] }), morning, { windowDays: 7 });
+      expect(dates(plan)).toEqual(['2026-11-01']);
+    });
+
+    it('never fires on a chosen weekday the track does not run', () => {
+      // `history` runs Sunday, Tuesday and Thursday.
+      const track: StudyTrack = { ...history, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: false, days: [1, 3] }] };
+      expect(planReminders([track], () => ({}), morning, { windowDays: 14 })).toEqual([]);
+    });
   });
 
   it('addDays crosses month ends', () => {
@@ -402,6 +437,14 @@ describe('calendar file', () => {
     // Unfolding restores the whole summary, including multi-byte Hebrew.
     expect(ics.replace(/\r\n /g, '')).toContain('SUMMARY:Daf Yomi: בכורות');
   });
+
+  it('cannot be given extra properties through line breaks in a link', () => {
+    const url = safe('https://example.org/x\r\nATTENDEE:mailto:x@example.org');
+    const item = { id: 'a', fireAt: Date.UTC(2026, 10, 11), title: 't', body: 'b', url, trackId: 't', date: '2026-11-11' };
+    const lines = buildIcs([item], 'c', Date.UTC(2026, 10, 10)).replace(/\r\n /g, '').split('\r\n');
+    expect(lines.some((l) => l.startsWith('ATTENDEE'))).toBe(false);
+    expect(lines).toContain('URL:https://example.org/xATTENDEE:mailto:x@example.org');
+  });
 });
 
 describe('links the user attaches', () => {
@@ -435,20 +478,20 @@ describe('links to the user\'s own apps', () => {
   });
 
   it('opens the day of a halacha or mussar cycle in the same cycle of Helech va-Ruach', () => {
-    const base = 'https://helech-va-ruach.onrender.com/#/daily';
-    expect(urlsOn('rambam1', '2026-11-26')).toEqual([`${base}/rambam-1/2026-11-26`]);
-    expect(urlsOn('rambam3', '2026-11-26')).toEqual([`${base}/rambam-3/2026-11-26`]);
-    expect(urlsOn('kitzurShulchanAruch', '2026-11-26')).toEqual([`${base}/kitzur-shulchan-arukh/2026-11-26`]);
-    expect(urlsOn('arukhHaShulchanYomi', '2026-11-26')).toEqual([`${base}/arukh-hashulchan/2026-11-26`]);
-    expect(urlsOn('shemiratHaLashon', '2026-11-26')).toEqual([`${base}/shemirat-halashon/2026-11-26`]);
-    expect(urlsOn('chofetzChaim', '2026-11-26')).toEqual([`${base}/chafetz-chaim/2026-11-26`]);
-    expect(urlsOn('seferHaMitzvot', '2026-11-26')).toEqual([`${base}/sefer-hamitzvot/2026-11-26`]);
-    expect(urlsOn('dirshuDafHalacha', '2026-11-26')).toEqual([`${base}/dirshu-daf-halacha/2026-11-26`]);
+    const helech = 'https://helech-va-ruach.onrender.com/#/daily';
+    expect(urlsOn('rambam1', '2026-11-26')).toEqual([`${helech}/rambam-1/2026-11-26`]);
+    expect(urlsOn('rambam3', '2026-11-26')).toEqual([`${helech}/rambam-3/2026-11-26`]);
+    expect(urlsOn('kitzurShulchanAruch', '2026-11-26')).toEqual([`${helech}/kitzur-shulchan-arukh/2026-11-26`]);
+    expect(urlsOn('arukhHaShulchanYomi', '2026-11-26')).toEqual([`${helech}/arukh-hashulchan/2026-11-26`]);
+    expect(urlsOn('shemiratHaLashon', '2026-11-26')).toEqual([`${helech}/shemirat-halashon/2026-11-26`]);
+    expect(urlsOn('chofetzChaim', '2026-11-26')).toEqual([`${helech}/chafetz-chaim/2026-11-26`]);
+    expect(urlsOn('seferHaMitzvot', '2026-11-26')).toEqual([`${helech}/sefer-hamitzvot/2026-11-26`]);
+    expect(urlsOn('dirshuDafHalacha', '2026-11-26')).toEqual([`${helech}/dirshu-daf-halacha/2026-11-26`]);
   });
 
-  it('opens the Mishna Yomi chapter in the Talmud app, which reads the Mishnah too', () => {
-    expect(urlsOn('mishnaYomi', '2026-11-28')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה נגעים/4']);
-    expect(urlsOn('mishnaYomi', '2026-03-10')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה מעילה/2']);
+  it('opens the Mishna Yomi chapter in the Talmud app, narrowed to the day\'s mishnayot', () => {
+    expect(urlsOn('mishnaYomi', '2026-11-28')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה נגעים/4/3-4:4']);
+    expect(urlsOn('mishnaYomi', '2026-03-10')).toEqual(['https://shas-radar.vercel.app/#/mishnah/משנה מעילה/2/1-2:2']);
   });
 
   it('every tractate in a full Mishna Yomi cycle has a link, including the two Hebcal spells differently', () => {
@@ -473,6 +516,23 @@ describe('links to the user\'s own apps', () => {
   });
 
   it.each([
+    { name: 'two mishnayot in one chapter', first: '4:3', last: '4:4', same: true, expected: { mishnah: 3, to: { chapter: 4, mishnah: 4 } } },
+    { name: 'two mishnayot over a chapter break', first: '4:13', last: '5:1', same: true, expected: { mishnah: 13, to: { chapter: 5, mishnah: 1 } } },
+    { name: 'one mishna alone', first: '2:1', last: '2:1', same: true, expected: { mishnah: 1 } },
+    { name: 'a day that runs into the next tractate', first: '14:8', last: '1:1', same: false, expected: { mishnah: 8, to: { chapter: 999, mishnah: 999 } } },
+  ])('mishnahDayRef marks $name', ({ first, last, same, expected }) => {
+    const chapter = Number(first.split(':')[0]);
+    expect(mishnahDayRef('נגעים', first, last, same)).toEqual({ kind: 'mishnah', tractate: 'משנה נגעים', chapter, ...expected });
+  });
+
+  it.each([
+    { name: 'a first that is not chapter:mishna', first: '4', last: '4:4' },
+    { name: 'a last that is not chapter:mishna', first: '4:3', last: 'x' },
+  ])('mishnahDayRef falls back to the whole chapter for $name', ({ first, last }) => {
+    expect(mishnahDayRef('נגעים', first, last, true)).toEqual({ kind: 'mishnah', tractate: 'משנה נגעים', chapter: 4 });
+  });
+
+  it.each([
     { name: 'an unknown tractate', tractate: 'פיטום הקטורת', chapter: 1 },
     { name: 'chapter zero', tractate: 'ברכות', chapter: 0 },
     { name: 'a fractional chapter', tractate: 'ברכות', chapter: 1.5 },
@@ -490,7 +550,7 @@ describe('links to the user\'s own apps', () => {
       link: { provider: 'builtin' },
     };
     expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: [] })!)[0]!.url).toBe(
-      `https://shas-radar.vercel.app/#/mishnah/${encodeURIComponent('משנה נגעים')}/1`,
+      `https://shas-radar.vercel.app/#/mishnah/${encodeURIComponent('משנה נגעים')}/1/1`,
     );
   });
 
@@ -537,6 +597,29 @@ describe('links to the user\'s own apps', () => {
     expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: ['2026-11-01'] })!)[0]!.url).toBe(
       `https://shas-radar.vercel.app/#/daf/${encodeURIComponent('מגילה')}/3/a`,
     );
+  });
+
+  it('own-pace Talmud study of several dafim a session links to the first daf and names the last', () => {
+    const megillah = getCurriculum('talmud')!.sections.find((x) => x.name === 'Megillah')!;
+    const t: StudyTrack = {
+      ...base,
+      id: 't_o2',
+      title: 'Daf',
+      schedule: { kind: 'sequential', curriculum: 'talmud', startDate: '2026-11-01', unitLabel: '', startUnit: megillah.start, unitsPerSession: 2, recurrence: { type: 'flexible', times: 2, per: 'week' }, advance: 'completion' },
+      link: { provider: 'builtin' },
+    };
+    expect(resolveAppLinks(sessionOn(t, '2026-11-03', { doneDates: ['2026-11-01'] })!)[0]!.url).toBe(
+      `https://shas-radar.vercel.app/#/daf/${encodeURIComponent('מגילה')}/4/a-5`,
+    );
+  });
+
+  it.each([
+    { name: 'two dafim', toDaf: 3, expected: { toDaf: 3 } },
+    { name: 'one daf (the last is the first)', toDaf: 2, expected: {} },
+    { name: 'a last daf before the first', toDaf: 1, expected: {} },
+    { name: 'a fractional last daf', toDaf: 3.5, expected: {} },
+  ])('talmudRef with $name', ({ toDaf, expected }) => {
+    expect(talmudRef('ברכות', 2, 'a', toDaf)).toEqual({ kind: 'talmud', tractate: 'ברכות', daf: 2, amud: 'a', ...expected });
   });
 
   it('carries the track and day when asked, and reads them back from the done hash', () => {

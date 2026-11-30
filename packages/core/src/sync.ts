@@ -81,7 +81,7 @@ export class SyncEngine {
     const primary = remotes[0];
     const known = state[name];
     const unchanged =
-      remotes.length === 1 && known !== undefined && known.fileId === primary!.id && known.version === primary!.version;
+      remotes.length === 1 && known !== undefined && primary !== undefined && known.fileId === primary.id && known.version === primary.version;
 
     let mustPush = primary === undefined;
 

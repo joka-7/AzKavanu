@@ -20,7 +20,7 @@
     <main>
       <p><a href="./">&larr; Back to Az Kavanu</a> · <a href="#he" lang="he">עברית</a></p>
       <h1>Privacy</h1>
-      <p class="updated">Last updated 28 November 2026</p>
+      <p class="updated">Last updated 30 November 2026</p>
 
       <p>
         Az Kavanu tracks your study schedule in your browser or in the Android app. It has no
@@ -39,13 +39,16 @@
       <h2>Optional: sync with your Google Drive</h2>
       <p>
         If you choose <strong>Connect Google Drive</strong>, you sign in with Google and Az Kavanu
-        saves your data to a hidden app folder in your own Drive, so your devices stay in step.
+        saves your data (your tracks, progress, settings, group memberships, and a list of your
+        devices by platform, such as "android" or "web") to a hidden app folder in your own Drive,
+        so your devices stay in step.
         It uses two permissions: access to that hidden folder (<code>drive.appdata</code>), and access
         to the files Az Kavanu itself creates or that you open with it (<code>drive.file</code>), which
         study groups use. Google asks for both when you connect, and you can leave the second
         unticked if you don't use groups. It cannot see,
         list or change any other file in your Drive. On the web your sign-in token is kept in
-        memory only; in the Android app, Android's Google sign-in keeps it on the phone, excluded
+        memory and in the tab's session storage, which the browser clears when the tab closes; it
+        expires within an hour; in the Android app, Android's Google sign-in keeps it on the phone, excluded
         from backups. It is never sent anywhere except to Google.
       </p>
       <p>
@@ -59,17 +62,40 @@
       <p>
         A group is one file in a <em>Kavanu</em> folder in the Drive of the person who created it.
         When you create a group and invite someone, Google shares that file with their email
-        address and sends them an email. Everyone in a group can see:
+        address and sends them an email. A group is one of two kinds, chosen when it is created.
+      </p>
+      <p>
+        <strong>Schedule only</strong> (the default). The file holds only the group's name and
+        description, the study plan (the track and its schedule) and a note of whether the owner
+        opened it to anyone with the link or only to listed accounts. Members never write anything
+        to it: your name, your progress and your tracks stay on your own device and in your own Drive.
+        The owner can let anyone with the link open the file or only the Google accounts they list.
+        With link access, anyone who has the link can view the file, which holds only the plan,
+        but cannot change it.
+      </p>
+      <p>
+        <strong>Shared progress.</strong> The owner can invite people by email or let anyone with the link
+        join. With link access, anyone who has the link can open the file, see everything listed below
+        and edit the file, including other members' entries. Everyone in the group can see:
       </p>
       <ul>
         <li>the group's name and description;</li>
         <li>each member's display name, as they chose it;</li>
-        <li>on which days in the last 60 days each member completed the group's track.</li>
+        <li>on which days in the last 60 days each member completed the group's track;</li>
+        <li>a public signing key for each member, which is not a secret.</li>
       </ul>
       <p>
+        Groups made since entries were signed work like this: each member's device makes a signing key
+        and keeps the private half on that device only; it is never uploaded. Every entry is signed
+        with it, and each member's app ignores an entry whose signature does not match, so a change
+        another member makes to your entry has no effect. Groups made before this are not signed. The
+        owner's device also keeps its last copy of the group file, so the owner can put the file back
+        if it is damaged or deleted.
+      </p>
+      <p>
         Like any shared Drive file, the people it is shared with can also see each other's Google
-        account name and email address in Drive. Nothing else about you, such as your other
-        tracks, is written to a group.
+        account name and email address in Drive. Everyone it is shared with can edit the file.
+        Nothing else about you, such as your other tracks, is written to a group.
       </p>
 
       <h2>Links you open and calendars you add to</h2>
@@ -96,7 +122,8 @@
         <li><strong>Delete local data</strong> in Settings removes everything on this device and disconnects Drive. Uninstalling the Android app, or clearing the site's data in your browser, does the same.</li>
         <li>To delete what is in your Drive: in Google Drive, open <em>Settings &rarr; Manage apps</em>, find Az Kavanu and choose <em>Delete hidden app data</em>. Delete the <em>Kavanu</em> folder to remove the groups you created; the people you shared them with lose access.</li>
         <li>To stop Az Kavanu reaching your Drive, remove it in your Google Account under <em>Security &rarr; Your connections to third-party apps and services</em>.</li>
-        <li>To leave a group, choose <strong>Leave group</strong>. Your completed days are removed from the group file; your display name stays there, marked as left, until the group's owner deletes the file.</li>
+        <li>To leave a group, choose <strong>Leave group</strong>. Your completed days are removed from the group file (if the app cannot reach the file, it tells you so); your display name stays there, marked as left, until the group's owner deletes the file.</li>
+        <li>When a group's owner deletes it, the file goes to the owner's Google Drive trash; Google removes it for good after 30 days, or sooner if they empty the trash.</li>
       </ul>
 
       <h2>Contact</h2>
@@ -110,7 +137,7 @@
       <section id="he" lang="he" dir="rtl">
         <p><a href="./">&rarr; חזרה לאז קבענו</a> · <a href="#" lang="en">English</a></p>
         <h1>פרטיות</h1>
-        <p class="updated">עודכן לאחרונה: 28 בנובמבר 2026</p>
+        <p class="updated">עודכן לאחרונה: 30 בנובמבר 2026</p>
 
         <p>
           אז קבענו עוקבת אחר סדר הלימוד שלך בדפדפן או באפליקציית Android. אין לה חשבונות משלה ואין
@@ -127,11 +154,12 @@
         <h2>אפשרי: סנכרון עם Google Drive שלך</h2>
         <p>
           אם בחרת <strong>חיבור ל־Google Drive</strong>, את/ה נכנס/ת עם Google, ואז קבענו שומרת את הנתונים
+          (המסלולים, ההתקדמות, ההגדרות, החברות בקבוצות ורשימת המכשירים שלך לפי סוג, כמו "android" או "web")
           בתיקיית יישום נסתרת ב־Drive שלך כדי שהמכשירים שלך יישארו מעודכנים. היא משתמשת בשתי הרשאות:
           גישה לתיקייה הנסתרת (<code dir="ltr">drive.appdata</code>), וגישה לקבצים שאז קבענו עצמה יוצרת או
           שפתחת באמצעותה (<code dir="ltr">drive.file</code>), שבהם משתמשות קבוצות הלימוד. Google מבקשת את
           שתיהן בהתחברות, ואפשר להשאיר את השנייה לא מסומנת אם לא משתמשים בקבוצות. היא אינה יכולה לראות, לרשום או לשנות שום קובץ אחר ב־Drive שלך. באתר אסימון הכניסה
-          נשמר בזיכרון בלבד; באפליקציית Android, הכניסה של Google ב־Android שומרת אותו בטלפון, מחוץ לגיבויים.
+          נשמר בזיכרון ובאחסון הסשן של הלשונית, שהדפדפן מוחק כשהלשונית נסגרת, ותוקפו פג תוך שעה; באפליקציית Android, הכניסה של Google ב־Android שומרת אותו בטלפון, מחוץ לגיבויים.
           הוא אינו נשלח לשום מקום מלבד Google.
         </p>
         <p>
@@ -144,16 +172,39 @@
         <h2>אפשרי: קבוצות לימוד</h2>
         <p>
           קבוצה היא קובץ אחד בתיקייה <em>Kavanu</em> ב־Drive של מי שיצר/ה אותה. כשיוצרים קבוצה ומזמינים
-          מישהו, Google משתפת את הקובץ עם כתובת הדוא״ל שלו ושולחת לו הודעה. כל חברי הקבוצה רואים:
+          מישהו, Google משתפת את הקובץ עם כתובת הדוא״ל שלו ושולחת לו הודעה. קבוצה היא אחד משני סוגים,
+          שנבחר בעת יצירתה.
+        </p>
+        <p>
+          <strong>לוח זמנים בלבד</strong> (ברירת המחדל). הקובץ מכיל רק את שם הקבוצה ותיאורה, את תכנית
+          הלימוד (המסלול ולוח הזמנים שלו) והערה אם הבעלים פתחו אותו לכל מי שיש לו את הקישור או רק
+          לחשבונות שרשמו. חברים אינם כותבים אליו דבר: שמך, ההתקדמות שלך והמסלולים שלך
+          נשארים במכשיר שלך וב־Drive שלך. הבעלים יכולים לאפשר לכל מי שיש לו את הקישור לפתוח את הקובץ,
+          או רק לחשבונות Google שהם רושמים. בגישה בקישור, כל מי שיש לו את הקישור יכול לצפות בקובץ,
+          שמכיל רק את התכנית, אך לא לשנות אותו.
+        </p>
+        <p>
+          <strong>התקדמות משותפת.</strong> הבעלים יכולים להזמין אנשים בדוא״ל או לאפשר לכל מי שיש לו את
+          הקישור להצטרף. בגישה בקישור, כל מי שיש לו את הקישור יכול לפתוח את הקובץ, לראות את כל הרשום
+          להלן ולערוך את הקובץ, כולל רישומים של חברים אחרים. כל חברי הקבוצה רואים:
         </p>
         <ul>
           <li>את שם הקבוצה ותיאורה;</li>
           <li>את שם התצוגה של כל חבר, כפי שבחר אותו;</li>
-          <li>באילו ימים ב־60 הימים האחרונים כל חבר השלים את מסלול הקבוצה.</li>
+          <li>באילו ימים ב־60 הימים האחרונים כל חבר השלים את מסלול הקבוצה;</li>
+          <li>מפתח חתימה ציבורי של כל חבר, שאינו סוד.</li>
         </ul>
         <p>
+          בקבוצות שנוצרו מאז שהרישומים נחתמים זה עובד כך: המכשיר של כל חבר יוצר מפתח חתימה ושומר את
+          החלק הפרטי שלו רק באותו מכשיר; הוא לא מועלה לשום מקום. כל רישום נחתם בו, והאפליקציה של כל חבר
+          מתעלמת מרישום שהחתימה שלו אינה תואמת, ולכן שינוי שחבר אחר עושה ברישום שלך אינו משפיע. קבוצות
+          שנוצרו קודם אינן חתומות. המכשיר של הבעלים שומר גם את העותק האחרון של קובץ הקבוצה, כדי שיוכלו
+          להחזיר את הקובץ אם נפגע או נמחק.
+        </p>
+        <p>
           כמו בכל קובץ משותף ב־Drive, מי שהקובץ משותף איתם יכולים לראות גם את שם חשבון Google וכתובת
-          הדוא״ל זה של זה ב־Drive. שום דבר אחר עליך, כמו המסלולים האחרים שלך, אינו נכתב לקבוצה.
+          הדוא״ל זה של זה ב־Drive. כל מי שהקובץ משותף איתו יכול לערוך אותו. שום דבר אחר עליך, כמו
+          המסלולים האחרים שלך, אינו נכתב לקבוצה.
         </p>
 
         <h2>קישורים שפתחת ויומנים שהוספת אליהם</h2>
@@ -177,7 +228,8 @@
           <li><strong>מחיקת נתונים מקומיים</strong> בהגדרות מוחקת את כל מה שבמכשיר זה ומנתקת את Drive. הסרת אפליקציית Android, או ניקוי נתוני האתר בדפדפן, עושים אותו דבר.</li>
           <li>כדי למחוק את מה שב־Drive שלך: ב־Google Drive פותחים <em>הגדרות &larr; ניהול אפליקציות</em>, מוצאים את אז קבענו ובוחרים <em>מחיקת נתוני אפליקציה מוסתרים</em>. מחיקת התיקייה <em>Kavanu</em> מסירה את הקבוצות שיצרת, ומי ששיתפת איתם מאבדים גישה.</li>
           <li>כדי למנוע מאז קבענו גישה ל־Drive שלך, מסירים אותה בחשבון Google תחת <em>אבטחה &larr; החיבורים שלך לאפליקציות ושירותים של צד שלישי</em>.</li>
-          <li>כדי לעזוב קבוצה בוחרים <strong>עזיבת הקבוצה</strong>. הימים שהשלמת נמחקים מקובץ הקבוצה; שם התצוגה שלך נשאר בו, מסומן כמי שעזב, עד שבעלי הקבוצה מוחקים את הקובץ.</li>
+          <li>כדי לעזוב קבוצה בוחרים <strong>עזיבת הקבוצה</strong>. הימים שהשלמת נמחקים מקובץ הקבוצה (אם אין לאפליקציה גישה לקובץ, היא אומרת זאת); שם התצוגה שלך נשאר בו, מסומן כמי שעזב, עד שבעלי הקבוצה מוחקים את הקובץ.</li>
+          <li>כשבעלי הקבוצה מוחקים אותה, הקובץ עובר לאשפה ב־Google Drive שלהם; Google מוחקת אותו לצמיתות אחרי 30 יום, או מוקדם יותר אם מרוקנים את האשפה.</li>
         </ul>
 
         <h2>יצירת קשר</h2>

@@ -1,8 +1,9 @@
 import {
   GroupManager,
-  MemoryStore,
   Repository,
   SyncEngine,
+  WebCryptoSigner,
+  defaultsForLanguage,
   planReminders,
   toISODate,
   type LocalStorePort,
@@ -11,24 +12,30 @@ import {
 import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platform/googleAuth';
 import { GoogleDrive } from './platform/googleDrive';
 import { GoogleGroupFiles } from './platform/googleGroupFiles';
-import { IdbStore } from './platform/idbStore';
+import { openLocalStore } from './platform/idbStore';
 import { NativeGoogleAuth } from './platform/nativeGoogleAuth';
 import { createNotifier, isNative, type Notifier } from './platform/notifications';
 
 export type SyncStatus =
   | { state: 'unconfigured' }
   | { state: 'disconnected' }
-  | { state: 'needsReconnect' }
+  /** `reason` is what the sign-in said, for the person to read in Settings. */
+  | { state: 'needsReconnect'; reason?: string }
   | { state: 'syncing' }
   | { state: 'synced'; at: number; report: SyncReport }
   | { state: 'offline' }
   | { state: 'accountMismatch' }
-  | { state: 'error'; message: string };
+  /** `error` is shown through describeError, in the reader's language. */
+  | { state: 'error'; error: unknown };
 
 const CONNECTED_FLAG = 'kavanu.driveConnected';
 const ACCOUNT_KEY = 'meta:account';
 const DEBOUNCE_MS = 3000;
 const INTERVAL_MS = 5 * 60_000;
+/** On Android a renewal right after coming back to the app can fail before the screen is ready; one retry after this. */
+const AUTH_RETRY_MS = 4000;
+/** Android has not finished bringing the app forward when the page first becomes visible. */
+const NATIVE_RESUME_DELAY_MS = 1500;
 
 /** Owns Drive connection state and decides when to run the sync engine. */
 export class SyncController {
@@ -43,6 +50,7 @@ export class SyncController {
   /** Drive permission id of the connected account, once known. */
   accountId: string | null = null;
   private debounce: number | undefined;
+  private running = false;
   private lastRevisionSynced = -1;
 
   constructor(
@@ -59,13 +67,14 @@ export class SyncController {
     this.drive = new GoogleDrive(token);
     this.engine = new SyncEngine(repo, this.drive, store);
     this.groupFiles = new GoogleGroupFiles(token);
-    this.groups = new GroupManager(repo, store, this.groupFiles, () => toISODate(new Date()));
-    this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'needsReconnect' : 'disconnected' };
+    this.groups = new GroupManager(repo, store, this.groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()));
+    // A connected app renews its sign-in at startup, so say "syncing", not "needs reconnect", until that fails.
+    this.status = { state: localStorage.getItem(CONNECTED_FLAG) ? 'syncing' : 'disconnected' };
 
     repo.subscribe(() => this.schedule());
     window.addEventListener('online', () => void this.syncNow());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void this.syncNow();
+      if (document.visibilityState === 'visible') window.setTimeout(() => void this.syncNow(), isNative ? NATIVE_RESUME_DELAY_MS : 0);
     });
     window.setInterval(() => void this.syncNow(), INTERVAL_MS);
   }
@@ -88,7 +97,9 @@ export class SyncController {
       localStorage.setItem(CONNECTED_FLAG, '1');
       await this.syncNow();
     } catch (err) {
-      this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+      // A closed or dismissed Google window is not a failure: stay ready for another tap.
+      if (err instanceof AuthRequiredError) this.set({ state: 'needsReconnect' });
+      else this.set({ state: 'error', error: err });
     }
   }
 
@@ -111,10 +122,20 @@ export class SyncController {
   }
 
   async syncNow(): Promise<void> {
-    if (!this.engine || !this.drive || !this.connected || this.status.state === 'syncing') return;
+    if (!this.engine || !this.drive || !this.connected || this.running) return;
     if (this.status.state === 'accountMismatch') return;
     if (!navigator.onLine) return this.set({ state: 'offline' });
+    this.running = true;
     this.set({ state: 'syncing' });
+    try {
+      await this.attempt(isNative);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async attempt(retryOnAuth: boolean): Promise<void> {
+    if (!this.engine || !this.drive) return;
     try {
       const account = await this.drive.accountId();
       const bound = await this.store.get<string>(ACCOUNT_KEY);
@@ -130,10 +151,14 @@ export class SyncController {
       if (this.repo.getRevision() !== this.lastRevisionSynced) this.schedule();
     } catch (err) {
       if (err instanceof AuthRequiredError) {
+        if (retryOnAuth) {
+          await new Promise((resolve) => window.setTimeout(resolve, AUTH_RETRY_MS));
+          return this.attempt(false);
+        }
         this.auth?.invalidate();
-        this.set({ state: 'needsReconnect' });
+        this.set({ state: 'needsReconnect', ...(err.message ? { reason: err.message } : {}) });
       } else {
-        this.set({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+        this.set({ state: 'error', error: err });
       }
     }
   }
@@ -153,6 +178,12 @@ export class SyncController {
     if (granted && this.status.state === 'syncing') this.schedule();
     else if (granted) await this.syncNow();
     return granted;
+  }
+
+  /** The group-file adapter, for actions offered only when Drive is configured. */
+  requireGroupFiles(): GoogleGroupFiles {
+    if (!this.groupFiles) throw new Error('Google Drive is not configured');
+    return this.groupFiles;
   }
 
   /** A current access token, for Google UI components such as the Picker. */
@@ -177,6 +208,8 @@ export interface Services {
   repo: Repository;
   sync: SyncController;
   notifier: Notifier;
+  /** False when the device store could not open: everything lives in memory and is lost on reload. */
+  persistent: boolean;
   replanReminders(): void;
 }
 
@@ -193,6 +226,17 @@ function deviceId(): string {
 }
 
 /**
+ * Asks the browser not to clear the app's data when the device runs short of space. Only once
+ * there is something to keep: Firefox asks the person, and remembers the answer.
+ */
+function requestPersistentStorage(): void {
+  void navigator.storage
+    ?.persisted?.()
+    .then((already) => (already ? true : navigator.storage.persist()))
+    .catch(() => false); // Best effort: without it the data is still stored, just evictable.
+}
+
+/**
  * Google blocks its browser sign-in inside an embedded web view, so the Android
  * app asks Android itself for the token. Both use the same Web client ID.
  */
@@ -202,23 +246,21 @@ function createAuth(clientId: string | undefined): AccessTokenSource | null {
 }
 
 export async function createServices(): Promise<Services> {
-  let store: LocalStorePort;
-  try {
-    store = await IdbStore.open();
-  } catch {
-    store = new MemoryStore(); // Private browsing without IndexedDB: works for this session only.
-  }
+  const { store, persistent } = await openLocalStore();
   const id = deviceId();
   const repo = new Repository(store, id);
   await repo.load();
+  if (persistent && repo.tracks().length > 0) requestPersistentStorage();
 
-  if (!repo.manifestValue(`device:${id}`)) {
-    await repo.setManifestValue(`device:${id}`, { platform: PLATFORM, label: navigator.userAgent.slice(0, 120) });
+  // Only the platform: earlier versions also stored the browser's user agent, which nothing read.
+  const device = repo.manifestValue(`device:${id}`);
+  if (!device || (typeof device === 'object' && 'label' in device)) {
+    await repo.setManifestValue(`device:${id}`, { platform: PLATFORM });
   }
 
-  // The weekly parasha differs between Israel and elsewhere; start from the interface language.
+  // The weekly parasha differs between Israel and elsewhere; start from the device language.
   if (repo.setting<boolean | null>('israel', null) === null) {
-    await repo.setSetting('israel', navigator.language.toLowerCase().startsWith('he'));
+    await repo.setSetting('israel', defaultsForLanguage(navigator.language).israel);
   }
 
   const notifier = createNotifier();
@@ -246,5 +288,5 @@ export async function createServices(): Promise<Services> {
   await sync.groups?.load();
   void sync.resume();
 
-  return { repo, sync, notifier, replanReminders };
+  return { repo, sync, notifier, persistent, replanReminders };
 }

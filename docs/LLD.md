@@ -111,9 +111,86 @@ Returns `SyncReport { pulled, pushed, errors[{ name, message, needsClientUpdate 
 walks the user's memberships that haven't been left, computes the user's own section (a
 projection of the chosen track's last `GROUP_WINDOW_DAYS` = 60 days), checks the file's
 `version`, and downloads, merges and uploads only when the file or the section changed. A
-failing group keeps its cached view with an `error`. `createGroup`, `peek`, `joinGroup`
-(throws `GroupFullError` past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the
-user actions. Sharing is Drive permissions, by email, managed in `GoogleGroupFiles`.
+failing group keeps its cached view with an `error`, and, for this session, the error object as
+`failure` so the UI can explain it. `createGroup`, `peek`, `joinGroup` (throws `GroupFullError`
+past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the user actions. `leaveGroup`
+always leaves locally and returns `{ withdrawn }`: false when the member's section could not be
+emptied in the shared file, which the Groups screen reports. An owner can leave without
+deleting; deleting moves the file to the owner's Drive trash (`GoogleGroupFiles.remove`). A
+record whose stamp is more than a day ahead is left out of the merge (`admit`), like a record
+whose signature fails, so one member cannot stop the others' sync. The owner's People with
+access list (`GoogleGroupFiles.peopleWithAccess`, `unshare`) shows and removes the named
+accounts on the file. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+`GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
+(anyone with the link, or `null` to stop).
+
+A group has a `mode` in its `meta` record, chosen at creation (`createGroup({ mode })`, default
+`progress`):
+
+| Mode | File holds | Members write | Sharing | File version |
+|---|---|---|---|---|
+| `schedule` | `meta` only | nothing; `syncGroup` only pulls | link or listed accounts, as `reader` (`createGroup({ access })`) | `SCHEDULE_GROUP_SCHEMA_VERSION` = 2 |
+| `progress` | `meta` plus a `member:` section each | their own section | named accounts or the link, as `writer` (`createGroup({ access })`) | `GROUP_SCHEMA_VERSION` = 3 (signed); 1 for groups made before signing |
+
+A schedule-only file has its own version so that an app which predates it throws
+`SchemaTooNewError` instead of trying to write a member section into it, while version 1 files
+(every group made before the mode existed, which parse as `progress`) stay readable everywhere.
+In a schedule-only group a size limit and a display name mean nothing, so `createGroup` drops
+`maxMembers` and `joinGroup` neither checks the limit nor saves the name. `access` is accepted
+for both modes; the role it grants is `reader` for `schedule` and `writer` for `progress`, where link access
+lets anyone with the link edit the file, so the creation form says so.
+
+A schedule-only group records who the owner let open it in `meta.access` (`link` or `accounts`,
+absent if unrecorded), so the owner's card offers "Invite by email" only where the link alone
+does not open the file (`accounts`, and unrecorded, which includes older shared-progress groups) and shows a
+note saying who can join. "Share invite link" opens a panel with the device's share sheet where
+the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
+itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
+
+### Signed entries (`signing.ts`, `groups.ts`)
+
+Drive cannot stop a member who may edit the file from editing another member's section, so
+every record of a new shared-progress group is signed and checked by every app that reads it.
+
+- `GroupSigner` (port in `signing.ts`) has one implementation, `WebCryptoSigner`: ECDSA P-256 over
+  the platform's Web Crypto. `publicKey(memberId)` makes the key pair on first use with a
+  non-extractable private key and stores it in the `LocalStorePort` under `signkey:<memberId>`;
+  nothing of it is ever uploaded. One key per member id per device.
+- `meta` and `member` records gain optional `pub` and `sig`. The message signed is
+  `recordMessage(groupId, key, record)`: canonical JSON (`canonicalJson`) of the group id, the
+  record's key in the file and the record without `sig`, so a record cannot be moved to another
+  place or another group. The owner signs `meta` and their own section with the same key.
+- `GroupManager.verified` keeps only the records of a downloaded file whose signature checks and
+  whose `pub` equals the key already cached for that place; the first key seen for a place is
+  trusted. Dropped records are never merged, so the cached copy wins and `remoteStale` makes
+  the next sync write it back: edited, forged and deleted sections heal themselves. A record
+  with a forged far-future stamp is dropped before `admit`, so it cannot break syncing.
+  A group counts as signed when its cached (else downloaded) `meta` has `pub`, and stays so.
+- The owner's key is pinned in the synced `Membership.ownerKey` and carried in invitation links
+  (`#join=<fileId>&key=<key>`). `peek`/`joinGroup` require the file's group record to carry exactly
+  that key, and a group with a pinned key is always verified, so a member cannot make a file pass
+  for unsigned by stripping `meta.pub` or lowering `schemaVersion` (a progress file at version 3
+  counts as signed regardless). A link without a key, for a group not yet joined, still trusts the first key seen.
+  `joinGroup` refuses to move a member to a different `driveFileId` (a copy of the signed records)
+  unless `switchFile` is set, which the app asks the member to confirm.
+- Only the signing device can update a section. If a section names a key this device does not
+  hold (it was made on another device, or site data was cleared), `ownKey` throws
+  `SigningKeyMissingError` and nothing is written; the card says so (`errorCode`).
+  Leaving a signed group signs a `left` record, and joining again uses a new member id and key.
+- Limits: replaying a member's older signed record (for example from before they left) or deleting
+  their section is accepted by a device with no cache, and a fresh device of the member then publishes under a new key
+  that devices holding the old key reject. The first key seen for a place is trusted, so a device with no cache of the group sees
+  whatever signed records the file holds first. A member who loses their key cannot leave
+  cleanly. Nothing stops someone deleting the file; `restoreGroup` covers that.
+- Groups made before signing (file version 1) are neither signed nor verified and behave as before.
+
+### Owner backup
+
+Every device keeps the last verified merged copy of each group file in its local cache
+(`group:<id>`). `GroupManager.restoreGroup(groupId, how)` is for the owner: `overwrite` writes
+that copy back to the existing file; `recreate` creates a new file with the same group id for a file that is gone,
+moves the membership to it and reapplies link access, and the owner then sends members the new link
+(a member opening it keeps their section, as joining again keeps the membership).
 
 ## Duplicate tracks (`dedupe.ts`)
 
@@ -127,6 +204,8 @@ Track ids are random, so the same study created on two devices before they sync 
 each with a stable `id` so a scheduler can diff. `Notifier.reconcile(desired)` cancels and
 schedules the difference.
 
+A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
+
 | Notifier | `background` | `windowDays` | Mechanism |
 |---|---|---|---|
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |
@@ -134,9 +213,12 @@ schedules the difference.
 
 ## Web composition (`apps/web/src/services.ts`)
 
-`createServices()` is the composition root: it opens `IdbStore` (falling back to
-`MemoryStore`), makes a per-browser device id, loads the `Repository`, wires reminder
-replanning, and builds a `SyncController` with the token source from `createAuth` (none when no Google client ID is configured).
+`createServices()` is the composition root: it opens the device store through
+`openLocalStore` (an in-memory store when IndexedDB cannot open, reported as
+`persistent: false` and shown as a banner), asks the browser to keep the storage once there are
+tracks (`navigator.storage.persist`), makes a per-browser device id, loads the `Repository`, wires reminder
+replanning, and builds a `SyncController` with the token source from `createAuth` (none when no Google client ID is configured). If it throws, `main.tsx` renders `StartupError`
+instead of the app: retry, save a copy of the raw store, or delete it and start over.
 
 `SyncController` status is a discriminated union: `unconfigured`, `disconnected`,
 `needsReconnect`, `syncing`, `synced`, `offline`, `accountMismatch`, `error`. Before syncing it
@@ -153,24 +235,37 @@ explains both permissions before connecting.
 
 | Source | Platform | Behaviour |
 |---|---|---|
-| `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, held in memory and in `sessionStorage` (restored after a reload while still valid). A background call (`getAccessToken(false)`) never opens Google's popup: without a valid token it throws `AuthRequiredError` and the app shows its reconnect state. Connecting, a user gesture, asks for `drive.appdata` and `drive.file`. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
+| `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, held in memory and in `sessionStorage` (restored after a reload while still valid). A background call (`getAccessToken(false)`) never opens Google's popup: without a valid token it throws `AuthRequiredError` and the app shows its reconnect state. Connecting, a user gesture, asks for `drive.appdata` and `drive.file`. A tab with no valid token asks the app's other open tabs for theirs over a same-origin `BroadcastChannel` (`kavanu:google-token`, 400 ms wait), and answers such requests while it holds a valid one, so an invitation or "done" link that opens the app in a new tab does not ask to sign in again; the token is still never in `localStorage`. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
 | `NativeGoogleAuth` | Android | `@joka-07/capacitor-auth` over Credential Manager, asking for `drive.appdata`, `drive.file`, `email` and `profile` at connect (the sign-in plugin keeps one scope list for every renewal). What was granted is read from Google's tokeninfo for each new token. Android renews a granted token without the user, 5 s before expiry; if the grant was removed, even a silent renewal shows Google's consent screen. Network and token-check failures stay ordinary errors |
 
 Both raise `AuthRequiredError` when Google needs the user again, which becomes
-`needsReconnect`. A 401 from Drive also raises `AuthRequiredError`; other failures raise
-`DriveHttpError` with the status. A failed sign-out on disconnect is logged and does not stop
-the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
+`needsReconnect`. Every Drive call goes through `driveFetch` (`platform/googleDrive.ts`): a 401
+raises `AuthRequiredError`; 429, 5xx and Drive's rate-limit 403s (`rateLimitExceeded`,
+`userRateLimitExceeded`) are retried after 1, 4 and 16 s, except that a POST is not resent after
+a 5xx, since it may already have created a file or sent an invitation; anything else, or the last failure,
+raises `DriveHttpError` with the status and Drive's reason (`accessDenied`, `rateLimited`, `quotaExceeded`). A
+request is abandoned after 30 s. Signing out on the web tells the other tabs to drop the token
+(`signedOut` on the channel) and revokes it at Google, loading the sign-in script if needed. A
+failed sign-out on disconnect is logged and does not stop the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
 backup rules (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) exclude from backups.
 
 ## Errors
 
-Core throws typed errors (`SchemaTooNewError`, `GroupFullError`, Zod errors). The sync engine
-turns per-document failures into `SyncReport.errors`; `SyncController` turns everything else
-into a status the UI shows. No error is swallowed silently except an unreadable local document
+Core throws typed errors (`SchemaTooNewError`, `GroupFullError`, `GroupFileChangedError`,
+`NotAGroupFileError`, `GroupKeyMismatchError`, `GroupVerificationError`,
+`SigningKeyMissingError`, `ImportError`, Zod errors; `isInvalidDataError` recognises the last).
+The sync engine turns per-document failures into `SyncReport.errors`; `SyncController` turns
+everything else into a status the UI shows, keeping the error object (`{ state: 'error', error }`).
+The UI never shows an exception's text as such: `describeError` (`apps/web/src/errors.ts`) maps
+each known error to a sentence in the reader's language, and only an unknown one falls back to
+its message. No error is swallowed silently except an unreadable local document
 at load, which is skipped with a console warning so the app still opens.
 
 ## Tests
 
-`packages/core/test/{core,sync,groups}.test.ts` (Vitest) cover schedules, links, merge, the
+`packages/core/test/*.test.ts` (Vitest) cover schedules, links, merge, import, the
 sync cycle with several devices sharing one `MemoryDrive`, and groups through
-`MemoryGroupFiles`. Run with `npm test`.
+`MemoryGroupFiles`. `apps/web/test` covers the web code that needs no DOM: Drive requests and
+retries (a scripted `fetch` passed as `DriveFetchDeps`), group-file requests, the local-store
+fallback, token sign-out across tabs, invitation links and `describeError`. The React screens
+have no automated tests. Run both with `npm test`.

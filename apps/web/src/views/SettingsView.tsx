@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
+import { APP_BASE, defaultsForLanguage } from '@kavanu/core';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
+import { saveFile } from '../download';
+import { describeError } from '../errors';
 import type { Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
@@ -10,6 +13,12 @@ interface AppLink {
   readonly external: boolean;
   readonly icon: string;
 }
+
+/** The author's study apps that Az Kavanu links into, listed in settings. */
+const OTHER_APPS = [
+  { base: 'shasRadar', name: 'appShasRadar', desc: 'appShasRadarDesc' },
+  { base: 'otVaOt', name: 'appOtVaOt', desc: 'appOtVaOtDesc' },
+] as const;
 
 const STROKE_ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -24,6 +33,8 @@ const APP_LINKS: readonly AppLink[] = [
 
 /** The signed Android build the release workflow publishes on every push to main. */
 const APK_URL = 'https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk';
+/** The APK installs only on Android; elsewhere the link would download a file that cannot be opened. */
+const isAndroidBrowser = /android/i.test(navigator.userAgent);
 
 export function SettingsView() {
   const repo = useRepo();
@@ -51,7 +62,7 @@ export function SettingsView() {
       case 'accountMismatch':
         return t.driveMismatch;
       case 'error':
-        return t.driveError(status.message);
+        return t.driveError(describeError(status.error, t));
       case 'synced':
         return t.driveSynced(new Date(status.at).toLocaleTimeString(locale === 'he' ? 'he-IL' : 'en-GB', { timeStyle: 'short' }));
     }
@@ -59,12 +70,22 @@ export function SettingsView() {
   const docErrors = status.state === 'synced' ? status.report.errors : [];
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify(repo.exportAll(), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `kavanu-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveFile(JSON.stringify(repo.exportAll(), null, 2), `kavanu-export-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+  };
+
+  const importInput = useRef<HTMLInputElement>(null);
+  const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const importData = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = ''; // Choosing the same file again must fire another change.
+    if (!file) return;
+    try {
+      const { changed } = await repo.importAll(JSON.parse(await file.text()));
+      setImportNote({ ok: true, text: t.importDone(changed) });
+    } catch (err) {
+      console.warn('Import failed', err);
+      setImportNote({ ok: false, text: t.importFailed });
+    }
   };
 
   const deleteLocal = async () => {
@@ -91,6 +112,7 @@ export function SettingsView() {
             {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}
           </p>
         )}
+        {status.state === 'needsReconnect' && status.reason && <p className="muted small">{t.driveReason(status.reason)}</p>}
         {(status.state === 'disconnected' || status.state === 'needsReconnect') && (
           <p className="muted small">{t.driveConnectExplain}</p>
         )}
@@ -169,7 +191,7 @@ export function SettingsView() {
               <input
                 type="radio"
                 name="israel"
-                checked={repo.setting('israel', false) === il}
+                checked={repo.setting('israel', defaultsForLanguage(navigator.language).israel) === il}
                 onChange={() => void repo.setSetting('israel', il)}
               />
               <span>{il ? t.israel : t.diaspora}</span>
@@ -187,6 +209,13 @@ export function SettingsView() {
             </svg>
             {t.exportData}
           </button>
+          <button className="row-btn" onClick={() => importInput.current?.click()}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3M7 8l5-5 5 5M5 21h14" />
+            </svg>
+            {t.importData}
+          </button>
+          <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e)} />
           <button className="row-btn danger" onClick={() => void deleteLocal()}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
@@ -194,6 +223,11 @@ export function SettingsView() {
             {t.deleteLocal}
           </button>
         </div>
+        {importNote && (
+          <p className={importNote.ok ? undefined : 'error'} role="status">
+            {importNote.text}
+          </p>
+        )}
       </section>
 
       {!isNative && (
@@ -208,23 +242,38 @@ export function SettingsView() {
                 {t.installApp}
               </button>
             )}
-            <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
-              {t.downloadApk}
-            </a>
+            {isAndroidBrowser && (
+              <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
+                {t.downloadApk}
+              </a>
+            )}
           </div>
-          <p className="muted small">{t.apkHint}</p>
+          {isAndroidBrowser && <p className="muted small">{t.apkHint}</p>}
         </section>
       )}
 
       <section className="card">
+        <h2 className="section-label">{t.otherApps}</h2>
+        <ul className="app-list">
+          {OTHER_APPS.map((app) => (
+            <li key={app.name}>
+              <a href={APP_BASE[app.base]} target="_blank" rel="noopener noreferrer">
+                <span className="app-name">{t[app.name]}</span>
+                <span className="app-desc">{t[app.desc]}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card">
         <p className="settings-credit">{t.builtBy}</p>
-        <nav className="settings-links">
+        <nav className="settings-links" aria-label={t.builtBy}>
           {APP_LINKS.map((l) => (
             <a
               key={l.label}
               href={l.href(locale)}
               {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              aria-label={t[l.label]}
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...STROKE_ICON}>
                 <path d={l.icon} />

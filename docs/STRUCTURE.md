@@ -123,7 +123,7 @@ AzKavanu/
 │   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── android.yml                           # On main: build, sign with the permanent key and publish AzKavanu.apk as a…
-│   │   ├── build.yml                             # CI: typecheck, test and build the web app, build an unsigned debug APK, check…
+│   │   ├── build.yml                             # CI: typecheck, lint, test and build the web app, build an unsigned debug APK,…
 │   │   ├── pages.yml                             # Deploys the web build to GitHub Pages on every push to main
 │   │   └── security.yml                          # Gitleaks, npm audit, Trivy and CodeQL
 │   ├── dependabot.yml                            # Weekly updates for npm, Actions, Gradle and the .ai submodule
@@ -259,24 +259,38 @@ AzKavanu/
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
-│       │   │   └── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
+│       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
+│       │   │   └── WeekdayPicker.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
+│       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
+│       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
+│       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew
+│       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
 │       │   └── vite-env.d.ts
+│       ├── test/                                 # Vitest for web code that needs no DOM: Drive requests, sign-out, errors, links
+│       │   ├── platform/
+│       │   │   ├── googleAuth.test.ts
+│       │   │   ├── googleDrive.test.ts
+│       │   │   ├── googleGroupFiles.test.ts
+│       │   │   └── idbStore.test.ts
+│       │   ├── errors.test.ts
+│       │   └── joinLink.test.ts
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
 │       ├── index.html
 │       ├── package.json
 │       ├── tsconfig.json
-│       ├── vercel.json                           # Vercel build settings when apps/web is the project root
-│       └── vite.config.ts
+│       ├── vercel.json                           # Vercel build settings (root apps/web) and security headers
+│       ├── vite.config.ts
+│       └── vitest.config.ts                      # Vitest settings, kept apart from vite.config.ts so tests skip the PWA plugin
 ├── docs/
 │   ├── screenshots/
 │   │   ├── en-dark-calendar.png
@@ -314,17 +328,22 @@ AzKavanu/
 │       │   ├── ics.ts                            # ICalendar (.ics) text: escaping, line folding, events
 │       │   ├── index.ts                          # Public exports of @kavanu/core
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
+│       │   ├── locale.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
+│       │   ├── signing.ts
 │       │   └── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
+│       │   ├── locale.test.ts
+│       │   ├── repository.test.ts
+│       │   ├── signing.test.ts
 │       │   └── sync.test.ts
 │       ├── package.json
 │       └── tsconfig.json
@@ -335,6 +354,7 @@ AzKavanu/
 ├── .ai-sync-state.json                           # Hashes of the files ai-sync generated, so re-runs don't clobber edits
 ├── .gitignore
 ├── .gitmodules
+├── .oxlintrc.json                                # Lint rules (Oxlint): correctness errors, no any or ! in source
 ├── AGENTS.md                                     # Generated by ai-sync: coding rules for AI assistants
 ├── CLAUDE.md                                     # Generated by ai-sync: copy of AGENTS.md for Claude Code
 ├── LICENSE
@@ -343,7 +363,6 @@ AzKavanu/
 ├── ai-config.local.md                            # Project rules appended to AGENTS.md
 ├── ai-config.toml                                # Which ogen-ai rule fragments, tools and options ai-sync compiles
 ├── package-lock.json
-├── package.json
-└── vercel.json                                   # Vercel build settings for the repo root
+└── package.json
 ```
 <!-- END GENERATED TREE -->
