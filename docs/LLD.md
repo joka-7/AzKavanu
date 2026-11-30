@@ -111,9 +111,16 @@ Returns `SyncReport { pulled, pushed, errors[{ name, message, needsClientUpdate 
 walks the user's memberships that haven't been left, computes the user's own section (a
 projection of the chosen track's last `GROUP_WINDOW_DAYS` = 60 days), checks the file's
 `version`, and downloads, merges and uploads only when the file or the section changed. A
-failing group keeps its cached view with an `error`. `createGroup`, `peek`, `joinGroup`
-(throws `GroupFullError` past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the
-user actions. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+failing group keeps its cached view with an `error`, and, for this session, the error object as
+`failure` so the UI can explain it. `createGroup`, `peek`, `joinGroup` (throws `GroupFullError`
+past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the user actions. `leaveGroup`
+always leaves locally and returns `{ withdrawn }`: false when the member's section could not be
+emptied in the shared file, which the Groups screen reports. An owner can leave without
+deleting; deleting moves the file to the owner's Drive trash (`GoogleGroupFiles.remove`). A
+record whose stamp is more than a day ahead is left out of the merge (`admit`), like a record
+whose signature fails, so one member cannot stop the others' sync. The owner's People with
+access list (`GoogleGroupFiles.peopleWithAccess`, `unshare`) shows and removes the named
+accounts on the file. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
 `GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
 (anyone with the link, or `null` to stop).
 
@@ -206,9 +213,12 @@ A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on
 
 ## Web composition (`apps/web/src/services.ts`)
 
-`createServices()` is the composition root: it opens `IdbStore` (falling back to
-`MemoryStore`), makes a per-browser device id, loads the `Repository`, wires reminder
-replanning, and builds a `SyncController` with the token source from `createAuth` (none when no Google client ID is configured).
+`createServices()` is the composition root: it opens the device store through
+`openLocalStore` (an in-memory store when IndexedDB cannot open, reported as
+`persistent: false` and shown as a banner), asks the browser to keep the storage once there are
+tracks (`navigator.storage.persist`), makes a per-browser device id, loads the `Repository`, wires reminder
+replanning, and builds a `SyncController` with the token source from `createAuth` (none when no Google client ID is configured). If it throws, `main.tsx` renders `StartupError`
+instead of the app: retry, save a copy of the raw store, or delete it and start over.
 
 `SyncController` status is a discriminated union: `unconfigured`, `disconnected`,
 `needsReconnect`, `syncing`, `synced`, `offline`, `accountMismatch`, `error`. Before syncing it
@@ -229,20 +239,32 @@ explains both permissions before connecting.
 | `NativeGoogleAuth` | Android | `@joka-07/capacitor-auth` over Credential Manager, asking for `drive.appdata`, `drive.file`, `email` and `profile` at connect (the sign-in plugin keeps one scope list for every renewal). What was granted is read from Google's tokeninfo for each new token. Android renews a granted token without the user, 5 s before expiry; if the grant was removed, even a silent renewal shows Google's consent screen. Network and token-check failures stay ordinary errors |
 
 Both raise `AuthRequiredError` when Google needs the user again, which becomes
-`needsReconnect`. A 401 from Drive also raises `AuthRequiredError`; other failures raise
-`DriveHttpError` with the status. A failed sign-out on disconnect is logged and does not stop
-the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
+`needsReconnect`. Every Drive call goes through `driveFetch` (`platform/googleDrive.ts`): a 401
+raises `AuthRequiredError`; 429, 5xx and Drive's rate-limit 403s (`rateLimitExceeded`,
+`userRateLimitExceeded`) are retried after 1, 4 and 16 s; anything else, or the last failure,
+raises `DriveHttpError` with the status and Drive's reason (`accessDenied`, `rateLimited`). A
+request is abandoned after 30 s. Signing out on the web tells the other tabs to drop the token
+(`signedOut` on the channel) and revokes it at Google, loading the sign-in script if needed. A
+failed sign-out on disconnect is logged and does not stop the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
 backup rules (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) exclude from backups.
 
 ## Errors
 
-Core throws typed errors (`SchemaTooNewError`, `GroupFullError`, Zod errors). The sync engine
-turns per-document failures into `SyncReport.errors`; `SyncController` turns everything else
-into a status the UI shows. No error is swallowed silently except an unreadable local document
+Core throws typed errors (`SchemaTooNewError`, `GroupFullError`, `GroupFileChangedError`,
+`NotAGroupFileError`, `GroupKeyMismatchError`, `GroupVerificationError`,
+`SigningKeyMissingError`, `ImportError`, Zod errors; `isInvalidDataError` recognises the last).
+The sync engine turns per-document failures into `SyncReport.errors`; `SyncController` turns
+everything else into a status the UI shows, keeping the error object (`{ state: 'error', error }`).
+The UI never shows an exception's text as such: `describeError` (`apps/web/src/errors.ts`) maps
+each known error to a sentence in the reader's language, and only an unknown one falls back to
+its message. No error is swallowed silently except an unreadable local document
 at load, which is skipped with a console warning so the app still opens.
 
 ## Tests
 
-`packages/core/test/{core,sync,groups}.test.ts` (Vitest) cover schedules, links, merge, the
+`packages/core/test/*.test.ts` (Vitest) cover schedules, links, merge, import, the
 sync cycle with several devices sharing one `MemoryDrive`, and groups through
-`MemoryGroupFiles`. Run with `npm test`.
+`MemoryGroupFiles`. `apps/web/test` covers the web code that needs no DOM: Drive requests and
+retries (a scripted `fetch` passed as `DriveFetchDeps`), group-file requests, the local-store
+fallback, token sign-out across tabs, invitation links and `describeError`. The React screens
+have no automated tests. Run both with `npm test`.

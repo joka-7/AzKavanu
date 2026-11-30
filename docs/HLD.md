@@ -87,12 +87,14 @@ notifier makes what the platform has scheduled match the plan.
 
 | Store | What | Notes |
 |---|---|---|
-| IndexedDB (`kavanu` database, `kv` store) | Every document, the dirty set, sync state, cached groups | The source of truth for the UI. Falls back to memory when IndexedDB is unavailable (private browsing) |
+| IndexedDB (`kavanu` database, `kv` store) | Every document, the dirty set, sync state, cached groups | The source of truth for the UI. Falls back to memory when IndexedDB is unavailable (private browsing), with a banner saying data will not survive a reload |
 | Drive `appDataFolder` | `manifest`, `settings`, `tracks`, `groups`, `progress-<year>` as JSON | Hidden from the user; scope `drive.appdata` |
 | Drive `Kavanu/` folder | `group-<id>.json`, one per group the user owns | Visible and shareable; scope `drive.file` |
 
 There is no cache or blob store beyond these. Backup is the user's own Drive (with its revision
-history); without Drive the data exists only on the device.
+history); without Drive the data exists only on the device, and Settings' Export as JSON and
+Import from JSON (`Repository.exportAll`, `importAll`) are the way to move or keep it. An import
+is validated whole before anything changes and merges per record, like a sync.
 
 ## Configuration
 

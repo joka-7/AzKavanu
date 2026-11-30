@@ -33,12 +33,13 @@ Implemented (architecture phases 1a and 1b):
 - Add a study to your own calendar with details, a repeat rule (the track's own schedule, daily, weekly, monthly; ends never, on a date or after N times) and an alert, either as one repeating event (Google Calendar link or calendar file) or as a separate event per day carrying that day's study and link
 - Shared-progress groups sign every entry (a key per device, kept on that device), so a change another member makes to your entry is ignored; the owner can restore the group file from their device's copy
 - Reminders: optionally only on chosen weekdays; while the app is open, or as a downloadable calendar file that fires with the app closed on any phone or computer (the Android app schedules them itself)
+- Export everything as JSON and import it back (validated first, merged per record), from Settings
 - Duplicate tracks (the same study created on two devices before they synced) are detected, and one button merges them without losing done days, notes or links
 - Study groups on any track, in one of two modes. **Schedule only** (the default): the shared Drive file holds just the plan, members add it to their own calendar and keep their progress to themselves, and the link can be view-only for anyone or limited to listed Google accounts. **Shared progress**: members see each other's days and streaks, with invitations by email, an optional description and maximum size, and a seven-day view of each member's progress
 
 - Android app (Capacitor shell): the same interface, with reminders that fire while the app is closed, and Drive sync through Android's own Google sign-in (Google blocks its web sign-in inside an app).
 
-Not yet implemented: the Google Calendar reminder mirror, signed group sections, the desktop shell. Joining someone else's group on Android depends on Google's Picker working inside the app, which has not been tried.
+Not yet implemented: the Google Calendar reminder mirror, the desktop shell. Joining someone else's group on Android depends on Google's Picker working inside the app, which has not been tried.
 
 ## Layout
 

@@ -266,18 +266,23 @@ AzKavanu/
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
-│       │   ├── download.ts                       # SaveFile: hands the browser a file to save (exports, calendar files)
+│       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
+│       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew
+│       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
 │       │   └── vite-env.d.ts
-│       ├── test/                                 # Vitest for the web adapters that need no DOM: Drive requests, group files,…
-│       │   └── platform/
-│       │       ├── googleDrive.test.ts
-│       │       ├── googleGroupFiles.test.ts
-│       │       └── idbStore.test.ts
+│       ├── test/                                 # Vitest for web code that needs no DOM: Drive requests, sign-out, errors, links
+│       │   ├── platform/
+│       │   │   ├── googleAuth.test.ts
+│       │   │   ├── googleDrive.test.ts
+│       │   │   ├── googleGroupFiles.test.ts
+│       │   │   └── idbStore.test.ts
+│       │   ├── errors.test.ts
+│       │   └── joinLink.test.ts
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
 │       ├── index.html
@@ -337,6 +342,7 @@ AzKavanu/
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── locale.test.ts
+│       │   ├── repository.test.ts
 │       │   ├── signing.test.ts
 │       │   └── sync.test.ts
 │       ├── package.json
