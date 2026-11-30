@@ -22,7 +22,10 @@ function isNetworkFailure(err: unknown): boolean {
 /** A sentence for the person, in their language, for an error from sync, Drive or groups. */
 export function describeError(err: unknown, t: T): string {
   if (err instanceof AuthRequiredError) return t.errSignIn;
-  if (err instanceof DriveHttpError) return err.accessDenied ? t.errNoAccess : err.rateLimited ? t.errBusy : t.errDrive(err.status);
+  if (err instanceof DriveHttpError) {
+    if (err.quotaExceeded) return t.errDriveFull;
+    return err.accessDenied ? t.errNoAccess : err.rateLimited ? t.errBusy : t.errDrive(err.status);
+  }
   if (isNetworkFailure(err)) return t.errNetwork;
   if (err instanceof GroupFullError) return t.groupFull;
   if (err instanceof GroupFileChangedError) return t.errFileChanged;

@@ -61,6 +61,25 @@ describe('driveFetch', () => {
     expect(s.calls()).toBe(1);
   });
 
+  it('does not resend a POST after a server error, which may have been carried out', async () => {
+    const s = scripted([driveError(503), new Response('{}')]);
+    const err = await driveFetch(token, 'https://x', { method: 'POST' }, s.deps).catch((e: unknown) => e);
+    expect((err as DriveHttpError).status).toBe(503);
+    expect(s.calls()).toBe(1);
+  });
+
+  it('resends a POST that Drive refused for its rate limit', async () => {
+    const s = scripted([driveError(429), new Response('{}')]);
+    expect((await driveFetch(token, 'https://x', { method: 'POST' }, s.deps)).ok).toBe(true);
+  });
+
+  it('does not report a full Drive as missing access', async () => {
+    const s = scripted([driveError(403, 'storageQuotaExceeded')]);
+    const err = (await driveFetch(token, 'https://x', {}, s.deps).catch((e: unknown) => e)) as DriveHttpError;
+    expect(err.quotaExceeded).toBe(true);
+    expect(err.accessDenied).toBe(false);
+  });
+
   it('turns a 401 into a request to sign in again', async () => {
     const s = scripted([driveError(401)]);
     await expect(driveFetch(token, 'https://x', {}, s.deps)).rejects.toBeInstanceOf(AuthRequiredError);

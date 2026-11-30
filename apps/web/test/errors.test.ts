@@ -19,6 +19,7 @@ describe('describeError', () => {
   it.each<[string, unknown, string]>([
     ['an expired sign-in', new AuthRequiredError(), t.errSignIn],
     ['a file this account cannot open', new DriveHttpError(404), t.errNoAccess],
+    ['a full Drive', new DriveHttpError(403, 'storageQuotaExceeded'), t.errDriveFull],
     ['a Drive rate limit', new DriveHttpError(403, 'userRateLimitExceeded'), t.errBusy],
     ['another Drive failure', new DriveHttpError(500), t.errDrive(500)],
     ['a failed network request', new TypeError('Failed to fetch'), t.errNetwork],

@@ -20,13 +20,23 @@ export class DriveHttpError extends Error {
     return this.status === 429 || (this.status === 403 && this.reason !== undefined && RATE_LIMIT_REASONS.has(this.reason));
   }
 
-  /** The file is gone, or this account may not open it. */
-  get accessDenied(): boolean {
-    return this.status === 404 || (this.status === 403 && !this.rateLimited);
+  /** The owner's Drive storage is full. */
+  get quotaExceeded(): boolean {
+    return this.status === 403 && this.reason === 'storageQuotaExceeded';
   }
 
-  get retryable(): boolean {
-    return this.rateLimited || this.status >= 500;
+  /** The file is gone, or this account may not open it. */
+  get accessDenied(): boolean {
+    return this.status === 404 || (this.status === 403 && !this.rateLimited && !this.quotaExceeded);
+  }
+
+  /**
+   * A rate limit means Drive refused the request unread, so any request may be sent again. A server
+   * error may come after the change was made, so only requests that are safe to repeat are: a
+   * repeated POST could create a second file or send an invitation email twice.
+   */
+  retryable(method: string): boolean {
+    return this.rateLimited || (this.status >= 500 && method.toUpperCase() !== 'POST');
   }
 }
 
@@ -74,7 +84,7 @@ export async function driveFetch(
     if (res.ok) return res;
     const err = new DriveHttpError(res.status, await errorReason(res));
     const delay = RETRY_DELAYS_MS[attempt];
-    if (!err.retryable || delay === undefined) throw err;
+    if (!err.retryable(init.method ?? 'GET') || delay === undefined) throw err;
     await deps.sleep(delay);
   }
 }

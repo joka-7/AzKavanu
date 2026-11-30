@@ -241,8 +241,9 @@ explains both permissions before connecting.
 Both raise `AuthRequiredError` when Google needs the user again, which becomes
 `needsReconnect`. Every Drive call goes through `driveFetch` (`platform/googleDrive.ts`): a 401
 raises `AuthRequiredError`; 429, 5xx and Drive's rate-limit 403s (`rateLimitExceeded`,
-`userRateLimitExceeded`) are retried after 1, 4 and 16 s; anything else, or the last failure,
-raises `DriveHttpError` with the status and Drive's reason (`accessDenied`, `rateLimited`). A
+`userRateLimitExceeded`) are retried after 1, 4 and 16 s, except that a POST is not resent after
+a 5xx, since it may already have created a file or sent an invitation; anything else, or the last failure,
+raises `DriveHttpError` with the status and Drive's reason (`accessDenied`, `rateLimited`, `quotaExceeded`). A
 request is abandoned after 30 s. Signing out on the web tells the other tabs to drop the token
 (`signedOut` on the channel) and revokes it at Google, loading the sign-in script if needed. A
 failed sign-out on disconnect is logged and does not stop the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
