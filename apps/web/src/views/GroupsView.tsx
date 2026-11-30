@@ -490,7 +490,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       }
       setRestoreFailed(false);
       if (how === 'recreate') setShareOpen(true);
-      setNotice(how === 'recreate' ? t.restoredNew : t.restored);
+      // The invited addresses are not kept, so a new file is shared only with a link-open group's link.
+      setNotice(how === 'overwrite' ? t.restored : group.access === 'link' ? t.restoredNew : t.restoredNewReinvite);
     });
 
   const leave = () =>
