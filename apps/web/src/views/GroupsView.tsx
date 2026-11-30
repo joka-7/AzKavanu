@@ -495,10 +495,10 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
 
   const leave = () =>
     run(async () => {
-      if (!confirm(t.confirmLeave)) return;
+      if (!confirm(owner ? t.confirmLeaveOwner : t.confirmLeave)) return;
       const { withdrawn } = await groups.leaveGroup(group.id);
-      // Also give up access to the file itself; harmless if it fails.
-      if (sync.accountId) await sync.groupFiles!.unshare(group.driveFileId, sync.accountId).catch(() => {});
+      // A member also gives up access to the file itself; harmless if it fails. An owner cannot.
+      if (!owner && sync.accountId) await sync.groupFiles!.unshare(group.driveFileId, sync.accountId).catch(() => {});
       onLeft(withdrawn);
     });
 
@@ -656,9 +656,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
             {t.addToCalendarBtn}
           </button>
         )}
-        <button className="session-link danger" disabled={busy} onClick={() => void (owner ? remove() : leave())}>
-          {owner ? t.deleteGroup : t.leaveGroup}
+        <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
+          {t.leaveGroup}
         </button>
+        {owner && (
+          <button className="session-link danger" disabled={busy} onClick={() => void remove()}>
+            {t.deleteGroup}
+          </button>
+        )}
       </div>
       {calendarOpen && myTrack && (
         <EventPanel
