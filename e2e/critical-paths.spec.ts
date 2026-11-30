@@ -1,0 +1,55 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function dismissInstallBanner(page: Page) {
+  const notNow = page.getByRole('button', { name: 'Not now' });
+  if (await notNow.isVisible()) await notNow.click();
+}
+
+async function addTrack(page: Page, title: string) {
+  await page.getByRole('button', { name: 'Tracks', exact: true }).click();
+  await page.getByRole('button', { name: 'New track' }).click();
+  await page.getByRole('button', { name: /Something else/ }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill(title);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(title)).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await dismissInstallBanner(page);
+});
+
+test('a track added and marked done today is still done after a reload', async ({ page }) => {
+  await addTrack(page, 'Psalms');
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+  const done = page.getByRole('button', { name: /Psalms/ }).filter({ has: page.locator('svg') }).first();
+  await done.click();
+  await expect(done).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Psalms/ }).first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an export can be imported into a fresh browser', async ({ page, browser }) => {
+  await addTrack(page, 'Mishnah review');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export as JSON' }).click()]);
+  const file = await download.path();
+
+  const fresh = await browser.newPage();
+  await fresh.goto('/');
+  await dismissInstallBanner(fresh);
+  await fresh.getByRole('button', { name: 'Settings', exact: true }).click();
+  await fresh.locator('input[type=file]').setInputFiles(file);
+  await expect(fresh.getByText(/^Imported\./)).toBeVisible();
+  await fresh.getByRole('button', { name: 'Tracks', exact: true }).click();
+  await expect(fresh.getByText('Mishnah review')).toBeVisible();
+  await fresh.close();
+});
+
+test('switching to Hebrew lays the app out right to left', async ({ page }) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'עברית' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+});

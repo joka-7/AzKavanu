@@ -323,4 +323,7 @@ fallback, token sign-out across tabs, invitation links and `describeError`. Scre
 (`*.test.tsx`, React Testing Library in happy-dom, opted in per file with a
 `@vitest-environment happy-dom` docblock) render `App`, `StartupError`, `TracksView` and
 `SettingsView` over a real `Repository` in memory (`test/services.tsx`). Run both packages with
-`npm test`.
+`npm test`. `e2e/` (Playwright) runs the critical paths against the production build served by
+`vite preview`, on a desktop and an emulated phone: a track added and marked done survives a
+reload, an export imports into a fresh browser, and Hebrew lays the app out right to left. CI runs
+it after the build (`npm run e2e`).

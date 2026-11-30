@@ -123,7 +123,7 @@ AzKavanu/
 │   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── android.yml                           # On main: build, sign with the permanent key and publish AzKavanu.apk as a…
-│   │   ├── build.yml                             # CI: typecheck, lint, test and build the web app, build an unsigned debug APK,…
+│   │   ├── build.yml                             # CI: typecheck, lint, test, build and end-to-end test the web app, build an…
 │   │   ├── pages.yml                             # Deploys the web build to GitHub Pages on every push to main
 │   │   └── security.yml                          # Gitleaks, npm audit, Trivy and CodeQL
 │   ├── dependabot.yml                            # Weekly updates for npm, Actions, Gradle and the .ai submodule
@@ -329,6 +329,9 @@ AzKavanu/
 │   ├── HLD.md                                    # High-level design
 │   ├── LLD.md                                    # Low-level design
 │   └── STRUCTURE.md                              # Repository structure
+├── e2e/                                          # Playwright end-to-end tests of the critical paths, desktop and phone
+│   ├── critical-paths.spec.ts
+│   └── tsconfig.json
 ├── packages/
 │   └── core/                                     # Platform-free TypeScript: model, schedules, merge, sync, groups, reminders
 │       ├── src/
@@ -378,6 +381,7 @@ AzKavanu/
 ├── ai-config.local.md                            # Project rules appended to AGENTS.md
 ├── ai-config.toml                                # Which ogen-ai rule fragments, tools and options ai-sync compiles
 ├── package-lock.json
-└── package.json
+├── package.json
+└── playwright.config.ts                          # End-to-end test settings: serves the build with vite preview
 ```
 <!-- END GENERATED TREE -->
