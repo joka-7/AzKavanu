@@ -47,7 +47,11 @@ function fill(template: string, session: Session): string {
     labelHe: session.labelHe ?? session.label,
     ref,
   };
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? encodeURIComponent(vars[name]!) : whole));
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    // Own keys only: `{constructor}` must stay as typed, not reach Object.prototype.
+    const value = Object.hasOwn(vars, name) ? vars[name] : undefined;
+    return value === undefined ? whole : encodeURIComponent(value);
+  });
 }
 
 /** The session's main link. Links are resolved from the track and the day; they are never stored. */
