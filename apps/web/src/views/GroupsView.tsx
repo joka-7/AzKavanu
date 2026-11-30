@@ -442,6 +442,9 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const [shareOpen, setShareOpen] = useState(false);
   /** Owner only: the named accounts the file is shared with; null while the list is closed. */
   const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
+  const [handOverOpen, setHandOverOpen] = useState(false);
+  const [heir, setHeir] = useState('');
+  const others = group.members.filter((x) => !x.isMe);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
@@ -498,6 +501,32 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       setNotice(how === 'overwrite' ? t.restored : group.access === 'link' ? t.restoredNew : t.restoredNewReinvite);
     });
 
+  const approve = (memberId: string, name: string) =>
+    run(async () => {
+      await groups.approveMember(group.id, memberId);
+      setNotice(t.approved(name));
+    });
+
+  const offer = () =>
+    run(async () => {
+      const chosen = others.find((x) => x.memberId === heir);
+      if (!chosen || !confirm(t.confirmOffer(chosen.displayName))) return;
+      await groups.offerOwnership(group.id, chosen.memberId);
+      setHandOverOpen(false);
+    });
+
+  const withdrawOffer = () =>
+    run(async () => {
+      await groups.withdrawOwnershipOffer(group.id);
+      setNotice(t.offerWithdrawn);
+    });
+
+  const acceptOwnership = () =>
+    run(async () => {
+      await groups.acceptOwnership(group.id);
+      setNotice(t.ownershipAccepted);
+    });
+
   const loadPeople = () =>
     run(async () => {
       setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
@@ -523,7 +552,13 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const remove = () =>
     run(async () => {
       if (!confirm(t.confirmDeleteGroup)) return;
-      await sync.requireGroupFiles().remove(group.driveFileId);
+      try {
+        await sync.requireGroupFiles().remove(group.driveFileId);
+      } catch (err) {
+        // After a handover the file stays in the previous owner's Drive, and only they can delete it.
+        if (err instanceof DriveHttpError && err.accessDenied) return setError(t.deleteNeedsFileOwner);
+        throw err;
+      }
       await groups.forgetGroup(group.id);
     });
 
@@ -545,6 +580,39 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {owner && accessNote && <p className="muted small">{accessNote}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
+      {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
+      {group.successor?.isMe && (
+        <div className="invite-panel">
+          <p>{t.offeredToYou}</p>
+          <button className="btn primary" disabled={busy} onClick={() => void acceptOwnership()}>
+            {t.acceptOwnership}
+          </button>
+        </div>
+      )}
+      {owner && group.successor && !group.successor.isMe && (
+        <div className="invite-panel">
+          <p>{t.offeredTo(group.successor.displayName)}</p>
+          <button className="btn" disabled={busy} onClick={() => void withdrawOffer()}>
+            {t.withdrawOffer}
+          </button>
+        </div>
+      )}
+      {owner && group.pending.length > 0 && (
+        <div className="invite-panel">
+          <h3 className="section-label">{t.pendingTitle}</h3>
+          <p className="muted small">{t.pendingNote}</p>
+          <ul className="access-list">
+            {group.pending.map((p) => (
+              <li key={p.memberId}>
+                <span>{p.displayName}</span>
+                <button className="btn primary" disabled={busy} onClick={() => void approve(p.memberId, p.displayName)} aria-label={`${t.approve}: ${p.displayName}`}>
+                  {t.approve}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
@@ -667,6 +735,31 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           )}
         </div>
       )}
+      {owner && handOverOpen && (
+        <form
+          className="invite-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void offer();
+          }}
+        >
+          <p className="muted small">{t.handOverNote}</p>
+          <label className="field">
+            <span>{t.handOverTo}</span>
+            <select required value={heir} onChange={(e) => setHeir(e.target.value)}>
+              <option value="" />
+              {others.map((x) => (
+                <option key={x.memberId} value={x.memberId}>
+                  {x.displayName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn primary" disabled={busy || !heir}>
+            {t.offerOwnership}
+          </button>
+        </form>
+      )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error">{error}</p>}
 
@@ -684,6 +777,11 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
             <button className="session-link" aria-expanded={people !== null} disabled={busy} onClick={() => (people ? setPeople(null) : void loadPeople())}>
               {t.peopleWithAccess}
             </button>
+            {group.signed && others.length > 0 && !group.successor && (
+              <button className="session-link" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
+                {t.handOver}
+              </button>
+            )}
           </>
         )}
         {owner && (

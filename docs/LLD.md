@@ -120,7 +120,21 @@ deleting; deleting moves the file to the owner's Drive trash (`GoogleGroupFiles.
 record whose stamp is more than a day ahead is left out of the merge (`admit`), like a record
 whose signature fails, so one member cannot stop the others' sync. The owner's People with
 access list (`GoogleGroupFiles.peopleWithAccess`, `unshare`) shows and removes the named
-accounts on the file. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
+accounts on the file.
+
+Signed groups at file version 4 add three optional fields to the owner-signed `meta` record:
+
+| Field | Written by | Meaning |
+|---|---|---|
+| `admitted` | owner (`createGroup`, `approveMember`, or on sync for an older limited group) | Member place → public key approved. In a group with `maxMembers`, only these sections count against the limit and are shown to others (`counts`); the rest appear to the owner as `GroupView.pending` and to themselves as `awaitingApproval`. Also pins each approved member's key |
+| `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer`) | The member offered the group, their key, the owner's signature over `handoverMessage(group, key, at)`, and `at`, the offer's stamp |
+| `handover` | new owner (`acceptOwnership`) | The previous owner's key, that signature and `at`. A `meta` under a new key is trusted only with a valid handover from the pinned owner key, and not when a later record of that owner (stamp after `at`) no longer carries the same offer |
+
+Every member's sync follows an accepted handover: it re-pins `Membership.ownerKey` to the new key
+and sets `role` to `owner` only on the device that holds it. Invitation links that name the old
+key keep working (`peek`). A device that missed a withdrawal and has no later record from the old
+owner cannot tell, so the confirm asks owners to withdraw promptly. The Drive file stays in the
+previous owner's Drive; only they can delete it. Sharing is Drive permissions, managed in `GoogleGroupFiles` through
 `GroupFilePort.share` (one named account, at `reader` or `writer`) and `setLinkAccess`
 (anyone with the link, or `null` to stop).
 

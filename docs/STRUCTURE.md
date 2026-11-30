@@ -281,8 +281,14 @@ AzKavanu/
 │       │   │   ├── googleDrive.test.ts
 │       │   │   ├── googleGroupFiles.test.ts
 │       │   │   └── idbStore.test.ts
+│       │   ├── views/
+│       │   │   ├── SettingsView.test.tsx
+│       │   │   └── TracksView.test.tsx
+│       │   ├── App.test.tsx
+│       │   ├── StartupError.test.tsx
 │       │   ├── errors.test.ts
-│       │   └── joinLink.test.ts
+│       │   ├── joinLink.test.ts
+│       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
 │       ├── index.html
