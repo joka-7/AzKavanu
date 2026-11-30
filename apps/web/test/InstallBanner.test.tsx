@@ -1,0 +1,41 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { InstallBanner } from '../src/InstallBanner';
+import { renderWith, testServices } from './services';
+
+/** A touch screen or not, as the browser reports it. */
+function onTouchScreen(touch: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: touch && query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }));
+}
+
+async function renderBanner() {
+  renderWith(await testServices(), <InstallBanner />);
+}
+
+describe('InstallBanner', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('tells a phone how to install the app, and stays away once dismissed', async () => {
+    onTouchScreen(true);
+    await renderBanner();
+    expect(screen.getByText('Use Az Kavanu as an app on this phone')).toBeTruthy();
+    expect(screen.getByText(/Open the browser menu/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText('Use Az Kavanu as an app on this phone')).toBeNull();
+    cleanup();
+    await renderBanner();
+    expect(screen.queryByText('Use Az Kavanu as an app on this phone')).toBeNull();
+  });
+
+  it('does not show on a computer', async () => {
+    onTouchScreen(false);
+    await renderBanner();
+    expect(screen.queryByText('Use Az Kavanu as an app on this phone')).toBeNull();
+  });
+});

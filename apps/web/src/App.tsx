@@ -1,6 +1,7 @@
 import { parseDoneHash } from '@kavanu/core';
 import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
+import { InstallBanner } from './InstallBanner';
 import { parseJoinHash } from './joinLink';
 import { CalendarView } from './views/CalendarView';
 
@@ -111,6 +112,7 @@ export function App() {
           </svg>
         </button>
       </header>
+      <InstallBanner />
       {!persistent && (
         <p className="done-note reconnect-note" role="alert">
           {t.storageMemoryOnly}

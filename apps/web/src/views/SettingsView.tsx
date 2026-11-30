@@ -4,7 +4,7 @@ import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
 import { describeError } from '../errors';
 import type { Locale } from '../i18n';
-import { useInstallState } from '../platform/install';
+import { APK_URL, isAndroidBrowser, useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 
 interface AppLink {
@@ -31,10 +31,6 @@ const APP_LINKS: readonly AppLink[] = [
   { label: 'linkFeedback', href: () => 'https://github.com/joka-7/AzKavanu/issues/new', external: true, icon: 'M3 4h18v13H8l-5 4z' },
 ];
 
-/** The signed Android build the release workflow publishes on every push to main. */
-const APK_URL = 'https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk';
-/** The APK installs only on Android; elsewhere the link would download a file that cannot be opened. */
-const isAndroidBrowser = /android/i.test(navigator.userAgent);
 
 export function SettingsView() {
   const repo = useRepo();
@@ -242,13 +238,13 @@ export function SettingsView() {
                 {t.installApp}
               </button>
             )}
-            {isAndroidBrowser && (
+            {isAndroidBrowser() && (
               <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
                 {t.downloadApk}
               </a>
             )}
           </div>
-          {isAndroidBrowser && <p className="muted small">{t.apkHint}</p>}
+          {isAndroidBrowser() && <p className="muted small">{t.apkHint}</p>}
         </section>
       )}
 
