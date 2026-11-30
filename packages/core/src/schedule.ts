@@ -1,6 +1,6 @@
 import { DailyLearning, HDate, HebrewCalendar, ParshaEvent } from '@hebcal/core';
 import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
-import { mishnahRef, parashaRef, talmudRef, tanakhRef, type AppRef } from './apps';
+import { mishnahRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
 import type { FixedCycle, Recurrence, Schedule, StudyTrack } from './model';
@@ -193,7 +193,7 @@ function hebrewTractate(english: string, daf: number): string {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-function appRefFor(cycle: FixedCycle, ev: any): AppRef | null {
+function appRefFor(cycle: FixedCycle, ev: any, date: ISODate): AppRef | null {
   try {
     switch (cycle) {
       case 'dafYomi':
@@ -218,7 +218,7 @@ function appRefFor(cycle: FixedCycle, ev: any): AppRef | null {
       case 'psalms':
         return tanakhRef('Psalms', Array.isArray(ev.reading) ? parseInt(String(ev.reading[0]), 10) : NaN);
       default:
-        return null;
+        return studyRef(cycle, date);
     }
   } catch {
     return null;
@@ -249,7 +249,7 @@ function fixedCycleMaterial(cycle: FixedCycle, date: ISODate, israel: boolean): 
       label: stripPrefix(cycle, ev.render('en')),
       labelHe: polishHebrew(cycle, stripPrefix(cycle, ev.render('he'))),
       builtinUrl: ev.url() ?? undefined,
-      appRef: appRefFor(cycle, ev) ?? undefined,
+      appRef: appRefFor(cycle, ev, date) ?? undefined,
     };
   } catch {
     return null; // Date outside the cycle's defined range.

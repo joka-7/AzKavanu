@@ -4,15 +4,18 @@ import type { ISODate } from './dates';
 export const APP_BASE = {
   shasRadar: 'https://shas-radar.vercel.app',
   otVaOt: 'https://ot-va-ot.vercel.app',
+  // The service itself, which also serves the page; move to its Vercel address once there is one.
+  helechVaRuach: 'https://helech-va-ruach.onrender.com',
 } as const;
 
 export type AppRef =
   | { kind: 'talmud'; /** Hebrew tractate name as the Talmud app spells it. */ tractate: string; daf: number; amud: 'a' | 'b' }
   | { kind: 'mishnah'; /** Hebrew tractate name as the Talmud app spells it for the Mishnah, with its "משנה " prefix. */ tractate: string; chapter: number }
-  | { kind: 'tanakh'; /** Hebrew book name as the Tanakh app spells it. */ book: string; chapter: number };
+  | { kind: 'tanakh'; /** Hebrew book name as the Tanakh app spells it. */ book: string; chapter: number }
+  | { kind: 'study'; /** The cycle's id in Helech va-Ruach (`/api/daily/cycles`). */ cycle: string; date: ISODate };
 
 export interface AppLink {
-  app: 'shasRadar' | 'otVaOt';
+  app: 'shasRadar' | 'otVaOt' | 'helechVaRuach';
   url: string;
 }
 
@@ -83,6 +86,22 @@ export function tanakhRef(englishBook: string, chapter: number): AppRef | null {
   return book && Number.isInteger(chapter) && chapter >= 1 ? { kind: 'tanakh', book, chapter } : null;
 }
 
+/** The daily cycles of Helech va-Ruach, by the calendar library's name for each. */
+const HELECH_CYCLES: Readonly<Record<string, string>> = {
+  rambam1: 'rambam-1',
+  rambam3: 'rambam-3',
+  kitzurShulchanAruch: 'kitzur-shulchan-arukh',
+  arukhHaShulchanYomi: 'arukh-hashulchan',
+  shemiratHaLashon: 'shemirat-halashon',
+  chofetzChaim: 'chafetz-chaim',
+  seferHaMitzvot: 'sefer-hamitzvot',
+  dirshuDafHalacha: 'dirshu-daf-halacha',
+};
+
+export function studyRef(calendarCycle: string, date: ISODate): AppRef | null {
+  return Object.hasOwn(HELECH_CYCLES, calendarCycle) ? { kind: 'study', cycle: HELECH_CYCLES[calendarCycle]!, date } : null;
+}
+
 export function parashaRef(parasha: string): AppRef | null {
   const start = PARASHA_START[parasha];
   return start ? tanakhRef(start[0], start[1]) : null;
@@ -113,6 +132,8 @@ export function resolveAppLinks(session: { appRef?: AppRef }, origin?: LinkOrigi
       return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}` }];
     case 'tanakh':
       return [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
+    case 'study':
+      return [{ app: 'helechVaRuach', url: `${APP_BASE.helechVaRuach}/${from}#/daily/${encodeURIComponent(ref.cycle)}/${ref.date}` }];
   }
 }
 

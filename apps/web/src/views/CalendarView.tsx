@@ -32,6 +32,18 @@ function isSefaria(url: string): boolean {
   return ['sefaria.org', 'sefaria.org.il'].some((site) => host === site || host.endsWith(`.${site}`));
 }
 
+/** The label of a link into one of the user's own apps. */
+function appLinkLabel(t: { openInShasRadar: string; openInOtVaOt: string; openInHelechVaRuach: string }, app: 'shasRadar' | 'otVaOt' | 'helechVaRuach'): string {
+  switch (app) {
+    case 'shasRadar':
+      return t.openInShasRadar;
+    case 'otVaOt':
+      return t.openInOtVaOt;
+    case 'helechVaRuach':
+      return t.openInHelechVaRuach;
+  }
+}
+
 const HEBREW_WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] as const;
 
 function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
@@ -273,7 +285,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                     )}
                     {appLinks.map((l) => (
                       <a key={l.app} className="session-link" href={l.url} target="_blank" rel="noopener noreferrer">
-                        {l.app === 'shasRadar' ? t.openInShasRadar : t.openInOtVaOt}
+                        {appLinkLabel(t, l.app)}
                       </a>
                     ))}
                     {extra.map((l) => (
