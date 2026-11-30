@@ -33,6 +33,8 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
   /** A group just created or joined, whose study we offer to put in the calendar. */
   const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
   const [justGranted, setJustGranted] = useState(false);
+  /** Set after leaving a group whose file still holds this member's days; the card itself is gone by then. */
+  const [leftNote, setLeftNote] = useState(false);
 
   if (!groups) return <section className="card"><p>{t.groupsUnavailable}</p></section>;
   if (!sync.connected || status.state === 'needsReconnect') {
@@ -82,8 +84,13 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
         </div>
       )}
       {list.length === 0 && !creating && !join && <p className="empty">{t.noGroupsYet}</p>}
+      {leftNote && (
+        <p className="done-note" role="status">
+          {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
+        </p>
+      )}
       {list.map((g) => (
-        <GroupCard key={g.id} group={g} />
+        <GroupCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />
       ))}
     </div>
   );
@@ -419,7 +426,7 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
   );
 }
 
-function GroupCard({ group }: { group: GroupView }) {
+function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: boolean) => void }) {
   const groups = useGroups()!;
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
@@ -489,9 +496,10 @@ function GroupCard({ group }: { group: GroupView }) {
   const leave = () =>
     run(async () => {
       if (!confirm(t.confirmLeave)) return;
-      await groups.leaveGroup(group.id);
+      const { withdrawn } = await groups.leaveGroup(group.id);
       // Also give up access to the file itself; harmless if it fails.
       if (sync.accountId) await sync.groupFiles!.unshare(group.driveFileId, sync.accountId).catch(() => {});
+      onLeft(withdrawn);
     });
 
   const remove = () =>

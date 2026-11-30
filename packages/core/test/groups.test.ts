@@ -95,12 +95,22 @@ describe('GroupManager', () => {
     const { files, dana, fileId } = await setup();
     const eli = await user('Eli', files);
     const id = await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
-    await eli.groups.leaveGroup(id);
+    expect(await eli.groups.leaveGroup(id)).toEqual({ withdrawn: true });
     expect(eli.groups.groups()).toEqual([]);
     await dana.groups.sync();
     expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana']);
     // Leaving does not delete the member's own track or progress.
     expect(eli.repo.tracks()).toHaveLength(1);
+  });
+
+  it('says when leaving could not withdraw the member\'s days from the file', async () => {
+    const { files, fileId } = await setup();
+    const eli = await user('Eli', files);
+    const id = await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    files.files.delete(fileId);
+    expect(await eli.groups.leaveGroup(id)).toEqual({ withdrawn: false });
+    // Left locally all the same.
+    expect(eli.groups.groups()).toEqual([]);
   });
 
   it('rejects malformed group files and reports revoked access', async () => {

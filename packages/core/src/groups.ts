@@ -347,24 +347,32 @@ export class GroupManager {
     return info.id;
   }
 
-  async leaveGroup(groupId: string): Promise<void> {
+  /**
+   * Leave locally whatever happens; `withdrawn` says whether my days were also taken out of the
+   * shared file. It is false when the file cannot be reached or my section's key is on another
+   * device, so the person can be told their days are still there.
+   */
+  async leaveGroup(groupId: string): Promise<{ withdrawn: boolean }> {
     const m = this.repo.memberships()[groupId];
-    if (!m) return;
+    if (!m) return { withdrawn: true };
     const cached = this.cache.get(groupId);
     const mine = cached?.doc.records[memberKey(m.memberId)];
+    let withdrawn = !(cached && mine?.kind === 'member');
     if (cached && mine?.kind === 'member') {
       try {
         const left = { ...mine, recent: {}, left: true, hlc: this.repo.clock.tick() };
         const record = isSigned(cached.doc) ? await this.signRecord(groupId, memberKey(m.memberId), m.memberId, left) : left;
         await this.files.update(m.driveFileId, { ...cached.doc, records: { ...cached.doc.records, [memberKey(m.memberId)]: record } });
+        withdrawn = true;
       } catch {
-        // File already gone or access revoked, or the key is on another device: nothing this device can withdraw.
+        // File gone, access revoked, or the key is on another device: reported through `withdrawn`.
       }
     }
     await this.repo.saveMembership(groupId, { ...m, left: true });
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
     this.emit();
+    return { withdrawn };
   }
 
   /** Forget a group locally (used after the owner deletes its file). */
