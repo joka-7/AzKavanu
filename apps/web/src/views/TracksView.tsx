@@ -418,6 +418,7 @@ export function TracksView() {
           <select
             value={draft.material}
             onChange={(e) => {
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are the keys of `materials`
               const material = e.target.value as Material;
               const c = getCurriculum(curriculumOf(material));
               set({ material, section: c?.sections[0]?.name ?? '', onlySection: false });
@@ -434,7 +435,11 @@ export function TracksView() {
         {draft.material === 'cycle' && (
           <label className="field">
             <span>{t.cycle}</span>
-            <select value={draft.cycle} onChange={(e) => set({ cycle: e.target.value as FixedCycle })}>
+            <select
+              value={draft.cycle}
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are FIXED_CYCLES
+              onChange={(e) => set({ cycle: e.target.value as FixedCycle })}
+            >
               {FIXED_CYCLES.map((c) => (
                 <option key={c} value={c}>
                   {cycles[c]}
@@ -509,7 +514,11 @@ export function TracksView() {
 
         <label className="field">
           <span>{t.when}</span>
-          <select value={draft.when} onChange={(e) => set({ when: e.target.value as When })}>
+          <select
+            value={draft.when}
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are the keys of `whens`
+            onChange={(e) => set({ when: e.target.value as When })}
+          >
             {whens.map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
@@ -539,6 +548,7 @@ export function TracksView() {
             <span>{t.monthOf}</span>
             <select
               value={draft.monthCalendar}
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the two options below are the two calendars
               onChange={(e) => set({ monthCalendar: e.target.value as Draft['monthCalendar'] })}
             >
               <option value="gregorian">{t.monthGregorian}</option>
@@ -779,7 +789,7 @@ export function TracksView() {
             const current = repo.session(tr, todayIso);
             const times = tr.reminders.map((r) => r.time).sort().join(', ');
             return (
-              <li key={tr.id} style={{ '--track': tr.color } as React.CSSProperties}>
+              <li key={tr.id} style={{ '--track': tr.color }}>
                 <div className="track-text">
                   <span className="session-title">{tr.title}</span>
                   <span className="muted">{describeSchedule(tr.schedule, t, cycles, locale)}</span>

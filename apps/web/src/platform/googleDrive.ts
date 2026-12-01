@@ -1,4 +1,4 @@
-import type { DrivePort, RemoteFile } from '@kavanu/core';
+import { z, type DrivePort, type RemoteFile } from '@kavanu/core';
 import { AuthRequiredError } from './googleAuth';
 
 export const API = 'https://www.googleapis.com/drive/v3';
@@ -56,12 +56,11 @@ export const defaultDeps: DriveFetchDeps = {
 /** Waits before each retry of a rate-limited or failed request; growing, so a busy Drive gets room. */
 const RETRY_DELAYS_MS = [1_000, 4_000, 16_000] as const;
 
+const errorBodySchema = z.object({ error: z.object({ errors: z.array(z.object({ reason: z.string() })) }) });
+
 async function errorReason(res: Response): Promise<string | undefined> {
   try {
-    const body: unknown = await res.json();
-    const errors = (body as { error?: { errors?: { reason?: unknown }[] } } | null)?.error?.errors;
-    const reason = errors?.[0]?.reason;
-    return typeof reason === 'string' ? reason : undefined;
+    return errorBodySchema.parse(await res.json()).error.errors[0]?.reason;
   } catch {
     return undefined; // An error without a JSON body has no reason to give.
   }
@@ -100,11 +99,10 @@ export function multipartBody(meta: object, content: unknown): FormData {
 }
 const FIELDS = 'id,name,version';
 
-interface DriveFile {
-  id: string;
-  name: string;
-  version: string;
-}
+const driveFileSchema = z.object({ id: z.string(), name: z.string(), version: z.string() });
+type DriveFile = z.infer<typeof driveFileSchema>;
+const fileListSchema = z.object({ files: z.array(driveFileSchema), nextPageToken: z.string().optional() });
+const accountSchema = z.object({ user: z.object({ permissionId: z.string(), emailAddress: z.string().optional() }) });
 
 function toRemote(f: DriveFile): RemoteFile {
   return { id: f.id, name: f.name.replace(/\.json$/, ''), version: f.version };
@@ -112,10 +110,13 @@ function toRemote(f: DriveFile): RemoteFile {
 
 /** Drive REST adapter confined to the hidden per-app `appDataFolder`. */
 export class GoogleDrive implements DrivePort {
-  constructor(private readonly getToken: () => Promise<string>) {}
+  constructor(
+    private readonly getToken: () => Promise<string>,
+    private readonly deps: DriveFetchDeps = defaultDeps,
+  ) {}
 
   private call(url: string, init: RequestInit = {}): Promise<Response> {
-    return driveFetch(this.getToken, url, init);
+    return driveFetch(this.getToken, url, init, this.deps);
   }
 
   async list(): Promise<RemoteFile[]> {
@@ -124,7 +125,7 @@ export class GoogleDrive implements DrivePort {
     do {
       const q = new URLSearchParams({ spaces: 'appDataFolder', pageSize: '1000', fields: `nextPageToken,files(${FIELDS})` });
       if (pageToken) q.set('pageToken', pageToken);
-      const body = (await (await this.call(`${API}/files?${q}`)).json()) as { files: DriveFile[]; nextPageToken?: string };
+      const body = fileListSchema.parse(await (await this.call(`${API}/files?${q}`)).json());
       out.push(...body.files.filter((f) => f.name.endsWith('.json')).map(toRemote));
       pageToken = body.nextPageToken;
     } while (pageToken);
@@ -138,7 +139,7 @@ export class GoogleDrive implements DrivePort {
   async create(name: string, content: unknown): Promise<RemoteFile> {
     const form = multipartBody({ name: `${name}.json`, parents: ['appDataFolder'], mimeType: 'application/json' }, content);
     const res = await this.call(`${UPLOAD}/files?uploadType=multipart&fields=${FIELDS}`, { method: 'POST', body: form });
-    return toRemote((await res.json()) as DriveFile);
+    return toRemote(driveFileSchema.parse(await res.json()));
   }
 
   async update(id: string, content: unknown): Promise<RemoteFile> {
@@ -147,7 +148,7 @@ export class GoogleDrive implements DrivePort {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(content),
     });
-    return toRemote((await res.json()) as DriveFile);
+    return toRemote(driveFileSchema.parse(await res.json()));
   }
 
   async remove(id: string): Promise<void> {
@@ -156,9 +157,7 @@ export class GoogleDrive implements DrivePort {
 
   /** The signed-in Google account: a stable id, used to keep two people's data apart, and its email. */
   async account(): Promise<{ id: string; email: string | undefined }> {
-    const body = (await (await this.call(`${API}/about?fields=user(permissionId,emailAddress)`)).json()) as {
-      user: { permissionId: string; emailAddress?: unknown };
-    };
-    return { id: body.user.permissionId, email: typeof body.user.emailAddress === 'string' ? body.user.emailAddress : undefined };
+    const { user } = accountSchema.parse(await (await this.call(`${API}/about?fields=user(permissionId,emailAddress)`)).json());
+    return { id: user.permissionId, email: user.emailAddress };
   }
 }

@@ -261,7 +261,8 @@ A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on
 `createServices()` is the composition root (`googleRemote()` builds the Drive, group-file and group adapters): it opens the device store through
 `openLocalStore` (an in-memory store when IndexedDB cannot open, reported as
 `persistent: false` and shown as a banner), asks the browser to keep the storage once there are
-tracks (`navigator.storage.persist`), makes a per-browser device id, loads the `Repository`, wires reminder
+tracks (`navigator.storage.persist`), makes a per-browser device id (kept in `prefs`; when `localStorage` is blocked the id lives in
+memory and no `device:<id>` manifest record is written for it, since every visit would add another), loads the `Repository`, wires reminder
 replanning, and builds a `SyncController` with the token source from `createAuth` (none when no Google client ID is configured). If it throws, `main.tsx` renders `StartupError`
 instead of the app: retry, save a copy of the raw store, or delete it and start over.
 
@@ -290,7 +291,8 @@ tab or the installed app, so on the web `SyncController` also listens for taps: 
 Google as `login_hint`, so its window closes by itself without the account chooser; the granted
 scopes (never the token) are kept in `localStorage` so a restart knows groups are allowed. A tap
 and the Reconnect button share one renewal, and after the person closes Google's window, taps
-stop renewing until they press Reconnect. A renewal that was waiting on Google when Disconnect
+stop renewing until they press Reconnect. A Groups action tapped at that moment awaits
+`SyncController.renewed()` first, so it runs with the new token instead of failing once. A renewal that was waiting on Google when Disconnect
 was pressed signs out again instead of reconnecting. Google's sign-in script is loaded at startup when Drive
 is connected, so the gesture is not lost waiting for it. The Google adapters are built in
 `googleRemote()` and passed to `SyncController` as a `Remote`; tests pass in-memory ones.

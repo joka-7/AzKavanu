@@ -6,6 +6,9 @@
  * theirs over a same-origin BroadcastChannel, so a link that opens the app in a new tab (coming back
  * from another study app) does not ask to sign in again.
  */
+import { z } from '@kavanu/core';
+import type { PickerApi } from './picker';
+
 /** The hidden per-app folder: everything sync needs. */
 export const SYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 /** Only files this app created or the user picked: the shared group files. */
@@ -36,6 +39,8 @@ declare global {
           revoke(token: string, done?: () => void): void;
         };
       };
+      /** Added by the Picker script, once loaded. */
+      picker?: PickerApi;
     };
   }
 }
@@ -108,30 +113,16 @@ function writeScopes(scopes: readonly string[]): void {
 /** A token this close to expiry is treated as expired, so a request in flight does not outlive it. */
 const EXPIRY_MARGIN_MS = 60_000;
 
-interface StoredToken {
-  token: string;
-  expiresAt: number;
-  granted: string[];
-}
-
-function isStoredToken(v: unknown): v is StoredToken {
-  if (typeof v !== 'object' || v === null) return false;
-  const r = v as Record<string, unknown>;
-  return (
-    typeof r.token === 'string' &&
-    typeof r.expiresAt === 'number' &&
-    Array.isArray(r.granted) &&
-    r.granted.every((g) => typeof g === 'string')
-  );
-}
+const storedTokenSchema = z.object({ token: z.string(), expiresAt: z.number(), granted: z.array(z.string()) });
+type StoredToken = z.infer<typeof storedTokenSchema>;
 
 /** Storage can be missing or throw (private windows, blocked site data); the token then stays in memory only. */
 function readStored(): StoredToken | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return isStoredToken(parsed) ? parsed : null;
+    const parsed = storedTokenSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
@@ -150,13 +141,11 @@ const CHANNEL_NAME = 'kavanu:google-token';
 const HANDOVER_WAIT_MS = 400;
 
 /** `signedOut`: this tab disconnected Drive, so every other tab must forget the token too. */
-type ChannelMessage = { type: 'request' } | { type: 'token'; value: StoredToken } | { type: 'signedOut' };
-
-function isChannelMessage(v: unknown): v is ChannelMessage {
-  if (typeof v !== 'object' || v === null) return false;
-  const r = v as Record<string, unknown>;
-  return r.type === 'request' || r.type === 'signedOut' || (r.type === 'token' && isStoredToken(r.value));
-}
+const channelMessageSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('request') }),
+  z.object({ type: z.literal('token'), value: storedTokenSchema }),
+  z.object({ type: z.literal('signedOut') }),
+]);
 
 /** Revokes a token at Google. It works after a reload too, when the sign-in script was never loaded. */
 async function revokeAtGoogle(token: string): Promise<void> {
@@ -199,18 +188,20 @@ export class GoogleAuth implements AccessTokenSource {
     this.channel = channel;
     let adopt: (() => void) | null = null;
     channel.onmessage = (e: MessageEvent<unknown>) => {
-      if (!isChannelMessage(e.data)) return;
-      if (e.data.type === 'signedOut') {
+      const parsed = channelMessageSchema.safeParse(e.data);
+      if (!parsed.success) return;
+      const message = parsed.data;
+      if (message.type === 'signedOut') {
         this.forget();
         return;
       }
-      if (e.data.type === 'request') {
+      if (message.type === 'request') {
         if (this.token && this.hasValidToken()) {
-          channel.postMessage({ type: 'token', value: { token: this.token, expiresAt: this.expiresAt, granted: [...this.granted] } } satisfies ChannelMessage);
+          channel.postMessage({ type: 'token', value: { token: this.token, expiresAt: this.expiresAt, granted: [...this.granted] } } satisfies z.infer<typeof channelMessageSchema>);
         }
         return;
       }
-      const offered = e.data.value;
+      const offered = message.value;
       if (this.hasValidToken() || Date.now() >= offered.expiresAt - EXPIRY_MARGIN_MS) return;
       this.token = offered.token;
       this.expiresAt = offered.expiresAt;
@@ -222,7 +213,7 @@ export class GoogleAuth implements AccessTokenSource {
     this.handover = new Promise<void>((resolve) => {
       adopt = resolve;
       window.setTimeout(resolve, HANDOVER_WAIT_MS);
-      channel.postMessage({ type: 'request' } satisfies ChannelMessage);
+      channel.postMessage({ type: 'request' } satisfies z.infer<typeof channelMessageSchema>);
     });
   }
 
@@ -315,7 +306,7 @@ export class GoogleAuth implements AccessTokenSource {
     const token = this.token;
     this.forget();
     writeScopes([]);
-    this.channel?.postMessage({ type: 'signedOut' } satisfies ChannelMessage);
+    this.channel?.postMessage({ type: 'signedOut' } satisfies z.infer<typeof channelMessageSchema>);
     if (token) await this.revoke(token);
   }
 }

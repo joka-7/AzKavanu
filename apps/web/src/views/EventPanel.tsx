@@ -191,7 +191,11 @@ export function EventPanel({
         <>
           <label className="field">
             <span>{t.eventRepeat}</span>
-            <select value={kind} onChange={(e) => setKind(e.target.value as RepeatKind)}>
+            <select
+              value={kind}
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options below are exactly the RepeatKind values
+              onChange={(e) => setKind(e.target.value as RepeatKind)}
+            >
               {scheduleRepeat && <option value="schedule">{t.repeatSchedule}</option>}
               <option value="none">{t.repeatNone}</option>
               <option value="daily">{t.repeatDaily}</option>
@@ -242,7 +246,11 @@ export function EventPanel({
                 <>
                   <label className="field narrow">
                     <span>{t.eventEnds}</span>
-                    <select value={endType} onChange={(e) => setEndType(e.target.value as EventEnd['type'])}>
+                    <select
+                      value={endType}
+                      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options below are exactly the EventEnd types
+                      onChange={(e) => setEndType(e.target.value as EventEnd['type'])}
+                    >
                       <option value="never">{t.endNever}</option>
                       <option value="until">{t.endOn}</option>
                       <option value="count">{t.endAfter}</option>

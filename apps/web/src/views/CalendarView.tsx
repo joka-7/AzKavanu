@@ -247,7 +247,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                 else setReminderTime(track.time?.start ?? '20:00');
               };
               return (
-                <li key={track.id} className={done ? 'session done' : 'session'} style={{ '--track': track.color } as React.CSSProperties}>
+                <li key={track.id} className={done ? 'session done' : 'session'} style={{ '--track': track.color }}>
                   <div className="session-main">
                     <div className="chips">
                       <span className="chip chip-track">{track.title}</span>
@@ -508,7 +508,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       <span
                         key={s.trackId}
                         className={repo.isDone(s.trackId, date) ? 'dot filled' : 'dot'}
-                        style={{ '--track': track.color } as React.CSSProperties}
+                        style={{ '--track': track.color }}
                       />
                     );
                   })}

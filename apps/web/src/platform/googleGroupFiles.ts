@@ -1,4 +1,4 @@
-import type { GroupFilePort, GroupRole } from '@kavanu/core';
+import { z, type GroupFilePort, type GroupRole } from '@kavanu/core';
 import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, type DriveFetchDeps } from './googleDrive';
 
 /** A Google account the group file is shared with by name. */
@@ -8,19 +8,19 @@ export interface PersonWithAccess {
   readonly role: GroupRole;
 }
 
-interface DrivePermission {
-  id?: unknown;
-  type?: unknown;
-  role?: unknown;
-  emailAddress?: unknown;
-}
-
-/** Drive's answer is outside input: keep only well-formed, named, non-owner entries. */
-function toPerson(p: DrivePermission): PersonWithAccess | null {
-  if (p.type !== 'user' || typeof p.id !== 'string' || typeof p.emailAddress !== 'string') return null;
-  if (p.role !== 'reader' && p.role !== 'writer') return null;
-  return { permissionId: p.id, email: p.emailAddress, role: p.role };
-}
+/** Only named accounts at a role the app grants; owners and link access do not match. */
+const personSchema = z.object({
+  type: z.literal('user'),
+  id: z.string(),
+  emailAddress: z.string(),
+  role: z.enum(['reader', 'writer']),
+});
+const permissionListSchema = z.object({ permissions: z.array(z.unknown()).optional() });
+const folderListSchema = z.object({ files: z.array(z.object({ id: z.string() })) });
+const idSchema = z.object({ id: z.string() });
+const createdSchema = z.object({ id: z.string(), version: z.string() });
+const versionSchema = z.object({ version: z.string() });
+const fileStateSchema = z.object({ version: z.string(), trashed: z.boolean().optional() });
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const FOLDER_NAME = 'Kavanu';
@@ -47,14 +47,14 @@ export class GoogleGroupFiles implements GroupFilePort {
       q: `name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and 'root' in parents and trashed = false`,
       fields: 'files(id)',
     });
-    const found = (await (await this.call(`${API}/files?${q}`)).json()) as { files: { id: string }[] };
+    const found = folderListSchema.parse(await (await this.call(`${API}/files?${q}`)).json());
     if (found.files[0]) return (this.folderId = found.files[0].id);
     const res = await this.call(`${API}/files?fields=id`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: FOLDER_NAME, mimeType: FOLDER_MIME }),
     });
-    return (this.folderId = ((await res.json()) as { id: string }).id);
+    return (this.folderId = idSchema.parse(await res.json()).id);
   }
 
   async create(name: string, content: unknown): Promise<{ id: string; version: string }> {
@@ -63,12 +63,12 @@ export class GoogleGroupFiles implements GroupFilePort {
       method: 'POST',
       body: multipartBody(meta, content),
     });
-    return (await res.json()) as { id: string; version: string };
+    return createdSchema.parse(await res.json());
   }
 
   async version(id: string): Promise<string> {
     const res = await this.call(`${API}/files/${encodeURIComponent(id)}?fields=version,trashed`);
-    const body = (await res.json()) as { version: string; trashed?: boolean };
+    const body = fileStateSchema.parse(await res.json());
     if (body.trashed) throw new DriveHttpError(404);
     return body.version;
   }
@@ -83,7 +83,7 @@ export class GoogleGroupFiles implements GroupFilePort {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(content),
     });
-    return (await res.json()) as { version: string };
+    return versionSchema.parse(await res.json());
   }
 
   /** Grant one named Google account access at `role`. Drive emails them the invitation with `message`. */
@@ -114,8 +114,11 @@ export class GoogleGroupFiles implements GroupFilePort {
   /** The named accounts the file is shared with, besides its owner. */
   async peopleWithAccess(id: string): Promise<PersonWithAccess[]> {
     const q = new URLSearchParams({ fields: 'permissions(id,type,role,emailAddress)' });
-    const body = (await (await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`)).json()) as { permissions?: DrivePermission[] };
-    return (body.permissions ?? []).map(toPerson).filter((p): p is PersonWithAccess => p !== null);
+    const body = permissionListSchema.parse(await (await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`)).json());
+    return (body.permissions ?? []).flatMap((entry) => {
+      const p = personSchema.safeParse(entry);
+      return p.success ? [{ permissionId: p.data.id, email: p.data.emailAddress, role: p.data.role }] : [];
+    });
   }
 
   /** Remove a permission; a member uses this with their own id to withdraw from the file. */

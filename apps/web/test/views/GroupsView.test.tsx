@@ -19,6 +19,15 @@ class ConnectedSync extends SyncController {
   }
 }
 
+/** A sync whose renewal, started by the very tap on an action, is still waiting on Google's window. */
+class RenewingSync extends ConnectedSync {
+  finishRenewal: () => void = () => {};
+  private readonly pending = new Promise<void>((resolve) => (this.finishRenewal = resolve));
+  override renewed(): Promise<void> {
+    return this.pending;
+  }
+}
+
 async function person(name: string, files: MemoryGroupFiles) {
   const store = new MemoryStore();
   const repo = new Repository(store, `dev_${name}`);
@@ -32,6 +41,13 @@ async function show(p: Awaited<ReturnType<typeof person>>) {
   const sync = new ConnectedSync(p.repo, p.store, null);
   sync.groups = p.groups;
   renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
+}
+
+async function showRenewing(p: Awaited<ReturnType<typeof person>>) {
+  const sync = new RenewingSync(p.repo, p.store, null);
+  sync.groups = p.groups;
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
+  return sync;
 }
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -55,6 +71,25 @@ describe('GroupsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve: Eli' }));
     await settle();
 
+    expect(screen.getByText('Eli is now a member.')).toBeTruthy();
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
+  });
+
+  it('runs an action tapped while sign-in is being renewed once the renewal is done, instead of failing', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Small', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, maxMembers: 3 });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+
+    const sync = await showRenewing(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve: Eli' }));
+    await settle();
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana']);
+
+    await act(async () => sync.finishRenewal());
+    await settle();
     expect(screen.getByText('Eli is now a member.')).toBeTruthy();
     expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
   });

@@ -663,7 +663,7 @@ export class GroupManager {
     mine = this.projection(displayName, m.trackId, id);
     const existing = doc.records[key];
     const pub = signed ? await this.ownKey(id, doc, version, m.memberId) : undefined;
-    if (!sameContent(existing, mine) || (signed && (existing as GroupMember | undefined)?.pub !== pub)) {
+    if (!sameContent(existing, mine) || (signed && (existing?.kind === 'member' ? existing.pub : undefined) !== pub)) {
       const section = { ...mine, ...(pub ? { pub } : {}), hlc: this.repo.clock.tick() };
       doc = { ...doc, records: { ...doc.records, [key]: signed ? await this.signRecord(id, key, m.memberId, section) : section } };
       mustPush = true;

@@ -25,6 +25,7 @@ export class IdbStore implements LocalStorePort {
   }
 
   get<T>(key: string): Promise<T | undefined> {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the port lets the caller name T, and the store holds what that caller wrote; callers that need more than that must validate
     return req(this.tx('readonly').get(key)) as Promise<T | undefined>;
   }
   async set(key: string, value: unknown): Promise<void> {

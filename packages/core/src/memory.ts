@@ -6,6 +6,7 @@ export class MemoryStore implements LocalStorePort {
   private data = new Map<string, unknown>();
   async get<T>(key: string): Promise<T | undefined> {
     const v = this.data.get(key);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the port lets the caller name T; a store holds whatever its caller put in
     return v === undefined ? undefined : (structuredClone(v) as T);
   }
   async set(key: string, value: unknown): Promise<void> {

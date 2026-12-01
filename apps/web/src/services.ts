@@ -143,6 +143,15 @@ export class SyncController {
     void this.renew(true);
   }
 
+  /**
+   * Settles when the renewal a tap started has finished (it never rejects; a refusal shows as
+   * `needsReconnect`). An action tapped while sign-in has run out calls this first: the tap that
+   * triggered the action is the one that opens Google's window, so the action must wait for it.
+   */
+  renewed(): Promise<void> {
+    return this.renewal ?? Promise.resolve();
+  }
+
   private renew(fromGesture: boolean): Promise<void> {
     this.renewal ??= this.runRenewal(fromGesture).finally(() => {
       this.renewal = null;
@@ -285,12 +294,13 @@ export interface Services {
 
 const PLATFORM = isNative ? 'android' : 'web';
 
+const DEVICE_ID_KEY = 'kavanu.deviceId';
+
 function deviceId(): string {
-  const key = 'kavanu.deviceId';
-  let id = prefs.get(key);
+  let id = prefs.get(DEVICE_ID_KEY);
   if (!id) {
     id = `${PLATFORM}_${crypto.randomUUID().slice(0, 8)}`;
-    prefs.set(key, id);
+    prefs.set(DEVICE_ID_KEY, id);
   }
   return id;
 }
@@ -323,8 +333,9 @@ export async function createServices(): Promise<Services> {
   if (persistent && repo.tracks().length > 0) requestPersistentStorage();
 
   // Only the platform: earlier versions also stored the browser's user agent, which nothing read.
+  // Not when the id could not be stored: it is new every visit, so each would add a ghost device to the Drive manifest.
   const device = repo.manifestValue(`device:${id}`);
-  if (!device || (typeof device === 'object' && 'label' in device)) {
+  if (prefs.stored(DEVICE_ID_KEY) && (!device || (typeof device === 'object' && 'label' in device))) {
     await repo.setManifestValue(`device:${id}`, { platform: PLATFORM });
   }
 

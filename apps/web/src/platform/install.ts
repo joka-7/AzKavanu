@@ -14,7 +14,10 @@ export type InstallState =
   | { readonly kind: 'unavailable' };
 
 const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true);
+function isInstallPrompt(e: Event): e is BeforeInstallPromptEvent {
+  return 'prompt' in e && typeof e.prompt === 'function';
+}
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 /** A touch device, where an installed app is worth offering. */
@@ -28,7 +31,7 @@ const notify = () => listeners.forEach((l) => l());
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
-  deferred = e as BeforeInstallPromptEvent;
+  deferred = isInstallPrompt(e) ? e : null;
   snapshot = compute();
   notify();
 });
