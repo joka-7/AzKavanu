@@ -112,7 +112,7 @@ export class SyncController {
       // A browser renews only from a tap: the first tap after the hour runs out renews quietly.
       document.addEventListener('click', () => this.renewOnGesture(), { capture: true });
       if (this.connected) auth.preload();
-      void store.get<string>(ACCOUNT_EMAIL_KEY).then((email) => email && auth.setAccountHint(email));
+      void store.get(ACCOUNT_EMAIL_KEY).then((email) => typeof email === 'string' && email && auth.setAccountHint(email));
     }
   }
 
@@ -217,7 +217,9 @@ export class SyncController {
         this.auth.setAccountHint(email);
         await this.store.set(ACCOUNT_EMAIL_KEY, email);
       }
-      const bound = await this.store.get<string>(ACCOUNT_KEY);
+      // A saved value that is not an account id is no binding: this sign-in binds the device again.
+      const saved = await this.store.get(ACCOUNT_KEY);
+      const bound = typeof saved === 'string' ? saved : undefined;
       if (bound && bound !== account) return this.set({ state: 'accountMismatch' });
       if (!bound) await this.store.set(ACCOUNT_KEY, account);
       this.accountId = account;

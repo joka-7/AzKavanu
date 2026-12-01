@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { mergeDocs } from './crdt';
 import { SchemaTooNewError, docKind, parseDoc } from './model';
 import type { DrivePort, LocalStorePort, RemoteFile } from './ports';
@@ -5,10 +6,8 @@ import type { Repository } from './repository';
 
 const STATE_KEY = 'meta:sync';
 
-interface DocSyncState {
-  fileId: string;
-  version: string;
-}
+const syncStateSchema = z.record(z.string(), z.object({ fileId: z.string(), version: z.string() }));
+type DocSyncState = z.infer<typeof syncStateSchema>[string];
 
 export interface SyncReport {
   pulled: string[];
@@ -43,7 +42,9 @@ export class SyncEngine {
 
   private async run(): Promise<SyncReport> {
     const report: SyncReport = { pulled: [], pushed: [], errors: [] };
-    const state = (await this.store.get<Record<string, DocSyncState>>(STATE_KEY)) ?? {};
+    // Damaged state only costs a re-listing of Drive, so it is dropped instead of trusted.
+    const saved = syncStateSchema.safeParse(await this.store.get(STATE_KEY));
+    const state: Record<string, DocSyncState> = saved.success ? saved.data : {};
 
     const remoteByName = new Map<string, RemoteFile[]>();
     for (const f of await this.drive.list()) {

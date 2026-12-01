@@ -46,8 +46,9 @@ class FakeAuth implements AccessTokenSource {
   }
 }
 
-async function controller(auth: FakeAuth) {
+async function controller(auth: FakeAuth, seed: (store: MemoryStore) => Promise<void> = async () => {}) {
   const store = new MemoryStore();
+  await seed(store);
   const repo = new Repository(store, 'test');
   await repo.load();
   // Drive in memory: these tests are about when the app asks Google, not about Drive itself.
@@ -64,6 +65,24 @@ async function controller(auth: FakeAuth) {
 
 const tap = () => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe('SyncController.syncNow', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    ['a number', 42],
+    ['an object', { id: 'me' }],
+  ])('treats a saved account that is %s as none, instead of reporting another account', async (_name, saved) => {
+    const auth = new FakeAuth(['grant']);
+    await auth.renew();
+    const sync = await controller(auth, (store) => store.set('meta:account', saved));
+
+    await sync.syncNow();
+
+    expect(sync.getStatus().state).toBe('synced');
+  });
+});
 
 describe('SyncController.renewOnGesture', () => {
   beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
