@@ -30,6 +30,17 @@ async function chooseFile(text: string) {
 describe('SettingsView', () => {
   afterEach(cleanup);
 
+  it('lets the person make all text larger, and remembers the choice', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView />);
+    expect(screen.getByRole('button', { name: 'Normal' }).getAttribute('aria-pressed')).toBe('true');
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Larger' })));
+
+    expect(services.repo.setting('textSize', 'normal')).toBe('larger');
+    expect(screen.getByRole('button', { name: 'Larger' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('introduces the app and says where the data lives', async () => {
     renderWith(await testServices(), <SettingsView />);
 

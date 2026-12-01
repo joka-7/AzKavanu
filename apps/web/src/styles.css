@@ -216,7 +216,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 /* Card controls: a large check at the end, an icon-only overflow, and links that read as links, not buttons. */
 .session { align-items: flex-start; }
 .session-side { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
-.more-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.more-btn { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
 .more-btn:hover, .more-btn[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .done-toggle { width: 48px; height: 48px; display: grid; place-items: center; border: 2px solid var(--track); border-radius: 14px; background: transparent; color: transparent; cursor: pointer; transition: background 0.12s; }
 .done-toggle[aria-pressed='true'] { background: var(--track); color: #fff; }
@@ -328,3 +328,9 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .hm-done { background: var(--track, var(--accent)); }
 .hm-missed { background: transparent; border: 1px solid var(--danger); }
 .hm-due { background: transparent; border: 1px solid var(--track, var(--accent)); }
+
+.skip-link { position: absolute; inset-inline-start: 8px; top: -48px; z-index: 10; padding: 10px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-text); }
+.skip-link:focus { top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

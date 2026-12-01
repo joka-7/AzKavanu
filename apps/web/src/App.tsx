@@ -11,6 +11,9 @@ const GroupsView = lazy(() => import('./views/GroupsView').then((m) => ({ defaul
 const ProgressView = lazy(() => import('./views/ProgressView').then((m) => ({ default: m.ProgressView })));
 const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
 
+/** What the root font size becomes for each saved text size; all text is in rem, so it all follows. */
+const TEXT_SIZES: Record<string, string> = { normal: '100%', large: '125%', larger: '150%' };
+
 type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
 
 export function App() {
@@ -48,6 +51,11 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  const textSize = repo.setting('textSize', 'normal');
+  useEffect(() => {
+    document.documentElement.style.fontSize = TEXT_SIZES[textSize] ?? '100%';
+  }, [textSize]);
+
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'he' ? 'rtl' : 'ltr';
@@ -81,6 +89,9 @@ export function App() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#main">
+        {t.skipToContent}
+      </a>
       <header className="topbar">
         <img className="app-icon" src="./icon-192.png" alt="" width="32" height="32" />
         <h1 className="brand">{t.appName}</h1>
@@ -133,7 +144,7 @@ export function App() {
           {doneNote} <button className="btn" onClick={() => setDoneNote(null)}>{t.dismiss}</button>
         </p>
       )}
-      <main className="main">
+      <main id="main" tabIndex={-1} className="main">
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         {tab === 'calendar' && <CalendarView onAddTrack={() => setTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}

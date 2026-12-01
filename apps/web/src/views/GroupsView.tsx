@@ -132,7 +132,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
         <strong>{t.groupsAccessTitle}</strong>
       </p>
       <p>{t.groupsAccessExplain}</p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" onClick={() => void allow()} disabled={busy}>
         {t.groupsAccessButton}
       </button>
@@ -297,7 +297,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           </>
         )}
       </fieldset>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
           {t.create}
@@ -411,7 +411,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
           <p className="muted small">{info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
         </>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
           {info ? t.join : t.joinLookup}
@@ -722,7 +722,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </ul>
         </div>
       )}
-      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
+      {group.error && <p className="error" role="alert">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
@@ -899,7 +899,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         </form>
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       <div className="group-actions">
         {owner && (

@@ -366,7 +366,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         value={linkText}
                         onChange={(e) => setLinkText(e.target.value)}
                       />
-                      {message && <span className="error">{message}</span>}
+                      {message && <span className="error" role="alert">{message}</span>}
                       <div className="actions tight">
                         <button className="btn primary" disabled={!linkText.trim()}>
                           {t.save}
