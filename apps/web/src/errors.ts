@@ -11,7 +11,7 @@ import {
 } from '@kavanu/core';
 import type { strings } from './i18n';
 import { AuthRequiredError } from './platform/googleAuth';
-import { DriveHttpError } from './platform/googleDrive';
+import { DriveHttpError, DriveResponseError } from './platform/googleDrive';
 
 type T = (typeof strings)['en'];
 
@@ -27,6 +27,7 @@ export function describeError(err: unknown, t: T): string {
     if (err.quotaExceeded) return t.errDriveFull;
     return err.accessDenied ? t.errNoAccess : err.rateLimited ? t.errBusy : t.errDrive(err.status);
   }
+  if (err instanceof DriveResponseError) return t.errDriveResponse;
   if (isNetworkFailure(err)) return t.errNetwork;
   if (err instanceof GroupFullError) return t.groupFull;
   if (err instanceof GroupFileChangedError) return t.errFileChanged;

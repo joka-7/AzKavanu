@@ -1,5 +1,5 @@
 import { z, type GroupFilePort, type GroupRole } from '@kavanu/core';
-import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, type DriveFetchDeps } from './googleDrive';
+import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, readDrive, type DriveFetchDeps } from './googleDrive';
 
 /** A Google account the group file is shared with by name. */
 export interface PersonWithAccess {
@@ -47,14 +47,14 @@ export class GoogleGroupFiles implements GroupFilePort {
       q: `name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and 'root' in parents and trashed = false`,
       fields: 'files(id)',
     });
-    const found = folderListSchema.parse(await (await this.call(`${API}/files?${q}`)).json());
+    const found = readDrive(folderListSchema, await (await this.call(`${API}/files?${q}`)).json());
     if (found.files[0]) return (this.folderId = found.files[0].id);
     const res = await this.call(`${API}/files?fields=id`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: FOLDER_NAME, mimeType: FOLDER_MIME }),
     });
-    return (this.folderId = idSchema.parse(await res.json()).id);
+    return (this.folderId = readDrive(idSchema, await res.json()).id);
   }
 
   async create(name: string, content: unknown): Promise<{ id: string; version: string }> {
@@ -63,12 +63,12 @@ export class GoogleGroupFiles implements GroupFilePort {
       method: 'POST',
       body: multipartBody(meta, content),
     });
-    return createdSchema.parse(await res.json());
+    return readDrive(createdSchema, await res.json());
   }
 
   async version(id: string): Promise<string> {
     const res = await this.call(`${API}/files/${encodeURIComponent(id)}?fields=version,trashed`);
-    const body = fileStateSchema.parse(await res.json());
+    const body = readDrive(fileStateSchema, await res.json());
     if (body.trashed) throw new DriveHttpError(404);
     return body.version;
   }
@@ -83,7 +83,7 @@ export class GoogleGroupFiles implements GroupFilePort {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(content),
     });
-    return versionSchema.parse(await res.json());
+    return readDrive(versionSchema, await res.json());
   }
 
   /** Grant one named Google account access at `role`. Drive emails them the invitation with `message`. */
@@ -114,7 +114,7 @@ export class GoogleGroupFiles implements GroupFilePort {
   /** The named accounts the file is shared with, besides its owner. */
   async peopleWithAccess(id: string): Promise<PersonWithAccess[]> {
     const q = new URLSearchParams({ fields: 'permissions(id,type,role,emailAddress)' });
-    const body = permissionListSchema.parse(await (await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`)).json());
+    const body = readDrive(permissionListSchema, await (await this.call(`${API}/files/${encodeURIComponent(id)}/permissions?${q}`)).json());
     return (body.permissions ?? []).flatMap((entry) => {
       const p = personSchema.safeParse(entry);
       return p.success ? [{ permissionId: p.data.id, email: p.data.emailAddress, role: p.data.role }] : [];

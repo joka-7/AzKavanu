@@ -1,7 +1,6 @@
-import { isInvalidDataError } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
 import { AuthRequiredError } from '../../src/platform/googleAuth';
-import { DriveHttpError, GoogleDrive, driveFetch, type DriveFetchDeps } from '../../src/platform/googleDrive';
+import { DriveHttpError, DriveResponseError, GoogleDrive, driveFetch, type DriveFetchDeps } from '../../src/platform/googleDrive';
 
 function driveError(status: number, reason?: string): Response {
   const body = reason ? JSON.stringify({ error: { errors: [{ reason }] } }) : '';
@@ -22,11 +21,50 @@ function scripted(responses: Response[]) {
       waits.push(ms);
     },
     timeoutMs: 1000,
+    bodyTimeoutMs: 1000,
   };
   return { deps, waits, calls: () => calls };
 }
 
 const token = async () => 'tok';
+
+/** A response whose body arrives after `bodyMs` (never, when null), and fails if the request is abandoned first. */
+function slowBody(bodyMs: number | null): DriveFetchDeps['fetch'] {
+  return async (_input, init) => {
+    const signal = init?.signal;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const timer =
+          bodyMs === null
+            ? undefined
+            : setTimeout(() => {
+                controller.enqueue(new TextEncoder().encode('{"big":true}'));
+                controller.close();
+              }, bodyMs);
+        signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          controller.error(signal.reason);
+        });
+      },
+    });
+    return new Response(stream);
+  };
+}
+
+describe('driveFetch timeouts', () => {
+  it('lets a body that is slower than the first answer finish within its own, longer limit', async () => {
+    const deps: DriveFetchDeps = { fetch: slowBody(60), sleep: async () => {}, timeoutMs: 20, bodyTimeoutMs: 500 };
+    const res = await driveFetch(token, 'https://x', {}, deps);
+    expect(await res.json()).toEqual({ big: true });
+  });
+
+  it('gives up on a body that never arrives, as a timeout', async () => {
+    const deps: DriveFetchDeps = { fetch: slowBody(null), sleep: async () => {}, timeoutMs: 20, bodyTimeoutMs: 80 };
+    const res = await driveFetch(token, 'https://x', {}, deps);
+    const err = await res.json().catch((e: unknown) => e);
+    expect(err).toMatchObject({ name: 'TimeoutError' });
+  });
+});
 
 describe('driveFetch', () => {
   it.each([
@@ -94,6 +132,7 @@ function driveAnswering(...bodies: unknown[]) {
     fetch: async () => new Response(JSON.stringify(queue.shift())),
     sleep: async () => {},
     timeoutMs: 1000,
+    bodyTimeoutMs: 1000,
   });
 }
 
@@ -122,8 +161,8 @@ describe('GoogleDrive', () => {
     ['create answered with a non-object', (d: GoogleDrive) => d.create('a', {}), 'ok'],
     ['update without an id', (d: GoogleDrive) => d.update('f1', {}), { name: 'a.json', version: '1' }],
     ['account without a permission id', (d: GoogleDrive) => d.account(), { user: {} }],
-  ])('rejects a malformed answer as invalid data: %s', async (_name, run, body) => {
+  ])('rejects a malformed answer as a Drive response error: %s', async (_name, run, body) => {
     const err = await run(driveAnswering(body)).catch((e: unknown) => e);
-    expect(isInvalidDataError(err)).toBe(true);
+    expect(err).toBeInstanceOf(DriveResponseError);
   });
 });

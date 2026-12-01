@@ -40,17 +40,34 @@ export class DriveHttpError extends Error {
   }
 }
 
+/** Drive answered with something this app does not understand, so it cannot tell what happened. */
+export class DriveResponseError extends Error {
+  constructor(cause: unknown) {
+    super('Drive answered in an unexpected form', { cause });
+  }
+}
+
+/** Reads a Drive answer through its schema; a wrong shape is a DriveResponseError, not a damaged-data error. */
+export function readDrive<S extends z.ZodType>(schema: S, body: unknown): z.infer<S> {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new DriveResponseError(parsed.error);
+  return parsed.data;
+}
+
 export interface DriveFetchDeps {
   readonly fetch: typeof fetch;
   readonly sleep: (ms: number) => Promise<void>;
-  /** A request that has not answered by then is abandoned, so a sync cannot hang forever. */
+  /** A request that has not started to answer by then is abandoned, so a sync cannot hang forever. */
   readonly timeoutMs: number;
+  /** Once it has answered, reading the body may take this long: a big document on a slow network needs more. */
+  readonly bodyTimeoutMs: number;
 }
 
 export const defaultDeps: DriveFetchDeps = {
   fetch: (input, init) => fetch(input, init),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeoutMs: 30_000,
+  bodyTimeoutMs: 120_000,
 };
 
 /** Waits before each retry of a rate-limited or failed request; growing, so a busy Drive gets room. */
@@ -77,11 +94,17 @@ export async function driveFetch(
     // Headers, not an object spread: a caller may pass a Headers instance or pairs, which a spread would lose.
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);
-    const res = await deps.fetch(url, {
-      ...init,
-      headers,
-      signal: AbortSignal.timeout(deps.timeoutMs),
-    });
+    const abandon = new AbortController();
+    const giveUpAfter = (ms: number) => setTimeout(() => abandon.abort(new DOMException('The request timed out', 'TimeoutError')), ms);
+    const answerTimer = giveUpAfter(deps.timeoutMs);
+    let res: Response;
+    try {
+      res = await deps.fetch(url, { ...init, headers, signal: abandon.signal });
+    } finally {
+      clearTimeout(answerTimer);
+    }
+    // Aborting a request that has finished does nothing, so this timer needs no cancelling.
+    giveUpAfter(deps.bodyTimeoutMs);
     if (res.status === 401) throw new AuthRequiredError('Google session expired');
     if (res.ok) return res;
     const err = new DriveHttpError(res.status, await errorReason(res));
@@ -125,7 +148,7 @@ export class GoogleDrive implements DrivePort {
     do {
       const q = new URLSearchParams({ spaces: 'appDataFolder', pageSize: '1000', fields: `nextPageToken,files(${FIELDS})` });
       if (pageToken) q.set('pageToken', pageToken);
-      const body = fileListSchema.parse(await (await this.call(`${API}/files?${q}`)).json());
+      const body = readDrive(fileListSchema, await (await this.call(`${API}/files?${q}`)).json());
       out.push(...body.files.filter((f) => f.name.endsWith('.json')).map(toRemote));
       pageToken = body.nextPageToken;
     } while (pageToken);
@@ -139,7 +162,7 @@ export class GoogleDrive implements DrivePort {
   async create(name: string, content: unknown): Promise<RemoteFile> {
     const form = multipartBody({ name: `${name}.json`, parents: ['appDataFolder'], mimeType: 'application/json' }, content);
     const res = await this.call(`${UPLOAD}/files?uploadType=multipart&fields=${FIELDS}`, { method: 'POST', body: form });
-    return toRemote(driveFileSchema.parse(await res.json()));
+    return toRemote(readDrive(driveFileSchema, await res.json()));
   }
 
   async update(id: string, content: unknown): Promise<RemoteFile> {
@@ -148,7 +171,7 @@ export class GoogleDrive implements DrivePort {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(content),
     });
-    return toRemote(driveFileSchema.parse(await res.json()));
+    return toRemote(readDrive(driveFileSchema, await res.json()));
   }
 
   async remove(id: string): Promise<void> {
@@ -157,7 +180,7 @@ export class GoogleDrive implements DrivePort {
 
   /** The signed-in Google account: a stable id, used to keep two people's data apart, and its email. */
   async account(): Promise<{ id: string; email: string | undefined }> {
-    const { user } = accountSchema.parse(await (await this.call(`${API}/about?fields=user(permissionId,emailAddress)`)).json());
+    const { user } = readDrive(accountSchema, await (await this.call(`${API}/about?fields=user(permissionId,emailAddress)`)).json());
     return { id: user.permissionId, email: user.emailAddress };
   }
 }

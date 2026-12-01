@@ -307,7 +307,10 @@ raises `AuthRequiredError`; 429, 5xx and Drive's rate-limit 403s (`rateLimitExce
 `userRateLimitExceeded`) are retried after 1, 4 and 16 s, except that a POST is not resent after
 a 5xx, since it may already have created a file or sent an invitation; anything else, or the last failure,
 raises `DriveHttpError` with the status and Drive's reason (`accessDenied`, `rateLimited`, `quotaExceeded`). A
-request is abandoned after 30 s. Signing out on the web tells the other tabs to drop the token
+request is abandoned after 30 s without an answer, and its body may then take up to 120 s (`DriveFetchDeps`).
+Every answer Drive sends back is read through a Zod schema (`readDrive`); one in the wrong shape raises
+`DriveResponseError`, which the app words as "Drive answered in a way this app does not understand".
+Signing out on the web tells the other tabs to drop the token
 (`signedOut` on the channel) and revokes it at Google, loading the sign-in script if needed. A
 failed sign-out on disconnect is logged and does not stop the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
 backup rules (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) exclude from backups.

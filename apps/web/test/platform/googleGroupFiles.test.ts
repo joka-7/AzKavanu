@@ -1,5 +1,5 @@
-import { isInvalidDataError } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
+import { DriveResponseError } from '../../src/platform/googleDrive';
 import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 
 function recording(body: unknown) {
@@ -11,6 +11,7 @@ function recording(body: unknown) {
     },
     sleep: async () => {},
     timeoutMs: 1000,
+      bodyTimeoutMs: 1000,
   });
   return { files, urls };
 }
@@ -44,6 +45,7 @@ describe('GoogleGroupFiles', () => {
       },
       sleep: async () => {},
       timeoutMs: 1000,
+      bodyTimeoutMs: 1000,
     });
 
     await files.remove('file1');
@@ -65,6 +67,7 @@ describe('GoogleGroupFiles', () => {
       fetch: async () => new Response(JSON.stringify(answers.shift())),
       sleep: async () => {},
       timeoutMs: 1000,
+      bodyTimeoutMs: 1000,
     });
     expect(await files.create('g', {})).toEqual({ id: 'f1', version: '1' });
   });
@@ -76,14 +79,15 @@ describe('GoogleGroupFiles', () => {
     ['version without a version', (f: GoogleGroupFiles) => f.version('f'), [{ trashed: false }]],
     ['update answered with a string', (f: GoogleGroupFiles) => f.update('f', {}), ['ok']],
     ['permissions that are not a list', (f: GoogleGroupFiles) => f.peopleWithAccess('f'), [{ permissions: 'x' }]],
-  ])('rejects a malformed answer as invalid data: %s', async (_name, run, answers) => {
+  ])('rejects a malformed answer as a Drive response error: %s', async (_name, run, answers) => {
     const queue = [...answers];
     const files = new GoogleGroupFiles(async () => 'tok', {
       fetch: async () => new Response(JSON.stringify(queue.shift())),
       sleep: async () => {},
       timeoutMs: 1000,
+      bodyTimeoutMs: 1000,
     });
     const err = await run(files).catch((e: unknown) => e);
-    expect(isInvalidDataError(err)).toBe(true);
+    expect(err).toBeInstanceOf(DriveResponseError);
   });
 });
