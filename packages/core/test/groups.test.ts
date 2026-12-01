@@ -999,6 +999,19 @@ describe('updating the group\'s plan', () => {
     expect(eli.groups.groups()[0]!.description).toBeUndefined();
   });
 
+  it('signs a changed group record even when this device has no saved copy of the signed group file', async () => {
+    const { files, dana, eli, groupId } = await groupOf('progress');
+    // A fresh start of the owner's app: its saved copy of the file is gone, but the file in Drive is signed.
+    await dana.store.delete(`group:${groupId}`);
+    const restarted = new GroupManager(dana.repo, dana.store, files, new WebCryptoSigner(dana.store), () => TODAY);
+    await restarted.load();
+
+    await restarted.updateNote(groupId, 'Bring your own Gemara');
+
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]).toMatchObject({ description: 'Bring your own Gemara', error: undefined });
+  });
+
   it.each([
     ['a member', 'eli', 'x', /owner/],
     ['the owner, with a note over the limit', 'dana', 'x'.repeat(301), /300/],

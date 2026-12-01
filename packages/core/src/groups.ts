@@ -394,6 +394,8 @@ export class GroupManager {
 
   /** Owner: write a changed group record, signed when the group is, so members are offered the change. */
   private async changeMeta(groupId: string, m: Membership, change: (meta: GroupMeta) => GroupMeta): Promise<void> {
+    // With no saved copy, whether the file is signed is only known once it has been fetched.
+    if (!this.cache.get(groupId)?.doc) await this.syncGroup(groupId, m);
     const cachedDoc = this.cache.get(groupId)?.doc;
     if (cachedDoc && isSigned(cachedDoc)) {
       const { m: owner, doc, meta } = await this.owned(groupId);
