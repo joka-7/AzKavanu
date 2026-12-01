@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/no-unsafe-type-assertion -- the documents hold Stamped records. parseDoc fixes each
+   document's record shape when it is loaded or merged and every write goes through a typed put(), so the typed
+   views below (tracks, progress, settings, memberships) only name what the schema already guaranteed. */
 import { emptyDoc, mergeDocs, type RecordDoc, type Stamped } from './crdt';
 import { yearOf, type ISODate } from './dates';
 import { HlcClock, parseHlc } from './hlc';

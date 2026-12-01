@@ -586,7 +586,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const days = group.members[0]?.lastDays ?? [];
 
   return (
-    <section className="card group" style={{ '--track': group.track.color } as React.CSSProperties}>
+    <section className="card group" style={{ '--track': group.track.color }}>
       <div className="group-head">
         <h2>{group.name}</h2>
         <div className="chips">

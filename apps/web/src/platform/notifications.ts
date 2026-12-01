@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { DesiredNotification } from '@kavanu/core';
+import { z, type DesiredNotification } from '@kavanu/core';
 
 export type NotifPermission = 'granted' | 'denied' | 'default' | 'unsupported';
 
@@ -15,6 +15,8 @@ export interface Notifier {
   reconcile(desired: DesiredNotification[]): Promise<void>;
 }
 
+/** The `extra` a scheduled reminder carries; a tap on it opens its link. */
+const notificationExtraSchema = z.object({ url: z.string().min(1) });
 const MAX_TIMEOUT = 2 ** 31 - 1;
 
 /**
@@ -82,8 +84,8 @@ export class NativeNotifier implements Notifier {
 
   constructor() {
     void LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
-      const url = (event.notification.extra as { url?: string } | undefined)?.url;
-      if (url) window.open(url, '_system');
+      const extra = notificationExtraSchema.safeParse(event.notification.extra);
+      if (extra.success) window.open(extra.data.url, '_system');
     });
   }
 

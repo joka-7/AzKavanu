@@ -1,3 +1,5 @@
+// Re-exported so adapters validate outside input with the same Zod as the documents, not a second copy.
+export { z } from 'zod';
 export * from './dates';
 export * from './hlc';
 export * from './crdt';

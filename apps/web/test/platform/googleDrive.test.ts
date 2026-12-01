@@ -1,6 +1,7 @@
+import { isInvalidDataError } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
 import { AuthRequiredError } from '../../src/platform/googleAuth';
-import { DriveHttpError, driveFetch, type DriveFetchDeps } from '../../src/platform/googleDrive';
+import { DriveHttpError, GoogleDrive, driveFetch, type DriveFetchDeps } from '../../src/platform/googleDrive';
 
 function driveError(status: number, reason?: string): Response {
   const body = reason ? JSON.stringify({ error: { errors: [{ reason }] } }) : '';
@@ -83,5 +84,46 @@ describe('driveFetch', () => {
   it('turns a 401 into a request to sign in again', async () => {
     const s = scripted([driveError(401)]);
     await expect(driveFetch(token, 'https://x', {}, s.deps)).rejects.toBeInstanceOf(AuthRequiredError);
+  });
+});
+
+/** A Drive that answers each request, in order, with the given JSON bodies. */
+function driveAnswering(...bodies: unknown[]) {
+  const queue = [...bodies];
+  return new GoogleDrive(async () => 'tok', {
+    fetch: async () => new Response(JSON.stringify(queue.shift())),
+    sleep: async () => {},
+    timeoutMs: 1000,
+  });
+}
+
+const file = { id: 'f1', name: 'tracks.json', version: '7' };
+
+describe('GoogleDrive', () => {
+  it('list follows every page and keeps only the app\'s .json files', async () => {
+    const drive = driveAnswering(
+      { files: [file, { id: 'f2', name: 'notes.txt', version: '1' }], nextPageToken: 'next' },
+      { files: [{ id: 'f3', name: 'goals.json', version: '2' }] },
+    );
+    expect(await drive.list()).toEqual([
+      { id: 'f1', name: 'tracks', version: '7' },
+      { id: 'f3', name: 'goals', version: '2' },
+    ]);
+  });
+
+  it('account returns the permission id, and the email only when Drive gave one', async () => {
+    expect(await driveAnswering({ user: { permissionId: 'p1', emailAddress: 'a@example.org' } }).account()).toEqual({ id: 'p1', email: 'a@example.org' });
+    expect(await driveAnswering({ user: { permissionId: 'p1' } }).account()).toEqual({ id: 'p1', email: undefined });
+  });
+
+  it.each([
+    ['list without files', (d: GoogleDrive) => d.list(), { nothing: true }],
+    ['list with a file lacking a version', (d: GoogleDrive) => d.list(), { files: [{ id: 'f1', name: 'a.json' }] }],
+    ['create answered with a non-object', (d: GoogleDrive) => d.create('a', {}), 'ok'],
+    ['update without an id', (d: GoogleDrive) => d.update('f1', {}), { name: 'a.json', version: '1' }],
+    ['account without a permission id', (d: GoogleDrive) => d.account(), { user: {} }],
+  ])('rejects a malformed answer as invalid data: %s', async (_name, run, body) => {
+    const err = await run(driveAnswering(body)).catch((e: unknown) => e);
+    expect(isInvalidDataError(err)).toBe(true);
   });
 });

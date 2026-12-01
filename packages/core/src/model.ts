@@ -220,7 +220,7 @@ const groupDocSchema = z.object({
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
-  const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
+  const version = schemaVersionOf(raw);
   if (typeof version === 'number' && version > GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
@@ -254,6 +254,11 @@ export function progressKey(trackId: string, date: string): string {
   return `${trackId}|${date}`;
 }
 
+/** The version a document claims, read before its shape is trusted so a newer one is reported as newer. */
+function schemaVersionOf(raw: unknown): unknown {
+  return typeof raw === 'object' && raw !== null && 'schemaVersion' in raw ? raw.schemaVersion : undefined;
+}
+
 /** Whether `err` is a schema validation failure: the data was damaged or not ours. */
 export function isInvalidDataError(err: unknown): boolean {
   return err instanceof z.ZodError;
@@ -269,7 +274,7 @@ export class SchemaTooNewError extends Error {
 export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
-  const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
+  const version = schemaVersionOf(raw);
   if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError(name, version);
   return schemas[kind].parse(raw);
 }

@@ -1,3 +1,4 @@
+import { isInvalidDataError } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
 import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 
@@ -50,5 +51,39 @@ describe('GoogleGroupFiles', () => {
     expect(requests).toEqual([
       { url: 'https://www.googleapis.com/drive/v3/files/file1', method: 'PATCH', body: JSON.stringify({ trashed: true }) },
     ]);
+  });
+
+  it('version reports the version of a live file and refuses a trashed one', async () => {
+    expect(await recording({ version: '4' }).files.version('f')).toBe('4');
+    const err = await recording({ version: '4', trashed: true }).files.version('f').catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 404 });
+  });
+
+  it('create reuses the Kavanu folder Drive already has, and returns the new file', async () => {
+    const answers = [{ files: [{ id: 'folder1' }] }, { id: 'f1', version: '1' }];
+    const files = new GoogleGroupFiles(async () => 'tok', {
+      fetch: async () => new Response(JSON.stringify(answers.shift())),
+      sleep: async () => {},
+      timeoutMs: 1000,
+    });
+    expect(await files.create('g', {})).toEqual({ id: 'f1', version: '1' });
+  });
+
+  it.each([
+    ['create without a version', (f: GoogleGroupFiles) => f.create('g', {}), [{ files: [{ id: 'folder' }] }, { id: 'f1' }]],
+    ['folder lookup without files', (f: GoogleGroupFiles) => f.create('g', {}), [{}]],
+    ['new folder without an id', (f: GoogleGroupFiles) => f.create('g', {}), [{ files: [] }, {}]],
+    ['version without a version', (f: GoogleGroupFiles) => f.version('f'), [{ trashed: false }]],
+    ['update answered with a string', (f: GoogleGroupFiles) => f.update('f', {}), ['ok']],
+    ['permissions that are not a list', (f: GoogleGroupFiles) => f.peopleWithAccess('f'), [{ permissions: 'x' }]],
+  ])('rejects a malformed answer as invalid data: %s', async (_name, run, answers) => {
+    const queue = [...answers];
+    const files = new GoogleGroupFiles(async () => 'tok', {
+      fetch: async () => new Response(JSON.stringify(queue.shift())),
+      sleep: async () => {},
+      timeoutMs: 1000,
+    });
+    const err = await run(files).catch((e: unknown) => e);
+    expect(isInvalidDataError(err)).toBe(true);
   });
 });

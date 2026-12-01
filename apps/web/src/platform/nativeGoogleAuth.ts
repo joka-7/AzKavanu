@@ -1,4 +1,5 @@
 import { DEFAULT_SCOPES, createNativeGoogleAuth } from '@joka-07/capacitor-auth';
+import { z } from '@kavanu/core';
 import { AuthRequiredError, GROUP_SCOPE, SYNC_SCOPE, type AccessTokenSource } from './googleAuth';
 
 /** Renew just before expiry: with a wider margin Android hands back the same, nearly expired token. */
@@ -96,10 +97,13 @@ function isTransient(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof Error && err.message.startsWith('Could not check the Google token'));
 }
 
+const tokenInfoSchema = z.object({ scope: z.string() });
+
 async function grantedScopes(accessToken: string): Promise<string[]> {
   const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`);
   if (!res.ok) throw new Error(`Could not check the Google token (${res.status})`);
-  const info: unknown = await res.json();
-  const scope = typeof info === 'object' && info !== null && 'scope' in info ? info.scope : '';
-  return typeof scope === 'string' ? scope.split(' ') : [];
+  const info = tokenInfoSchema.safeParse(await res.json());
+  // A transient failure, not a refusal: an answer we cannot read says nothing about what was granted.
+  if (!info.success) throw new Error('Could not check the Google token (unexpected answer)');
+  return info.data.scope.split(' ');
 }

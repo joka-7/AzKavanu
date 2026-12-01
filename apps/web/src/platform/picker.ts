@@ -16,7 +16,7 @@ interface PickerBuilder {
   setCallback(cb: (data: { action: string }) => void): PickerBuilder;
   build(): { setVisible(visible: boolean): void };
 }
-interface PickerApi {
+export interface PickerApi {
   DocsView: new () => PickerView;
   DocsViewMode: { LIST: string };
   PickerBuilder: new () => PickerBuilder;
@@ -33,7 +33,7 @@ declare global {
 const PICKER_ERROR_ACTION = 'error';
 
 function pickerApi(): PickerApi {
-  const api = (window as { google?: { picker?: PickerApi } }).google?.picker;
+  const api = window.google?.picker;
   if (!api) throw new Error('Could not load Google Picker');
   return api;
 }
