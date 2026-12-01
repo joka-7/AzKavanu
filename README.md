@@ -105,7 +105,7 @@ Every push runs the **Build** workflow on GitHub Actions. Open the run under the
 
 Every push to `main` also runs **Android release**, which signs the APK with the app's permanent key and publishes it as a GitHub release. The latest is always at <https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk>. It needs the signing secrets described under *Android* below.
 
-The **Deploy web to GitHub Pages** workflow publishes the web app on every push to `main`, once *Settings → Pages → Source* is set to *GitHub Actions*. Google settings are read from repository variables named like the `.env` entries below.
+The web app is published by Vercel (project root `apps/web`) on every push to `main`, at <https://kavanu-yahad.vercel.app>. CI reads the Google settings from repository variables named like the `.env` entries below; Vercel reads them from its own project settings.
 
 To build the APK locally (needs JDK 21 and the Android SDK):
 
