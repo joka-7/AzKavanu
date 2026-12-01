@@ -159,6 +159,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
     setAccess(m === 'progress' ? 'accounts' : 'link');
   };
   const [emailsText, setEmailsText] = useState('');
+  const [inviteNote, setInviteNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -192,7 +193,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         trackId,
         description,
         mode,
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey)),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
@@ -285,6 +286,15 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
             value={emailsText}
             onChange={(e) => setEmailsText(e.target.value)}
           />
+        )}
+        {mode === 'schedule' && access === 'accounts' && (
+          <>
+            <label className="field">
+              <span>{t.inviteNoteLabel}</span>
+              <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
+            </label>
+            <p className="muted small">{t.inviteNoteHelp}</p>
+          </>
         )}
       </fieldset>
       {error && <p className="error">{error}</p>}
@@ -444,6 +454,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
+  /** Owner: a line added to this invitation (the email Drive sends and the links), not kept afterwards. */
+  const [inviteNote, setInviteNote] = useState('');
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -462,7 +474,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
-  const inviteText = t.inviteMessage(group.name, link);
+  const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
@@ -721,6 +733,11 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       {owner && inviteOpen && (
         <div className="invite-panel">
           <p className="muted small">{closed ? t.inviteClosedSteps : t.inviteOpenLink}</p>
+          <label className="field">
+            <span>{t.inviteNoteLabel}</span>
+            <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
+          </label>
+          <p className="muted small">{t.inviteNoteHelp}</p>
           {closed && (
             <form
               className="invite"

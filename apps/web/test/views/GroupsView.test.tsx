@@ -2,6 +2,7 @@
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
 import { renderWith, testServices } from '../services';
@@ -37,9 +38,11 @@ async function person(name: string, files: MemoryGroupFiles) {
   return { repo, store, groups };
 }
 
-async function show(p: Awaited<ReturnType<typeof person>>) {
+async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles) {
   const sync = new ConnectedSync(p.repo, p.store, null);
   sync.groups = p.groups;
+  // The panel shares and lists people through the Google adapter; the in-memory files stand in for it.
+  if (files) sync.groupFiles = Object.assign(files, { peopleWithAccess: async () => [] }) as unknown as GoogleGroupFiles;
   renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
 }
 
@@ -154,6 +157,23 @@ describe('GroupsView', () => {
     expect(screen.getByText(explanation, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Google account email' }) !== null).toBe(asksForEmail);
     expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeTruthy();
+  });
+
+  it('sends the organizer\'s note with the invitation: in the email Drive sends and in the links to share', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'accounts', emails: [] } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'We start Sunday at 7' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Google account email' }), { target: { value: 'eli@example.org' } });
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Google account email' }).closest('form')!);
+    await settle();
+
+    expect(files.shares.map((x) => x.message)).toEqual([expect.stringContaining('We start Sunday at 7')]);
+    const whatsapp = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(whatsapp)).toContain('We start Sunday at 7');
   });
 
   it('offers the owner to publish a changed track, and the member to apply it', async () => {
