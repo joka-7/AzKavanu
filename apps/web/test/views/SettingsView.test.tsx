@@ -30,6 +30,13 @@ async function chooseFile(text: string) {
 describe('SettingsView', () => {
   afterEach(cleanup);
 
+  it('introduces the app and says where the data lives', async () => {
+    renderWith(await testServices(), <SettingsView />);
+
+    expect(screen.getByRole('heading', { name: 'About Az Kavanu' })).toBeTruthy();
+    expect(screen.getByText(/there is no server of ours that can read it/)).toBeTruthy();
+  });
+
   it.each([
     ['an export', JSON.stringify({ tracks: { schemaVersion: 1, records: { t_x: track } } }), 'Imported. 1 part of your data was updated.', 1],
     ['a file that is not JSON', '{nope', 'That file could not be imported, and nothing was changed. Choose a file made by Export as JSON.', 0],
