@@ -8,9 +8,10 @@ import { CalendarView } from './views/CalendarView';
 // The calendar is what opens; the other screens load when first visited, which keeps the first download small.
 const TracksView = lazy(() => import('./views/TracksView').then((m) => ({ default: m.TracksView })));
 const GroupsView = lazy(() => import('./views/GroupsView').then((m) => ({ default: m.GroupsView })));
+const ProgressView = lazy(() => import('./views/ProgressView').then((m) => ({ default: m.ProgressView })));
 const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
 
-type Tab = 'calendar' | 'tracks' | 'groups' | 'settings';
+type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
 
 export function App() {
   const { locale, t } = useLocale();
@@ -74,6 +75,7 @@ export function App() {
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'calendar', label: t.navCalendar, icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4' },
     { id: 'tracks', label: t.navTracks, icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
+    { id: 'progress', label: t.navProgress, icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { id: 'groups', label: t.navGroups, icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5' },
   ];
 
@@ -135,6 +137,7 @@ export function App() {
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         {tab === 'calendar' && <CalendarView onAddTrack={() => setTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
+        {tab === 'progress' && <ProgressView />}
         {tab === 'groups' && (
           <GroupsView
             join={join}

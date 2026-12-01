@@ -81,6 +81,18 @@ the document dirty and notify subscribers. `getRevision()` changes on every muta
 `useSyncExternalStore` snapshot. The sync engine uses `docNames`, `getDoc`, `isDirty`,
 `setDirty` and `applyMerged`.
 
+`restoreTrack(id)` undoes `deleteTrack` by replacing the tombstone (`deleted: false`, new stamp); the Tracks
+screen offers it as Undo right after a delete, for as long as the person stays on that screen.
+
+## Progress (`progress.ts`)
+
+`trackProgress(schedule, doneDates, today, { weeks, catchUpDays })` is pure. It returns the last `weeks`
+(53) weeks as days marked `done`, `missed` (expected by `occurrence` and not done), `due` (expected today,
+still open) or `off`; the streak (consecutive done days, counting only expected days, with today left
+open; a flexible track counts calendar days in a row); the count done in the last 30 days; and the
+expected days missed in the last `catchUpDays` (14). `ProgressView` draws it as a heat map and a
+catch-up list whose rows mark a day done with `Repository.setDone`.
+
 ## Sync cycle (`sync.ts`)
 
 `SyncEngine.sync()` returns the run in flight if there is one, so callers never overlap.

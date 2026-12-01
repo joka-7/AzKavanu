@@ -79,3 +79,20 @@ describe('Repository.load', () => {
     expect(r.isDirty('t')).toBe(false);
   });
 });
+
+describe('Repository.restoreTrack', () => {
+  it('brings back a deleted track with its history, and says no for one that was not deleted', async () => {
+    const r = await repo('phone');
+    const track = await r.saveTrack(daf);
+    await r.setDone(track.id, '2026-11-10', true);
+    await r.deleteTrack(track.id);
+    expect(r.tracks()).toEqual([]);
+
+    expect(await r.restoreTrack(track.id)).toBe(true);
+    expect(r.tracks().map((t) => t.id)).toEqual([track.id]);
+    expect(r.isDone(track.id, '2026-11-10')).toBe(true);
+
+    expect(await r.restoreTrack(track.id)).toBe(false);
+    expect(await r.restoreTrack('missing')).toBe(false);
+  });
+});

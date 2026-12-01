@@ -321,6 +321,7 @@ AzKavanu/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
+│       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   └── WeekdayPicker.tsx
@@ -350,6 +351,7 @@ AzKavanu/
 │       │   ├── views/
 │       │   │   ├── EventPanel.test.tsx
 │       │   │   ├── GroupsView.test.tsx
+│       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   └── TracksView.test.tsx
 │       │   ├── App.test.tsx
@@ -412,6 +414,7 @@ AzKavanu/
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
+│       │   ├── progress.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
@@ -422,6 +425,7 @@ AzKavanu/
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── locale.test.ts
+│       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── signing.test.ts
 │       │   └── sync.test.ts
