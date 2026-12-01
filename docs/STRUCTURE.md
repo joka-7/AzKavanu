@@ -129,6 +129,12 @@ AzKavanu/
 │   └── pull_request_template.md                  # Summary
 ├── apps/
 │   ├── hub/
+│   │   ├── icons/                                # The logos of the apps, 96 px, copied from each app's own icon
+│   │   │   ├── az-kavanu.png
+│   │   │   ├── helech-va-ruach.png
+│   │   │   ├── kach-mispar.png
+│   │   │   ├── ot-va-ot.png
+│   │   │   └── shas-radar.png
 │   │   ├── hub.css                               # Styles of the apps page, light and dark
 │   │   ├── hub.js                                # The app list, its texts in Hebrew, English and French, and the language switch
 │   │   ├── index.html                            # The page of the author's study apps: what each is and a link to it, in three…

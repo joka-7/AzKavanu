@@ -53,7 +53,9 @@ h2 { margin: 1.8rem 0 .6rem; font-size: 1.15rem; }
   border: 1px solid var(--line); border-inline-start: 6px solid var(--app, var(--accent));
   border-radius: var(--radius);
 }
-.card h3 { margin: 0; font-size: 1.1rem; }
+.card h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: .6rem; }
+.logo { flex: none; width: 40px; height: 40px; border-radius: 10px; }
+.logo-letter { display: grid; place-items: center; color: #fff; background: var(--app, var(--accent)); font-weight: 700; font-size: 1.2rem; }
 .card p { margin: 0; color: var(--text-soft); }
 .card a.open {
   justify-self: start; margin-top: .3rem; padding: .45rem 1rem; color: #fff; background: var(--app, var(--accent));
