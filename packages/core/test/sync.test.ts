@@ -37,6 +37,28 @@ describe('SyncEngine', () => {
     expect(laptop.repo.tracks().map((t) => t.id)).toEqual(['t1']);
   });
 
+  it('brings back a track restored on one device after the other device synced its delete', async () => {
+    const drive = new MemoryDrive();
+    const phone = await device('phone', drive);
+    const laptop = await device('laptop', drive);
+    await phone.repo.saveTrack(trackInput);
+    await phone.repo.setDone('t1', '2026-11-09', true);
+    await phone.engine.sync();
+    await laptop.engine.sync();
+
+    await phone.repo.deleteTrack('t1');
+    await phone.engine.sync();
+    await laptop.engine.sync();
+    expect(laptop.repo.tracks()).toEqual([]);
+
+    expect(await laptop.repo.restoreTrack('t1')).toBe(true);
+    await laptop.engine.sync();
+    await phone.engine.sync();
+
+    expect(phone.repo.tracks().map((t) => t.id)).toEqual(['t1']);
+    expect(phone.repo.isDone('t1', '2026-11-09')).toBe(true);
+  });
+
   it('propagates changes between devices', async () => {
     const drive = new MemoryDrive();
     const phone = await device('phone', drive);

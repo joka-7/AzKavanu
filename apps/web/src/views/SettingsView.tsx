@@ -247,6 +247,11 @@ export function SettingsView() {
       )}
 
       <section className="card">
+        <h2 className="section-label">{t.aboutTitle}</h2>
+        <p>{t.aboutText}</p>
+      </section>
+
+      <section className="card">
         <h2 className="section-label">{t.otherApps}</h2>
         <ul className="app-list">
           {OTHER_APPS.map((app) => (
