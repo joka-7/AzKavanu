@@ -198,6 +198,14 @@ export class Repository {
     }
   }
 
+  /** Undoes `deleteTrack`: its tombstone is replaced, so the track and its day records show again. */
+  async restoreTrack(id: string): Promise<boolean> {
+    const existing = this.docs.get('tracks')?.records[id] as StudyTrack | undefined;
+    if (!existing?.deleted) return false;
+    await this.put('tracks', id, { ...existing, deleted: false, hlc: this.clock.tick() });
+    return true;
+  }
+
   async deleteTrack(id: string): Promise<void> {
     const existing = this.docs.get('tracks')?.records[id] as StudyTrack | undefined;
     if (!existing) return;

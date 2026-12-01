@@ -8,6 +8,7 @@ export * from './curricula';
 export * from './schedule';
 export * from './links';
 export * from './reminders';
+export * from './progress';
 export * from './ports';
 export * from './repository';
 export * from './dedupe';

@@ -242,6 +242,8 @@ export function TracksView() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mergeError, setMergeError] = useState<string | null>(null);
+  /** The track just deleted, until the person does something else: one tap brings it back. */
+  const [undoable, setUndoable] = useState<{ id: string; title: string } | null>(null);
   const todayIso = toISODate(new Date());
   const duplicateCount = findDuplicateTracks(repo).reduce((n, set) => n + set.extras.length, 0);
   const dayNames = weekdayNames(locale);
@@ -297,6 +299,7 @@ export function TracksView() {
     const groupNames = (groups?.groups() ?? []).filter((g) => repo.memberships()[g.id]?.trackId === id).map((g) => g.name);
     if (!confirm(groupNames.length ? t.confirmDeleteGrouped(groupNames.join(', ')) : t.confirmDelete)) return;
     await repo.deleteTrack(draft.id);
+    setUndoable({ id, title: draft.title });
     setDraft(null);
   };
 
@@ -778,6 +781,20 @@ export function TracksView() {
           </button>
           {mergeError && <p className="error">{mergeError}</p>}
         </div>
+      )}
+      {undoable && (
+        <p className="muted" role="status">
+          {t.trackDeleted(undoable.title)}{' '}
+          <button
+            className="session-link"
+            onClick={() => {
+              void repo.restoreTrack(undoable.id);
+              setUndoable(null);
+            }}
+          >
+            {t.undo}
+          </button>
+        </p>
       )}
       {tracks.length === 0 ? (
         <div className="card">

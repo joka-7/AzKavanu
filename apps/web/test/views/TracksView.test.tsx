@@ -40,6 +40,24 @@ describe('TracksView', () => {
     expect(screen.getByText('One chapter before work')).toBeTruthy();
   });
 
+  it('offers to undo a deleted track, and brings it back with one tap', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
+    await submit();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await act(async () => {});
+    expect(repo.tracks()).toEqual([]);
+    expect(screen.getByText('Deleted "Psalms".')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await act(async () => {});
+
+    expect(repo.tracks().map((t) => t.title)).toEqual(['Psalms']);
+    expect(screen.queryByText('Deleted "Psalms".')).toBeNull();
+  });
+
   it('saves a track with a title and lists it', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
