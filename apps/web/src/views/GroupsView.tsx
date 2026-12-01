@@ -454,9 +454,9 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
-  /** Owner: a line added to this invitation (the email Drive sends and the links), not kept afterwards. */
+  /** Owner: a line added to the invitations sent while the Invite panel is open; cleared when it closes. */
   const [inviteNote, setInviteNote] = useState('');
-  /** Owner: who the invitation goes to when sent from the phone's own messaging apps; never stored. */
+  /** Owner: who the invitation goes to when sent from the phone's own messaging apps; never stored, cleared when the panel closes. */
   const [invitePhone, setInvitePhone] = useState('');
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -511,6 +511,10 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const toggleInvite = () => {
     const opening = !inviteOpen;
     setInviteOpen(opening);
+    if (!opening) {
+      setInviteNote('');
+      setInvitePhone('');
+    }
     setMoreOpen(false);
     if (opening && closed) void loadPeople();
   };

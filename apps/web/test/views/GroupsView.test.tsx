@@ -206,6 +206,23 @@ describe('GroupsView', () => {
     expect(sms === null ? null : sms.slice(0, smsStart?.length)).toBe(smsStart);
   });
 
+  it('starts each Invite panel with no note or phone number left from the last one', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    toggle();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Hi Eli' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number (optional)' }), { target: { value: '+972501234567' } });
+    toggle();
+    toggle();
+
+    expect(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' })).toHaveProperty('value', '');
+    expect(screen.getByRole('textbox', { name: 'Phone number (optional)' })).toHaveProperty('value', '');
+  });
+
   it('lets the owner write a note for the group, and a member read it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
