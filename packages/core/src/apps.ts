@@ -12,6 +12,9 @@ export interface MishnahPoint {
   readonly mishnah: number;
 }
 
+/** The page that explains the author's study apps and links to each of them (apps/hub). */
+export const HUB_URL = 'https://joka-7-study-apps.vercel.app';
+
 export type AppRef =
   | {
       kind: 'talmud';
