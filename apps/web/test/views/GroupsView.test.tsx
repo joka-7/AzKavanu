@@ -236,7 +236,7 @@ describe('GroupsView', () => {
 
     expect(screen.getByText('This week')).toBeTruthy();
     expect(screen.getByText('Dana: 2 days')).toBeTruthy();
-    expect(screen.getByText('Together: 2 days')).toBeTruthy();
+    expect(screen.getByText('All members together: 2 days')).toBeTruthy();
     const whatsapp = screen.getByRole('link', { name: 'Share the week on WhatsApp' }).getAttribute('href') ?? '';
     expect(decodeURIComponent(whatsapp)).toContain('Morning');
     expect(decodeURIComponent(whatsapp)).toContain('Dana: 2 days');
