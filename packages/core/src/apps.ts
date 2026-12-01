@@ -5,6 +5,7 @@ export const APP_BASE = {
   shasRadar: 'https://shas-radar.vercel.app',
   otVaOt: 'https://ot-va-ot.vercel.app',
   helechVaRuach: 'https://helech-va-ruach.vercel.app',
+  kachMispar: 'https://kach-mispar.vercel.app/',
 } as const;
 
 export interface MishnahPoint {

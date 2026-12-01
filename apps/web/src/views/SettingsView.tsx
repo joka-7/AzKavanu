@@ -19,6 +19,7 @@ const OTHER_APPS = [
   { base: 'shasRadar', name: 'appShasRadar', desc: 'appShasRadarDesc' },
   { base: 'otVaOt', name: 'appOtVaOt', desc: 'appOtVaOtDesc' },
   { base: 'helechVaRuach', name: 'appHelechVaRuach', desc: 'appHelechVaRuachDesc' },
+  { base: 'kachMispar', name: 'appKachMispar', desc: 'appKachMisparDesc' },
 ] as const;
 
 const STROKE_ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
