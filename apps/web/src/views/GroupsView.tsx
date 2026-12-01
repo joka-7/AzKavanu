@@ -142,6 +142,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
 
 function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const repo = useRepo();
+  const { sync } = useServices();
   const groups = useGroupManager();
   const { t } = useLocale();
   const tracks = repo.tracks();
@@ -182,6 +183,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
     }
     setBusy(true);
     try {
+      await sync.renewed();
       if (mode === 'progress') await repo.setSetting('displayName', displayName.trim());
       const max = Math.floor(Number(maxMembers));
       const id = await groups.createGroup({
@@ -313,6 +315,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
     setBusy(true);
     setError(null);
     try {
+      await sync.renewed();
       try {
         setInfo(await groups.peek(fileId, ownerKey));
       } catch (err) {
@@ -333,6 +336,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
     setBusy(true);
     setError(null);
     try {
+      await sync.renewed();
       const input = { fileId, displayName, trackId: trackId || null, ...(ownerKey ? { ownerKey } : {}) };
       let id: string;
       try {
@@ -470,6 +474,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
     setError(null);
     setNotice(null);
     try {
+      await sync.renewed();
       await fn();
     } catch (err) {
       setError(describeError(err, t));

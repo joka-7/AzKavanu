@@ -9,6 +9,8 @@ import { SyncController } from '../src/services';
 class FakeAuth implements AccessTokenSource {
   interactive = 0;
   soon = false;
+  /** How long Google's window stays open before it answers. */
+  windowMs = 0;
   hint: string | null = null;
   constructor(private readonly answers: ('grant' | 'dismiss')[]) {}
   private token: string | null = null;
@@ -19,6 +21,7 @@ class FakeAuth implements AccessTokenSource {
   }
   async renew(): Promise<string> {
     this.interactive++;
+    if (this.windowMs) await new Promise((resolve) => setTimeout(resolve, this.windowMs));
     if (this.answers.shift() === 'grant') {
       this.soon = false;
       this.token = 'tok';
@@ -120,6 +123,38 @@ describe('SyncController.renewOnGesture', () => {
     button.click();
     await settle();
     expect(auth.interactive).toBe(1);
+  });
+
+  it.each([
+    ['grants', 'grant', 'tok'],
+    ['dismisses', 'dismiss', null],
+  ] as const)('renewed() makes an action tapped with the renewal wait until the person %s it', async (_name, answer, tokenAfter) => {
+    const auth = new FakeAuth([answer]);
+    auth.windowMs = 10;
+    const sync = await controller(auth);
+    await sync.syncNow();
+    let tokenWhenRun: string | null | undefined;
+    const button = document.createElement('button');
+    button.addEventListener('click', () => {
+      void sync
+        .renewed()
+        .then(() => auth.getAccessToken(false))
+        .then((token) => (tokenWhenRun = token))
+        .catch(() => (tokenWhenRun = null));
+    });
+    document.body.append(button);
+
+    button.click();
+    expect(tokenWhenRun).toBeUndefined(); // still waiting on Google's window
+    await settle();
+
+    expect(tokenWhenRun).toBe(tokenAfter);
+    expect(auth.interactive).toBe(1);
+  });
+
+  it('renewed() does not wait when no renewal is running', async () => {
+    const sync = await controller(new FakeAuth([]));
+    await expect(sync.renewed()).resolves.toBeUndefined();
   });
 
   it('stays disconnected when Disconnect is the tap that started a renewal', async () => {

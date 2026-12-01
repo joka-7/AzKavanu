@@ -143,6 +143,15 @@ export class SyncController {
     void this.renew(true);
   }
 
+  /**
+   * Settles when the renewal a tap started has finished (it never rejects; a refusal shows as
+   * `needsReconnect`). An action tapped while sign-in has run out calls this first: the tap that
+   * triggered the action is the one that opens Google's window, so the action must wait for it.
+   */
+  renewed(): Promise<void> {
+    return this.renewal ?? Promise.resolve();
+  }
+
   private renew(fromGesture: boolean): Promise<void> {
     this.renewal ??= this.runRenewal(fromGesture).finally(() => {
       this.renewal = null;
