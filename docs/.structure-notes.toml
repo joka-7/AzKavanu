@@ -19,6 +19,7 @@
 "apps/hub/index.html" = "The page of the author's study apps: what each is and a link to it, in three languages"
 "apps/hub/hub.js" = "The app list, its texts in Hebrew, English and French, and the language switch"
 "apps/hub/hub.css" = "Styles of the apps page, light and dark"
+"apps/hub/icons" = "The logos of the apps, 96 px, copied from each app's own icon"
 "apps/hub/vercel.json" = "Vercel settings for the apps page (root apps/hub, no build) and its headers"
 "apps/web/test/hub.test.ts" = "Checks that the apps page links to the addresses Az Kavanu links to"
 "apps/web/vercel.json" = "Vercel build settings (root apps/web) and security headers"
