@@ -6,7 +6,7 @@ const APPS = [
   { id: 'otVaOt', url: 'https://ot-va-ot.vercel.app', color: '#1f6f5c' },
   { id: 'helechVaRuach', url: 'https://helech-va-ruach.vercel.app', color: '#9a4a1f' },
   { id: 'azKavanu', url: 'https://kavanu-yahad.vercel.app', color: '#27408b' },
-  { id: 'kachMispar', url: 'https://kach-mispar.vercel.app/names/', color: '#5b3a78' },
+  { id: 'kachMispar', url: 'https://kach-mispar.vercel.app/', color: '#5b3a78' },
 ];
 
 const STRINGS = {
@@ -32,7 +32,7 @@ const STRINGS = {
       otVaOt: ['אות ואות', 'חיפוש ולימוד בתנ״ך: פסוקים לפי שם או ביטוי, פרשת השבוע עם תרגום ופרשנים.'],
       helechVaRuach: ['הלך ורוח', 'קריאה וחיפוש בספרי הלכה, מוסר, חסידות ומחשבת ישראל: מאות ספרים, פרשנויות מתחת לכל סעיף, ולוחות הלימוד היומי (רמב״ם, קיצור שולחן ערוך, משנה ברורה ועוד).'],
       azKavanu: ['אז קבענו', 'מעקב ותזמון לימוד: קובעים מה ללמוד ומתי, מסמנים מה למדת, מקבלים תזכורות וחולקים התקדמות עם חברותא.'],
-      kachMispar: ['קח מספר', 'חיפוש שמות.'],
+      kachMispar: ['קח מספר', 'מספרים על ישראל לפי יישוב: בחירות, מפקד 2022, אוכלוסייה, שמות וכלכלה במקום אחד. בוחרים נושא או מתחילים משאלה.'],
     },
   },
   en: {
@@ -57,7 +57,7 @@ const STRINGS = {
       otVaOt: ['Ot va-Ot', 'Search and study Tanakh: verses by name or phrase, the weekly portion with Targum and commentaries.'],
       helechVaRuach: ['Helech va-Ruach', 'Read and search books of halacha, mussar, Hasidut and Jewish thought: hundreds of books, commentaries under each seif, and the daily study cycles (Rambam, Kitzur Shulchan Arukh, Mishnah Berurah and more).'],
       azKavanu: ['Az Kavanu', 'Study tracking and scheduling: decide what to learn and when, mark what you learned, get reminders and share progress with a study partner.'],
-      kachMispar: ['KachMispar', 'Name search.'],
+      kachMispar: ['KachMispar', 'Numbers about Israel, by locality: elections, the 2022 census, population, names and economy in one place. Pick a topic or start from a question.'],
     },
   },
   fr: {
@@ -82,7 +82,7 @@ const STRINGS = {
       otVaOt: ['Ot va-Ot', 'Recherche et étude dans le Tanakh : versets par nom ou expression, la paracha de la semaine avec targoum et commentaires.'],
       helechVaRuach: ['Helech va-Ruach', 'Lecture et recherche dans des livres de halakha, de moussar, de hassidout et de pensée juive : des centaines de livres, des commentaires sous chaque paragraphe, et les cycles d’étude quotidiens.'],
       azKavanu: ['Az Kavanu', 'Suivi et planification de l’étude : décidez quoi étudier et quand, cochez ce que vous avez étudié, recevez des rappels et partagez votre progression avec un partenaire d’étude.'],
-      kachMispar: ['KachMispar', 'Recherche de noms.'],
+      kachMispar: ['KachMispar', 'Des chiffres sur Israël, par localité : élections, recensement 2022, population, prénoms et économie au même endroit. Choisissez un sujet ou partez d’une question.'],
     },
   },
 };

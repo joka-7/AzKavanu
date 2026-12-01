@@ -1,4 +1,4 @@
-import { APP_BASE } from '@kavanu/core';
+import { APP_BASE, HUB_URL } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
 import hub from '../../hub/hub.js?raw';
 
@@ -9,6 +9,10 @@ describe('the page of the author’s apps (apps/hub)', () => {
 
   it('links to Az Kavanu itself at the address the apps send people back to', () => {
     expect(hub).toContain("url: 'https://kavanu-yahad.vercel.app'");
+  });
+
+  it('is the page the settings link to, at a Vercel address of its own', () => {
+    expect(HUB_URL).toMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/);
   });
 
   it('describes every app it links to in all three languages', () => {

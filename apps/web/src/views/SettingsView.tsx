@@ -1,4 +1,4 @@
-import { APP_BASE, defaultsForLanguage } from '@kavanu/core';
+import { APP_BASE, defaultsForLanguage, HUB_URL } from '@kavanu/core';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
@@ -256,6 +256,12 @@ export function SettingsView() {
               </a>
             </li>
           ))}
+          <li>
+            <a href={HUB_URL} target="_blank" rel="noopener noreferrer">
+              <span className="app-name">{t.appHub}</span>
+              <span className="app-desc">{t.appHubDesc}</span>
+            </a>
+          </li>
         </ul>
       </section>
 
