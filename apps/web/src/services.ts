@@ -254,6 +254,11 @@ export class SyncController {
    */
   async requestGroupAccess(): Promise<boolean> {
     if (!this.auth) return false;
+    // This tap may be the one that started a renewal, which already asks for both permissions.
+    if (this.renewal) {
+      await this.renewal;
+      return this.auth.hasGroupAccess();
+    }
     const granted = await this.auth.requestGroupAccess();
     // A background sync may be running; let it finish, then sync again with the groups.
     if (granted && this.status.state === 'syncing') this.schedule();
