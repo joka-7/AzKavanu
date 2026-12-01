@@ -188,6 +188,24 @@ describe('GroupsView', () => {
     expect(screen.getByText(line)).toBeTruthy();
   });
 
+  it.each([
+    ['a number with the country code', '+972 50-123-4567', 'https://wa.me/972501234567?text=', 'sms:+972501234567?body='],
+    ['no number', '', 'https://wa.me/?text=', null],
+    ['a number without the country code, which WhatsApp cannot open', '0501234567', 'https://wa.me/?text=', null],
+  ])('sends the invitation to the phone number typed in: %s', async (_name, typed, whatsappStart, smsStart) => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number (optional)' }), { target: { value: typed } });
+
+    expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain(whatsappStart);
+    const sms = screen.queryByRole('link', { name: 'Text message' })?.getAttribute('href') ?? null;
+    expect(sms === null ? null : sms.slice(0, smsStart?.length)).toBe(smsStart);
+  });
+
   it('lets the owner write a note for the group, and a member read it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);

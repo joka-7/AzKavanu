@@ -7,7 +7,7 @@ import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
 import { isNative } from '../platform/notifications';
-import { canShare, shareText } from '../platform/share';
+import { canShare, parseInvitePhone, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
@@ -456,6 +456,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const [email, setEmail] = useState('');
   /** Owner: a line added to this invitation (the email Drive sends and the links), not kept afterwards. */
   const [inviteNote, setInviteNote] = useState('');
+  /** Owner: who the invitation goes to when sent from the phone's own messaging apps; never stored. */
+  const [invitePhone, setInvitePhone] = useState('');
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -477,6 +479,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
+  const phone = parseInvitePhone(invitePhone);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
@@ -769,6 +772,11 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
             <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
           </label>
           <p className="muted small">{t.inviteNoteHelp}</p>
+          <label className="field">
+            <span>{t.invitePhone}</span>
+            <input type="tel" dir="ltr" placeholder="+972501234567" value={invitePhone} onChange={(e) => setInvitePhone(e.target.value)} />
+          </label>
+          <p className="muted small">{t.invitePhoneHelp}</p>
           {closed && (
             <form
               className="invite"
@@ -816,9 +824,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
                 {t.shareOtherApps}
               </button>
             )}
-            <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
+            <a className="session-link" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
               {t.shareWhatsapp}
             </a>
+            {phone && (
+              <a className="session-link" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
+                {t.linkSms}
+              </a>
+            )}
             <a className="session-link" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
               {t.linkEmail}
             </a>

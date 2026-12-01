@@ -125,6 +125,10 @@ accounts on the file.
 A group's plan is `meta.track`, copied from the owner's track at creation; members get their own
 track from it when they join. The owner can write their track's current schedule and link into it
 again (`updatePlan`; signed in a signed group, a plain rewrite in a schedule-only or older group).
+The owner can likewise change the group note, which is `meta.description` (at most `GROUP_NOTE_MAX`,
+300 characters) through `updateNote`; both go through one private `changeMeta`. The Invite panel's
+note and phone number are never stored: the note is appended to that invitation's text, and the
+number (`parseInvitePhone`, international form only) only builds `sms:` and `wa.me` links.
 Plans are compared by `planKey`, which leaves out the pacing (`advance`), title and colour, as
 those are each member's own: `GroupView.planDiffers` tells the owner their track has moved on,
 and a member that the group's plan differs from theirs. `applyPlan` takes the schedule and link
