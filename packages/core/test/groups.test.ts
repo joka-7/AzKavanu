@@ -364,7 +364,7 @@ describe('shared-progress groups made before entries were signed', () => {
   });
 });
 
-describe('upgrading a group made before signing', () => {
+describe('a group made before signing, whose file turns up signed', () => {
   async function withMember() {
     const g = await legacyGroup();
     const eli = await user('Eli', g.files);
@@ -373,33 +373,7 @@ describe('upgrading a group made before signing', () => {
     return { ...g, eli };
   }
 
-  it('signs the group under the owner\'s key and gives an invitation that carries it', async () => {
-    const { files, dana, groupId, fileId } = await withMember();
-    const ownerKey = await dana.groups.upgradeGroup(groupId);
-    const content = (await files.download(fileId)) as any;
-    expect(content.schemaVersion).toBe(4);
-    expect(content.records.meta.pub).toBe(ownerKey);
-    expect(dana.repo.memberships()[groupId]!.ownerKey).toBe(ownerKey);
-    expect(dana.groups.groups()[0]!.signed).toBe(true);
-  });
-
-  it('asks a member to open the owner\'s new link, then carries on in the same group, signed', async () => {
-    const { files, dana, eli, groupId, fileId } = await withMember();
-    const memberId = eli.repo.memberships()[groupId]!.memberId;
-    const ownerKey = await dana.groups.upgradeGroup(groupId);
-
-    await eli.groups.sync();
-    expect(eli.groups.groups()[0]!.failure).toBeInstanceOf(GroupUpgradedError);
-
-    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: eli.repo.memberships()[groupId]!.trackId, ownerKey });
-    expect(eli.repo.memberships()[groupId]!.memberId).toBe(memberId);
-    expect(eli.groups.groups()[0]!.error).toBeUndefined();
-    await dana.groups.sync();
-    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
-    expect(((await files.download(fileId)) as any).records[`member:${memberId}`].sig).toBeDefined();
-  });
-
-  it('cannot be faked by a member: the others are told to ask the owner, and nobody follows the forger', async () => {
+  it('is not trusted when a member signs it: nobody follows the forger', async () => {
     const { files, dana, eli, groupId, fileId } = await withMember();
     const noa = await user('Noa', files);
     await noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null });
@@ -417,10 +391,9 @@ describe('upgrading a group made before signing', () => {
     await noa.groups.sync();
     expect(noa.groups.groups()[0]!.failure).toBeInstanceOf(GroupUpgradedError);
     expect(noa.repo.memberships()[groupId]!.ownerKey).toBeUndefined();
-    // The owner's app is not fooled either, and its own upgrade still works.
+    // The owner's app is not fooled either.
     await dana.groups.sync();
-    const ownerKey = await dana.groups.upgradeGroup(groupId);
-    await expect(noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null, ownerKey })).resolves.toBe(groupId);
+    expect(dana.repo.memberships()[groupId]!.role).toBe('owner');
   });
 
   it('is not trusted from a member on a device that has no copy of the group, the owner\'s included', async () => {
@@ -445,12 +418,6 @@ describe('upgrading a group made before signing', () => {
     expect(repo.memberships()[groupId]!.ownerKey).toBeUndefined();
   });
 
-  it('is for the owner of an unsigned shared-progress group only', async () => {
-    const { eli, groupId } = await withMember();
-    await expect(eli.groups.upgradeGroup(groupId)).rejects.toThrow(/owner/);
-    const { dana: owner, groupId: signedId } = await setup();
-    await expect(owner.groups.upgradeGroup(signedId)).rejects.toThrow(/already/);
-  });
 });
 
 describe('signed shared-progress groups', () => {

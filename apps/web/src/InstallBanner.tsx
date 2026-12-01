@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocale } from './context';
-import { APK_URL, isAndroidBrowser, isPhone, useInstallState } from './platform/install';
+import { isPhone, useInstallState } from './platform/install';
 import { prefs } from './platform/prefs';
 import { isNative } from './platform/notifications';
 
@@ -27,13 +27,6 @@ export function InstallBanner() {
         <p className="small">{t.installBannerText}</p>
         {install.kind === 'manual' && <p className="small">{t.installManual}</p>}
         {install.kind === 'unavailable' && <p className="small">{t.installMenuShort}</p>}
-        {isAndroidBrowser() && (
-          <p className="small">
-            <a href={APK_URL} rel="noopener noreferrer" download>
-              {t.apkBannerLink}
-            </a>
-          </p>
-        )}
       </div>
       <div className="actions tight">
         {install.kind === 'promptable' && (

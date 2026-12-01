@@ -264,7 +264,7 @@ AzKavanu/
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   └── WeekdayPicker.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
-│       │   ├── InstallBanner.tsx                 # On a phone without the app installed: how to install it, or the APK on Android
+│       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica

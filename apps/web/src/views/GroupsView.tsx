@@ -1,4 +1,4 @@
-import { GroupFileChangedError, GroupUpgradedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -548,15 +548,6 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       setNotice(t.planApplied);
     });
 
-  const upgrade = () =>
-    run(async () => {
-      if (!confirm(t.confirmUpgrade)) return;
-      await groups.upgradeGroup(group.id);
-      setMoreOpen(false);
-      setInviteOpen(true);
-      setNotice(t.upgraded);
-    });
-
   const loadPeople = () =>
     run(async () => {
       setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
@@ -606,7 +597,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
-        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : owner ? t.unsignedNoteOwner : t.unsignedNote}</p>}
+        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         {group.description && <p>{group.description}</p>}
       </div>
@@ -676,7 +667,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </ul>
         </div>
       )}
-      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : owner && group.failure instanceof GroupUpgradedError ? t.errGroupSignedByOther : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
+      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
@@ -795,14 +786,6 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       )}
       {owner && moreOpen && (
         <div className="invite-panel">
-          {group.mode === 'progress' && !group.signed && (
-            <>
-              <p className="muted small">{t.upgradeHint}</p>
-              <button className="session-link" disabled={busy} onClick={() => void upgrade()}>
-                {t.upgradeGroup}
-              </button>
-            </>
-          )}
           {group.signed && others.length > 0 && !group.successor && (
             <button className="session-link" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
               {t.handOver}
