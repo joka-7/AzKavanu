@@ -625,6 +625,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
         {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
+        {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         {group.description && <p>{group.description}</p>}
         {owner && noteDraft === null && (
           <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>

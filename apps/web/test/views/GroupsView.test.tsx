@@ -176,6 +176,18 @@ describe('GroupsView', () => {
     expect(decodeURIComponent(whatsapp)).toContain('We start Sunday at 7');
   });
 
+  it.each([
+    ['open to anyone with the link', { kind: 'link' } as const, 'Open to anyone with the link'],
+    ['closed to the people the owner added', { kind: 'accounts', emails: [] } as const, 'Only the people the owner added can open it'],
+  ])('tells every member who can open a group that is %s', async (_name, access, line) => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access });
+
+    await show(dana);
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
   it('lets the owner write a note for the group, and a member read it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
