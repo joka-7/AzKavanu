@@ -1,6 +1,7 @@
 import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
+import { fr, frCycleNames } from './i18n.fr';
 
-export type Locale = 'en' | 'he';
+export type Locale = 'en' | 'he' | 'fr';
 
 const en = {
   appName: 'Az Kavanu',
@@ -466,7 +467,7 @@ const en = {
   statusOffline: 'Offline',
 };
 
-type Strings = typeof en;
+export type Strings = typeof en;
 
 const he: Strings = {
   appName: 'אז קבענו',
@@ -929,7 +930,12 @@ const he: Strings = {
   statusOffline: 'לא מקוון',
 };
 
-export const strings: Record<Locale, Strings> = { en, he };
+export const strings: Record<Locale, Strings> = { en, he, fr };
+
+/** The `Intl` language tag for an interface language; anything unknown formats as English. */
+export function intlFor(locale: string): string {
+  return locale === 'he' ? 'he-IL' : locale === 'fr' ? 'fr-FR' : 'en-GB';
+}
 
 /** Display names of the established cycles. */
 export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
@@ -977,6 +983,7 @@ export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
     psalms: 'תהילים (מחזור חודשי)',
     tanyaYomi: 'תניא (יומי)',
   },
+  fr: frCycleNames,
 };
 
 export function defaultLocale(): Locale {

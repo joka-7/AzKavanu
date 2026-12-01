@@ -51,7 +51,7 @@
 "apps/web/src/views/EventPanel.tsx" = "Adds a study to the user's own calendar: details, repeat rule and alert"
 "apps/web/src/context.tsx" = "React context and hooks for the services and the local replica"
 "apps/web/src/describe.ts" = "One-line human summaries of schedules; weekday names"
-"apps/web/src/i18n.ts" = "Every user-facing string, in English and Hebrew"
+"apps/web/src/i18n.ts" = "Every user-facing string, in English and Hebrew, and the language switch"
 "apps/web/src/presets.ts" = "Catalogue of track presets shown when adding a track"
 "apps/web/src/platform/googleAuth.ts" = "AccessTokenSource contract and the browser's Google Identity Services token flow"
 "apps/web/src/platform/nativeGoogleAuth.ts" = "Android: Drive tokens from the OS through @joka-07/capacitor-auth"

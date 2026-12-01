@@ -284,7 +284,8 @@ AzKavanu/
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
-│       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew
+│       │   ├── i18n.fr.ts
+│       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
@@ -309,6 +310,7 @@ AzKavanu/
 │       │   ├── StartupError.test.tsx
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
+│       │   ├── i18n.test.ts
 │       │   ├── joinLink.test.ts
 │       │   ├── services.test.ts
 │       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…

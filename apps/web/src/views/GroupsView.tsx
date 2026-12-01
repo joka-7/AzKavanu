@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
+import { intlFor } from '../i18n';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
@@ -487,7 +488,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
   const accessWarning = group.access === 'link' && group.mode === 'progress' ? (group.signed ? t.accessNoteLinkSigned : t.accessNoteLinkEdit) : null;
-  const dayFmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'narrow' });
+  const dayFmt = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);

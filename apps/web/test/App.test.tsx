@@ -43,6 +43,21 @@ describe('App', () => {
     expect(document.documentElement.style.fontSize).toBe(expected);
   });
 
+  it.each([
+    ['en', 'ltr', 'Calendar'],
+    ['he', 'rtl', 'לוח'],
+    ['fr', 'ltr', 'Calendrier'],
+  ])('shows the %s interface in its own language and direction', async (locale, dir, calendarTab) => {
+    const services = await testServices();
+    await services.repo.setSetting('locale', locale);
+
+    renderWith(services, <App />);
+
+    expect(document.documentElement.lang).toBe(locale);
+    expect(document.documentElement.dir).toBe(dir);
+    expect(currentTab()).toBe(calendarTab);
+  });
+
   it('opens the Groups tab for an invitation link opened in a tab that already shows the app', async () => {
     renderWith(await testServices(), <App />);
     expect(currentTab()).toBe('Calendar');

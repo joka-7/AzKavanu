@@ -26,7 +26,7 @@ Implemented (architecture phases 1a and 1b):
 - Flexible timing: every day, chosen weekdays, chosen days of the month, or a number of times per week or month on whichever days you choose. Own-pace tracks advance only when a session is marked done.
 - Calendar in Hebrew or Gregorian months with per-day check-off, holidays and streaks; schedules can use days of the Hebrew month
 - Daily links: built-in Sefaria links for the fixed cycles, URL templates for everything else
-- Local-first storage in IndexedDB, installable as a PWA, English and Hebrew (RTL)
+- Local-first storage in IndexedDB, installable as a PWA, English, Hebrew (RTL) and French
 - Google Drive sync into the hidden app-data folder, with per-record merge between devices
 - Every day's study has a large check to mark it done, its links as plain links, and a ⋯ menu with an add-or-change link control (for when no link is found or you prefer your own page), a quick reminder and add-to-calendar
 - A separate page, `apps/hub`, explains the author's study apps (Shas Radar, Ot va-Ot, Helech va-Ruach, Az Kavanu, KachMispar) and links to each; the settings of Az Kavanu link to it, in Hebrew, English and French. It is plain HTML with no build; deploy it as its own Vercel project with the root directory `apps/hub`. A test checks its addresses against the ones in `packages/core/src/apps.ts`.
@@ -339,7 +339,8 @@ AzKavanu/
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
-│       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew
+│       │   ├── i18n.fr.ts
+│       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
@@ -364,6 +365,7 @@ AzKavanu/
 │       │   ├── StartupError.test.tsx
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
+│       │   ├── i18n.test.ts
 │       │   ├── joinLink.test.ts
 │       │   ├── services.test.ts
 │       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…

@@ -18,6 +18,7 @@ import {
 import { useMemo, useState } from 'react';
 import { downloadCalendarFile } from '../calendarFile';
 import { useLocale, useRepo, useServices } from '../context';
+import { intlFor } from '../i18n';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 import { WeekdayPicker } from './WeekdayPicker';
@@ -71,7 +72,7 @@ interface MonthModel {
 
 /** The month containing `anchor`, in either calendar, as whole weeks starting on Sunday. */
 function monthModel(anchor: ISODate, hebrew: boolean, locale: string): MonthModel {
-  const intl = locale === 'he' ? 'he-IL' : 'en-GB';
+  const intl = intlFor(locale);
   let first: ISODate;
   let last: ISODate;
   let title: string;
@@ -148,7 +149,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   const tracks = repo.tracks();
   const trackById = useMemo(() => new Map(tracks.map((x) => [x.id, x])), [tracks]);
   const month = useMemo(() => monthModel(anchor, hebrew, locale), [anchor, hebrew, locale]);
-  const intlLocale = locale === 'he' ? 'he-IL' : 'en-GB';
+  const intlLocale = intlFor(locale);
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(intlLocale, { weekday: 'short' }).format(new Date(2026, 10, 1 + i)),
   );

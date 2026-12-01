@@ -30,6 +30,19 @@ async function chooseFile(text: string) {
 describe('SettingsView', () => {
   afterEach(cleanup);
 
+  it.each([
+    ['English', 'en'],
+    ['עברית', 'he'],
+    ['Français', 'fr'],
+  ])('switches the interface to %s', async (label, locale) => {
+    const services = await testServices();
+    renderWith(services, <SettingsView />);
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
+
+    expect(services.repo.setting('locale', 'none')).toBe(locale);
+  });
+
   it('lets the person make all text larger, and remembers the choice', async () => {
     const services = await testServices();
     renderWith(services, <SettingsView />);

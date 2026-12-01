@@ -20,7 +20,7 @@ to open, see [`STRUCTURE.md`](STRUCTURE.md); for per-module contracts, see [`LLD
 - Optional sync between the user's devices through their Google Drive.
 - Study groups: one shared Drive file per group, invitations by email, a seven-day view of
   each member's progress.
-- English and Hebrew (right-to-left).
+- English and Hebrew (right-to-left), and French (`i18n.fr.ts`, written but not yet reviewed by a native speaker; on a French device it is the default, and its dates and months follow French formats, while the Hebrew calendar's month and holiday names stay in English).
 
 **Non-functional**
 
