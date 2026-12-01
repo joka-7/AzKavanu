@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>אפליקציות ללימוד ועיון — joka-7</title>
+  <meta name="description" content="חמש אפליקציות ללימוד ועיון בספרים ובנתונים: ש״ס, תנ״ך, הלכה ומחשבה, מעקב לימוד וחיפוש שמות. הכול נשמר במכשיר שלך.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b3a55'/%3E%3Cpath d='M9 22V10h5a4 4 0 0 1 0 8h-5M17 22l6-12' fill='none' stroke='%23fffdf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <h1 data-i18n="title">אפליקציות ללימוד ועיון</h1>
+      <div class="lang" id="lang" role="group" aria-label="Language / שפה / Langue">
+        <button type="button" data-lang="he" lang="he">עברית</button>
+        <button type="button" data-lang="en" lang="en">English</button>
+        <button type="button" data-lang="fr" lang="fr">Français</button>
+      </div>
+    </div>
+    <p class="wrap lead" data-i18n="lead">כמה אפליקציות קטנות ללימוד ועיון בספרים ובנתונים, שנבנו כדי לעבוד יחד. כל אחת עומדת בפני עצמה, ואפשר לעבור מאחת לשנייה בלחיצה.</p>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="apps-title">
+      <h2 id="apps-title" data-i18n="appsTitle">האפליקציות</h2>
+      <ul class="cards" id="cards"></ul>
+    </section>
+
+    <section aria-labelledby="how-title">
+      <h2 id="how-title" data-i18n="howTitle">איך זה עובד</h2>
+      <ul class="points" id="points"></ul>
+    </section>
+
+    <section aria-labelledby="install-title">
+      <h2 id="install-title" data-i18n="installTitle">התקנה בטלפון</h2>
+      <p data-i18n="installBody">כל האפליקציות נפתחות בדפדפן, ואפשר להתקין אותן על מסך הבית: ב-Chrome באנדרואיד דרך כפתור ״התקנה״ שבהגדרות של האפליקציה, ובאייפון דרך כפתור השיתוף ובחירה ב״הוסף למסך הבית״.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p data-i18n="builtBy">נבנה על ידי joka-7</p>
+    <p class="foot-links">
+      <a href="https://github.com/joka-7" rel="noopener noreferrer" target="_blank">GitHub</a>
+      <a href="https://jk-dev-7.vercel.app" rel="noopener noreferrer" target="_blank" data-i18n="site">אתר</a>
+      <a href="mailto:joka.dev.7@gmail.com" data-i18n="email">אימייל</a>
+    </p>
+  </footer>
+
+  <script type="module" src="hub.js"></script>
+</body>
+</html>
