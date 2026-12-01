@@ -227,13 +227,13 @@ export class GroupFileChangedError extends Error {
 }
 
 /**
- * A group this device knew as unsigned now carries a signature, and this device has no owner key
- * to check it against. Only the owner's new invitation, which carries their key, can say the
- * upgrade is theirs; until it is opened the group is left as it was.
+ * A group joined while it was unsigned now carries a signature, and this device has no owner key
+ * to check it against: anyone with the file could have signed it. Only an invitation that carries
+ * the owner's key can vouch for it; until one is opened the group is left as it was.
  */
 export class GroupUpgradedError extends Error {
   constructor() {
-    super('The owner signed this group; open their new invitation link to keep taking part');
+    super('This group file is now signed by someone this device cannot check; open an invitation from the owner');
   }
 }
 
@@ -852,42 +852,6 @@ export class GroupManager {
       return { ...rest, pub: offer.pub, chain: [...chain, { pub: offer.pub, sig: offer.link }] };
     }
     return null;
-  }
-
-  /**
-   * Owner of a shared-progress group made before signing: sign it under my key, from this device's
-   * copy. Members' unsigned sections are left out; each member's app signs theirs once they open
-   * the new invitation, which carries the returned owner key. In a limited group they then wait for
-   * my approval, as anyone does.
-   */
-  async upgradeGroup(groupId: string): Promise<string> {
-    const m = this.repo.memberships()[groupId];
-    if (!m || m.left) throw new Error('Not a member of this group');
-    if (m.role !== 'owner') throw new Error('Only the owner can make the group tamper-proof');
-    const cached = this.cache.get(groupId);
-    const meta = cached?.doc.records.meta;
-    if (!cached || meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
-    if (isSigned(cached.doc)) throw new Error('This group is already signed');
-    if (meta.mode !== 'progress') throw new Error('Only a shared-progress group has entries to sign');
-    const pub = await this.signer.publicKey(m.memberId);
-    const key = memberKey(m.memberId);
-    const displayName = this.repo.setting<string>('displayName', '') || 'Member';
-    const { sig: _sig, ...unsigned } = meta;
-    const records: Record<string, GroupRecord> = {
-      meta: await this.signRecord(groupId, 'meta', m.memberId, {
-        ...unsigned,
-        pub,
-        ...(meta.maxMembers !== undefined ? { admitted: { [key]: pub } } : {}),
-        hlc: this.repo.clock.tick(),
-      }),
-      [key]: await this.signRecord(groupId, key, m.memberId, { ...this.projection(displayName, m.trackId, groupId), pub }),
-    };
-    const doc = parseGroupDoc({ schemaVersion: GROUP_SCHEMA_VERSION, records });
-    const { version } = await this.files.update(m.driveFileId, doc);
-    const { hlc: _hlc, ...fields } = m;
-    await this.repo.saveMembership(groupId, { ...fields, ownerKey: pub });
-    await this.setCache(groupId, { doc, version });
-    return pub;
   }
 
   /**

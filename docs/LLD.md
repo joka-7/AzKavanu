@@ -132,13 +132,10 @@ into the member's track, keeping their pacing; `keepOwnPlan` stores the plan's k
 (`plan-kept:<group>`) so it is not offered again until it changes. Member stats and new joiners
 follow the updated plan; calendar events already added are not changed.
 
-A shared-progress group made before signing (file version 1) can be signed by its owner
-(`upgradeGroup`): the owner's app rewrites the file at version 4 from its own copy, with the group
-record and the owner's section signed under the owner's key, and returns that key for a new
-invitation link. A membership with no owner key was made while the group was unsigned; its app
-refuses a signed file (`GroupUpgradedError`), with or without a local copy of the group, rather
-than trusting the first signature it sees, since any member could have written it; opening the owner's link pins the key, and the member continues in
-the same section, now signed. A limited group then waits for the owner to approve each member again.
+A membership made while its group was unsigned (no owner key) refuses a signed file
+(`GroupUpgradedError`), with or without a local copy of the group, rather than trusting the first
+signature it sees, since any member could have written it; only an invitation carrying the owner's
+key can vouch for it.
 
 Signed groups at file version 4 add three optional fields to the owner-signed `meta` record:
 

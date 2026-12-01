@@ -41,9 +41,4 @@ describe('SettingsView', () => {
     expect(screen.getByText(message)).toBeTruthy();
     expect(services.repo.tracks()).toHaveLength(tracks);
   });
-
-  it('offers the Android app only on Android', async () => {
-    renderWith(await testServices(), <SettingsView />);
-    expect(screen.queryByText('Download the Android app (APK)')).toBeNull();
-  });
 });

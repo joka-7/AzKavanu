@@ -4,7 +4,7 @@ import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
 import { describeError } from '../errors';
 import type { Locale } from '../i18n';
-import { APK_URL, isAndroidBrowser, useInstallState } from '../platform/install';
+import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 
 interface AppLink {
@@ -241,13 +241,7 @@ export function SettingsView() {
                 {t.installApp}
               </button>
             )}
-            {isAndroidBrowser() && (
-              <a className="btn" href={APK_URL} rel="noopener noreferrer" download>
-                {t.downloadApk}
-              </a>
-            )}
           </div>
-          {isAndroidBrowser() && <p className="muted small">{t.apkHint}</p>}
         </section>
       )}
 

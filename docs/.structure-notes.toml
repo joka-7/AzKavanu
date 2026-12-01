@@ -34,7 +34,7 @@
 "apps/web/src/main.tsx" = "Entry point: creates the services and renders the app"
 "apps/web/src/services.ts" = "Composition root: local store, repository, SyncController, reminder replanning"
 "apps/web/src/platform/deviceCalendar.ts" = "Opens the phone's calendar app on a filled-in event, through the app's own Android plugin"
-"apps/web/src/InstallBanner.tsx" = "On a phone without the app installed: how to install it, or the APK on Android"
+"apps/web/src/InstallBanner.tsx" = "On a phone without the web app installed: how to install it"
 "apps/web/src/platform/prefs.ts" = "Per-device values in localStorage, held in memory when the browser blocks it"
 "apps/web/src/StartupError.tsx" = "Shown instead of the app when it cannot start: retry, save a copy, start over"
 "apps/web/src/download.ts" = "Hands the browser a file to save (exports, calendar files)"
