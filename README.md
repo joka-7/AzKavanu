@@ -317,6 +317,7 @@ AzKavanu/
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
+│       │   ├── css-custom-properties.d.ts        # Lets the style prop take --custom CSS properties without a cast
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence

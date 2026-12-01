@@ -37,6 +37,7 @@
 "apps/web/src/InstallBanner.tsx" = "On a phone without the web app installed: how to install it"
 "apps/web/src/platform/prefs.ts" = "Per-device values in localStorage, held in memory when the browser blocks it"
 "apps/web/src/StartupError.tsx" = "Shown instead of the app when it cannot start: retry, save a copy, start over"
+"apps/web/src/css-custom-properties.d.ts" = "Lets the style prop take --custom CSS properties without a cast"
 "apps/web/src/download.ts" = "Hands the browser a file to save (exports, calendar files)"
 "apps/web/src/errors.ts" = "Turns each known sync, Drive and group error into a translated sentence"
 "apps/web/src/joinLink.ts" = "Reads an invitation link's #join= hash: Drive file id and the owner's key"
