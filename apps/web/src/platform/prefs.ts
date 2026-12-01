@@ -24,6 +24,15 @@ export const prefs = {
       memory.set(key, value);
     }
   },
+  /** Whether the value is in storage and so will be there next visit; false while it lives only in memory. */
+  stored(key: string): boolean {
+    if (memory.has(key)) return false;
+    try {
+      return localStorage.getItem(key) !== null;
+    } catch {
+      return false;
+    }
+  },
   remove(key: string): void {
     memory.delete(key);
     try {

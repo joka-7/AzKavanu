@@ -261,7 +261,8 @@ A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on
 `createServices()` is the composition root (`googleRemote()` builds the Drive, group-file and group adapters): it opens the device store through
 `openLocalStore` (an in-memory store when IndexedDB cannot open, reported as
 `persistent: false` and shown as a banner), asks the browser to keep the storage once there are
-tracks (`navigator.storage.persist`), makes a per-browser device id, loads the `Repository`, wires reminder
+tracks (`navigator.storage.persist`), makes a per-browser device id (kept in `prefs`; when `localStorage` is blocked the id lives in
+memory and no `device:<id>` manifest record is written for it, since every visit would add another), loads the `Repository`, wires reminder
 replanning, and builds a `SyncController` with the token source from `createAuth` (none when no Google client ID is configured). If it throws, `main.tsx` renders `StartupError`
 instead of the app: retry, save a copy of the raw store, or delete it and start over.
 

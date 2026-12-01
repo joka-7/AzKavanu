@@ -16,10 +16,25 @@ function blockStorage() {
   });
 }
 
+function workingStorage() {
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: realStorage });
+}
+
 describe('prefs', () => {
   afterEach(() => {
-    // Restore happy-dom's own storage.
+    // Restore happy-dom's own storage, and drop what a blocked run held in memory.
     delete (window as { localStorage?: Storage }).localStorage;
+    prefs.remove('kavanu.deviceId');
+  });
+
+  it.each([
+    ['is stored', workingStorage, true],
+    ['is blocked, so it is only held in memory', blockStorage, false],
+  ])('stored() says whether a value will survive the visit: storage %s', (_name, arrange, expected) => {
+    arrange();
+    prefs.set('k', 'v');
+    expect(prefs.stored('k')).toBe(expected);
+    expect(prefs.stored('never-set')).toBe(false);
   });
 
   it('keeps a value for this visit when the browser blocks storage', () => {
@@ -48,5 +63,14 @@ describe('prefs', () => {
     const services = await createServices();
     expect(services.persistent).toBe(false);
     expect(services.repo.deviceId).toMatch(/^web_/);
+  });
+
+  it.each([
+    ['records this device in the manifest when its id is stored', workingStorage, { platform: 'web' }],
+    ['leaves no device record when the id cannot be kept, as it would add a new one every visit', blockStorage, undefined],
+  ])('createServices %s', async (_name, arrange, expected) => {
+    arrange();
+    const { repo } = await createServices();
+    expect(repo.manifestValue(`device:${repo.deviceId}`)).toEqual(expected);
   });
 });
