@@ -135,9 +135,32 @@ AzKavanu/
 │   │   │   ├── kach-mispar.png
 │   │   │   ├── ot-va-ot.png
 │   │   │   └── shas-radar.png
+│   │   ├── tour/
+│   │   │   ├── az-kavanu/
+│   │   │   │   ├── 1.webp
+│   │   │   │   ├── 2.webp
+│   │   │   │   ├── 3.webp
+│   │   │   │   └── 4.webp
+│   │   │   ├── helech-va-ruach/
+│   │   │   │   ├── 1.webp
+│   │   │   │   ├── 2.webp
+│   │   │   │   ├── 3.webp
+│   │   │   │   └── 4.webp
+│   │   │   ├── ot-va-ot/
+│   │   │   │   ├── 1.webp
+│   │   │   │   ├── 2.webp
+│   │   │   │   ├── 3.webp
+│   │   │   │   └── 4.webp
+│   │   │   └── shas-radar/
+│   │   │       ├── 1.webp
+│   │   │       ├── 2.webp
+│   │   │       ├── 3.webp
+│   │   │       └── 4.webp
 │   │   ├── hub.css                               # Styles of the apps page, light and dark
 │   │   ├── hub.js                                # The app list, its texts in Hebrew, English and French, and the language switch
 │   │   ├── index.html                            # The page of the author's study apps: what each is and a link to it, in three…
+│   │   ├── tours.d.ts
+│   │   ├── tours.js
 │   │   └── vercel.json                           # Vercel settings for the apps page (root apps/hub, no build) and its headers
 │   └── web/
 │       ├── android/                              # Capacitor Android project wrapping the web build
