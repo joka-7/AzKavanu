@@ -124,7 +124,6 @@ AzKavanu/
 │   ├── workflows/
 │   │   ├── android.yml                           # On main: build, sign with the permanent key and publish AzKavanu.apk as a…
 │   │   ├── build.yml                             # CI: typecheck, lint, test, build and end-to-end test the web app, build an…
-│   │   ├── pages.yml                             # Deploys the web build to GitHub Pages on every push to main
 │   │   └── security.yml                          # Gitleaks, npm audit, Trivy and CodeQL
 │   ├── dependabot.yml                            # Weekly updates for npm, Actions, Gradle and the .ai submodule
 │   └── pull_request_template.md                  # Summary

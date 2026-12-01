@@ -105,12 +105,12 @@ Build-time Vite variables (`apps/web/.env.example`), none of them secret:
 | `VITE_GOOGLE_CLIENT_ID` | OAuth Web client for sign-in and Drive, on the web and Android | Local-only mode: no sync, no groups |
 | `VITE_GOOGLE_API_KEY`, `VITE_GOOGLE_APP_ID` | Google Picker, for joining a group someone else created | Joining by link is unavailable |
 
-CI, the Pages deploy and the Android release read them from repository variables. Vercel
-reads its own project settings; its Root Directory must be `apps/web`, where `vercel.json`
-sets the build and the security headers (a Content-Security-Policy that allows only this site
-and Google's sign-in, Drive and Picker hosts, and forbids framing). GitHub Pages cannot send
-headers, so the Pages copy runs without them. The Android app gets no CSP either: Capacitor
-injects an inline bridge script that a policy would block.
+CI and the Android release read them from repository variables. The web app is hosted on
+Vercel only, which reads its own project settings; its Root Directory must be `apps/web`, where
+`vercel.json` sets the build and the security headers (a Content-Security-Policy that allows only
+this site and Google's sign-in, Drive and Picker hosts, and forbids framing). A static host that
+cannot send these headers, such as GitHub Pages, would serve the app without them. The Android
+app gets no CSP either: Capacitor injects an inline bridge script that a policy would block.
 
 The Android release (`.github/workflows/android.yml`) also needs the signing key as repository
 secrets: `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_B64_2` (the keystore, base64, in two
