@@ -985,4 +985,25 @@ describe('updating the group\'s plan', () => {
     const { eli, groupId } = await groupOf('progress');
     await expect(eli.groups.updatePlan(groupId)).rejects.toThrow(/owner/);
   });
+
+  it.each(['progress', 'schedule'] as const)('lets the owner of a %s group change the group note, which members then see', async (mode) => {
+    const { dana, eli, groupId } = await groupOf(mode);
+
+    await dana.groups.updateNote(groupId, '  We start Sunday at 7  ');
+    expect(dana.groups.groups()[0]!.description).toBe('We start Sunday at 7');
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.description).toBe('We start Sunday at 7');
+
+    await dana.groups.updateNote(groupId, '   ');
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.description).toBeUndefined();
+  });
+
+  it.each([
+    ['a member', 'eli', 'x', /owner/],
+    ['the owner, with a note over the limit', 'dana', 'x'.repeat(301), /300/],
+  ] as const)('refuses a group note from %s', async (_name, who, note, message) => {
+    const group = await groupOf('progress');
+    await expect(group[who].groups.updateNote(group.groupId, note)).rejects.toThrow(message);
+  });
 });

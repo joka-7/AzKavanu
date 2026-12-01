@@ -1,4 +1,4 @@
-import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -469,6 +469,8 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
   const [handOverOpen, setHandOverOpen] = useState(false);
   const [heir, setHeir] = useState('');
+  /** Owner: editing the note every member sees on the group. */
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const others = group.members.filter((x) => !x.isMe);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
@@ -552,6 +554,13 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       setNotice(t.ownershipAccepted);
     });
 
+  const saveNote = (text: string) =>
+    run(async () => {
+      await groups.updateNote(group.id, text);
+      setNoteDraft(null);
+      setNotice(t.noteSaved);
+    });
+
   const updatePlan = () =>
     run(async () => {
       if (!confirm(t.confirmUpdatePlan)) return;
@@ -617,6 +626,27 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         {group.description && <p>{group.description}</p>}
+        {owner && noteDraft === null && (
+          <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>
+            {t.editGroupNote}
+          </button>
+        )}
+        {owner && noteDraft !== null && (
+          <>
+            <label className="field">
+              <span>{t.groupNote}</span>
+              <textarea rows={2} maxLength={GROUP_NOTE_MAX} value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
+            </label>
+            <div className="actions tight">
+              <button className="btn primary" disabled={busy} onClick={() => void saveNote(noteDraft)}>
+                {t.saveNote}
+              </button>
+              <button className="btn" onClick={() => setNoteDraft(null)}>
+                {t.cancel}
+              </button>
+            </div>
+          </>
+        )}
       </div>
       {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
       {group.planDiffers && (

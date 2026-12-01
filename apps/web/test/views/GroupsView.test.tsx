@@ -176,6 +176,28 @@ describe('GroupsView', () => {
     expect(decodeURIComponent(whatsapp)).toContain('We start Sunday at 7');
   });
 
+  it('lets the owner write a note for the group, and a member read it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await settle();
+    expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
+    cleanup();
+
+    await eli.groups.sync();
+    await show(eli);
+    expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit group note' })).toBeNull();
+  });
+
   it('offers the owner to publish a changed track, and the member to apply it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
