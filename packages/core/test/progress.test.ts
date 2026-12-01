@@ -7,17 +7,17 @@ const sundays: Schedule = { kind: 'fixedCycle', cycle: 'dafYomi', recurrence: { 
 
 describe('trackProgress', () => {
   it('counts the streak, the last 30 days and the days still to catch up on a daily track', () => {
-    const done = ['2026-11-12', '2026-11-11', '2026-11-10', '2026-11-08'];
+    const done = ['2026-11-12', '2026-11-11', '2026-11-10', '2026-11-08', '2026-11-06'];
 
     const p = trackProgress(daily, done, TODAY, { catchUpDays: 5 });
 
     expect(p.streak).toBe(3);
-    expect(p.doneLast30).toBe(4);
+    expect(p.doneLast30).toBe(5);
     expect(p.missed).toEqual(['2026-11-07', '2026-11-09']);
   });
 
   it('counts only the days a weekly track expects, and keeps today open', () => {
-    const p = trackProgress(sundays, ['2026-11-08'], TODAY, { catchUpDays: 14 });
+    const p = trackProgress(sundays, ['2026-10-25', '2026-11-08'], TODAY, { catchUpDays: 14 });
 
     expect(p.streak).toBe(1);
     expect(p.missed).toEqual(['2026-11-01']);
@@ -37,10 +37,43 @@ describe('trackProgress', () => {
   });
 
   it('marks days the track does not expect as off, and a day done anyway as done', () => {
-    const p = trackProgress(sundays, ['2026-11-10'], TODAY, { weeks: 1 });
+    const p = trackProgress(sundays, ['2026-10-25', '2026-11-10'], TODAY, { weeks: 1 });
 
     expect(p.days.find((d) => d.date === '2026-11-10')?.state).toBe('done');
     expect(p.days.find((d) => d.date === '2026-11-09')?.state).toBe('off');
     expect(p.missed).toEqual(['2026-11-01', '2026-11-08']);
+  });
+
+  it('counts nothing as missed before the first day done, so a new track starts clean', () => {
+    expect(trackProgress(daily, [], TODAY).missed).toEqual([]);
+    const p = trackProgress(daily, ['2026-11-09'], TODAY, { catchUpDays: 14 });
+    expect(p.missed).toEqual(['2026-11-10', '2026-11-11']);
+    expect(p.days.filter((d) => d.state === 'missed').map((d) => d.date)).toEqual(['2026-11-10', '2026-11-11']);
+  });
+
+  it('counts missed days from a sequential track\'s start date, even before anything is done', () => {
+    const sequential: Schedule = {
+      kind: 'sequential',
+      startDate: '2026-11-09',
+      curriculum: 'custom',
+      unitLabel: 'chapter',
+      startUnit: 1,
+      unitsPerSession: 1,
+      recurrence: { type: 'daily' },
+      advance: 'calendar',
+    };
+    expect(trackProgress(sequential, [], TODAY).missed).toEqual(['2026-11-09', '2026-11-10', '2026-11-11']);
+  });
+
+  it('does not call a day missed when the track offers no session that day, as after a finished curriculum', () => {
+    const p = trackProgress(daily, ['2026-11-05'], TODAY, { hasSession: (date) => date <= '2026-11-07' });
+    expect(p.missed).toEqual(['2026-11-06', '2026-11-07']);
+  });
+
+  it('counts the days in a row for a flexible track, and never calls a day missed', () => {
+    const flexible: Schedule = { kind: 'fixedCycle', cycle: 'dafYomi', recurrence: { type: 'flexible', times: 3, per: 'week' } };
+    const p = trackProgress(flexible, ['2026-11-12', '2026-11-11', '2026-11-09'], TODAY);
+    expect(p.streak).toBe(2);
+    expect(p.missed).toEqual([]);
   });
 });

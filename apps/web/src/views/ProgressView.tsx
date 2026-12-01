@@ -1,4 +1,5 @@
 import { toISODate, trackProgress, type ISODate, type StudyTrack } from '@kavanu/core';
+import { useEffect, useRef } from 'react';
 import { useLocale, useRepo } from '../context';
 
 const dayLabel = (date: ISODate, locale: string) =>
@@ -6,11 +7,27 @@ const dayLabel = (date: ISODate, locale: string) =>
     new Date(`${date}T12:00:00`),
   );
 
+/** A year of days, one cell each. It opens scrolled to today, which is at the end. */
+function Heatmap({ days, firstWeekday, label }: { days: readonly { date: ISODate; state: string }[]; firstWeekday: number; label: string }) {
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (grid.current) grid.current.scrollLeft = grid.current.scrollWidth;
+  }, []);
+  return (
+    <div ref={grid} className="heatmap" role="img" aria-label={label}>
+      {days.map((d, i) => (
+        <span key={d.date} className={`hm hm-${d.state}`} title={d.date} style={i === 0 ? { gridRow: firstWeekday + 1 } : undefined} />
+      ))}
+    </div>
+  );
+}
+
 function TrackProgressCard({ track, today }: { track: StudyTrack; today: ISODate }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
-  const progress = trackProgress(track.schedule, repo.doneDates(track.id), today);
+  const progress = trackProgress(track.schedule, repo.doneDates(track.id), today, { hasSession: (date) => repo.session(track, date) !== null });
   const doneDays = progress.days.filter((d) => d.state === 'done').length;
+  const missedDays = progress.days.filter((d) => d.state === 'missed').length;
   // The grid fills a column at a time, so the first day is pushed down to its weekday's row.
   const firstWeekday = new Date(`${progress.days[0]?.date ?? today}T12:00:00`).getDay();
 
@@ -20,11 +37,8 @@ function TrackProgressCard({ track, today }: { track: StudyTrack; today: ISODate
       <p className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </p>
-      <div className="heatmap" role="img" aria-label={t.heatmapLabel(track.title, doneDays)}>
-        {progress.days.map((d, i) => (
-          <span key={d.date} className={`hm hm-${d.state}`} title={d.date} style={i === 0 ? { gridRow: firstWeekday + 1 } : undefined} />
-        ))}
-      </div>
+      <Heatmap days={progress.days} firstWeekday={firstWeekday} label={t.heatmapLabel(track.title, doneDays, missedDays)} />
+      <p className="muted small">{t.heatmapLegend}</p>
       <h3 className="section-label">{t.catchUp}</h3>
       {progress.missed.length === 0 ? (
         <p className="muted small">{t.catchUpNone}</p>

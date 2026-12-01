@@ -17,17 +17,29 @@ export interface TrackProgress {
 
 const STREAK_LOOKBACK_DAYS = 400;
 
-/** How a track has gone, from its schedule and the days marked done. Pure: `today` is passed in. */
+/** The first day the track can have been missed: its start date, or else the first day marked done. */
+function trackingSince(schedule: Schedule, doneDates: readonly ISODate[], today: ISODate): ISODate {
+  const firstDone = doneDates.reduce<ISODate | undefined>((first, date) => (first === undefined || date < first ? date : first), undefined);
+  const start = schedule.kind === 'fixedCycle' ? undefined : schedule.startDate;
+  return [firstDone, start].filter((d): d is ISODate => d !== undefined).sort()[0] ?? today;
+}
+
+/**
+ * How a track has gone, from its schedule and the days marked done. Pure: `today` is passed in.
+ * Nothing counts as missed before the track was in use, and `hasSession` (default: every day has one)
+ * lets the caller say that a day offers nothing to study, as after a finished curriculum.
+ */
 export function trackProgress(
   schedule: Schedule,
   doneDates: readonly ISODate[],
   today: ISODate,
-  { weeks = 53, catchUpDays = 14 }: { weeks?: number; catchUpDays?: number } = {},
+  { weeks = 53, catchUpDays = 14, hasSession = () => true }: { weeks?: number; catchUpDays?: number; hasSession?: (date: ISODate) => boolean } = {},
 ): TrackProgress {
   const done = new Set(doneDates);
+  const since = trackingSince(schedule, doneDates, today);
   const stateOf = (date: ISODate): DayState => {
     if (done.has(date)) return 'done';
-    if (occurrence(schedule, date) !== 'fixed') return 'off';
+    if (date < since || occurrence(schedule, date) !== 'fixed' || !hasSession(date)) return 'off';
     return date === today ? 'due' : 'missed';
   };
 

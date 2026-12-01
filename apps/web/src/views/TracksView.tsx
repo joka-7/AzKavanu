@@ -242,7 +242,7 @@ export function TracksView() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mergeError, setMergeError] = useState<string | null>(null);
-  /** The track just deleted, until the person does something else: one tap brings it back. */
+  /** The track just deleted, until the person deletes another or leaves this screen: one tap brings it back. */
   const [undoable, setUndoable] = useState<{ id: string; title: string } | null>(null);
   const todayIso = toISODate(new Date());
   const duplicateCount = findDuplicateTracks(repo).reduce((n, set) => n + set.extras.length, 0);
