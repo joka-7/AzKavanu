@@ -11,8 +11,8 @@ const APPS = [
 
 const STRINGS = {
   he: {
-    title: 'אפליקציות ללימוד',
-    lead: 'כמה אפליקציות קטנות ללימוד תורה, שנבנו כדי לעבוד יחד. כל אחת עומדת בפני עצמה, ואפשר לעבור מאחת לשנייה בלחיצה.',
+    title: 'אפליקציות ללימוד ועיון',
+    lead: 'כמה אפליקציות קטנות ללימוד ועיון בספרים ובנתונים, שנבנו כדי לעבוד יחד. כל אחת עומדת בפני עצמה, ואפשר לעבור מאחת לשנייה בלחיצה.',
     appsTitle: 'האפליקציות',
     howTitle: 'איך זה עובד',
     installTitle: 'התקנה בטלפון',
@@ -36,8 +36,8 @@ const STRINGS = {
     },
   },
   en: {
-    title: 'Study apps',
-    lead: 'A few small apps for Torah study, built to work together. Each stands on its own, and you can move from one to another with a tap.',
+    title: 'Study and reference apps',
+    lead: 'A few small apps for studying and consulting books and data, built to work together. Each stands on its own, and you can move from one to another with a tap.',
     appsTitle: 'The apps',
     howTitle: 'How it works',
     installTitle: 'Installing on a phone',
@@ -61,8 +61,8 @@ const STRINGS = {
     },
   },
   fr: {
-    title: 'Applications d’étude',
-    lead: 'Quelques petites applications pour l’étude de la Torah, conçues pour fonctionner ensemble. Chacune est autonome, et on passe de l’une à l’autre d’un geste.',
+    title: 'Applications d’étude et de consultation',
+    lead: 'Quelques petites applications pour étudier et consulter des livres et des données, conçues pour fonctionner ensemble. Chacune est autonome, et on passe de l’une à l’autre d’un geste.',
     appsTitle: 'Les applications',
     howTitle: 'Comment ça marche',
     installTitle: 'Installer sur un téléphone',
