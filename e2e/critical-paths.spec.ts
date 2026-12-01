@@ -74,3 +74,11 @@ test('switching to Hebrew lays the app out right to left', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
 });
+
+test('the progress page of a track does not scroll sideways', async ({ page }) => {
+  await addTrack(page, 'Psalms');
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Psalms' })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
