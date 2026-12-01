@@ -800,6 +800,7 @@ export function TracksView() {
                     </span>
                   )}
                   {times && <span className="chip">{t.reminderChip(times)}</span>}
+                  {tr.notes && <span className="muted small">{tr.notes}</span>}
                 </div>
                 <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(toDraft(tr))}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

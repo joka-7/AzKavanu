@@ -22,6 +22,9 @@ const publicKey = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
+/** The longest group note (the group's `description`). */
+export const GROUP_NOTE_MAX = 300;
+
 export const recurrenceSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('daily') }),
   z.object({ type: z.literal('weekly'), daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1) }),
@@ -169,7 +172,7 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     kind: z.literal('meta'),
     id: z.string().min(1),
     name: z.string().min(1).max(80),
-    description: z.string().max(300).optional(),
+    description: z.string().max(GROUP_NOTE_MAX).optional(),
     /** Chosen by the owner; clients refuse to join a full group. */
     maxMembers: z.number().int().min(2).max(100).optional(),
     track: trackTemplateSchema,

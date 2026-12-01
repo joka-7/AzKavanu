@@ -2,6 +2,7 @@
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
 import { renderWith, testServices } from '../services';
@@ -37,9 +38,11 @@ async function person(name: string, files: MemoryGroupFiles) {
   return { repo, store, groups };
 }
 
-async function show(p: Awaited<ReturnType<typeof person>>) {
+async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles) {
   const sync = new ConnectedSync(p.repo, p.store, null);
   sync.groups = p.groups;
+  // The panel shares and lists people through the Google adapter; the in-memory files stand in for it.
+  if (files) sync.groupFiles = Object.assign(files, { peopleWithAccess: async () => [] }) as unknown as GoogleGroupFiles;
   renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
 }
 
@@ -154,6 +157,92 @@ describe('GroupsView', () => {
     expect(screen.getByText(explanation, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Google account email' }) !== null).toBe(asksForEmail);
     expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeTruthy();
+  });
+
+  it('sends the organizer\'s note with the invitation: in the email Drive sends and in the links to share', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'accounts', emails: [] } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'We start Sunday at 7' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Google account email' }), { target: { value: 'eli@example.org' } });
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Google account email' }).closest('form')!);
+    await settle();
+
+    expect(files.shares.map((x) => x.message)).toEqual([expect.stringContaining('We start Sunday at 7')]);
+    const whatsapp = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(whatsapp)).toContain('We start Sunday at 7');
+  });
+
+  it.each([
+    ['open to anyone with the link', { kind: 'link' } as const, 'Open to anyone with the link'],
+    ['closed to the people the owner added', { kind: 'accounts', emails: [] } as const, 'Only the people the owner added can open it'],
+  ])('tells every member who can open a group that is %s', async (_name, access, line) => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access });
+
+    await show(dana);
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it.each([
+    ['a number with the country code', '+972 50-123-4567', 'https://wa.me/972501234567?text=', 'sms:+972501234567?body='],
+    ['no number', '', 'https://wa.me/?text=', null],
+    ['a number without the country code, which WhatsApp cannot open', '0501234567', 'https://wa.me/?text=', null],
+  ])('sends the invitation to the phone number typed in: %s', async (_name, typed, whatsappStart, smsStart) => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number (optional)' }), { target: { value: typed } });
+
+    expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain(whatsappStart);
+    const sms = screen.queryByRole('link', { name: 'Text message' })?.getAttribute('href') ?? null;
+    expect(sms === null ? null : sms.slice(0, smsStart?.length)).toBe(smsStart);
+  });
+
+  it('starts each Invite panel with no note or phone number left from the last one', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    toggle();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Hi Eli' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number (optional)' }), { target: { value: '+972501234567' } });
+    toggle();
+    toggle();
+
+    expect(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' })).toHaveProperty('value', '');
+    expect(screen.getByRole('textbox', { name: 'Phone number (optional)' })).toHaveProperty('value', '');
+  });
+
+  it('lets the owner write a note for the group, and a member read it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await settle();
+    expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
+    cleanup();
+
+    await eli.groups.sync();
+    await show(eli);
+    expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit group note' })).toBeNull();
   });
 
   it('offers the owner to publish a changed track, and the member to apply it', async () => {

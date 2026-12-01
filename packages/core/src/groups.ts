@@ -2,6 +2,7 @@ import { mergeDocs, type RecordDoc } from './crdt';
 import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
 import {
+  GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
@@ -378,18 +379,34 @@ export class GroupManager {
     if (m.role !== 'owner') throw new Error('Only the owner can change the group\'s plan');
     const track = this.repo.track(m.trackId);
     if (!track) throw new Error('Track not found');
-    const plan = (meta: GroupMeta): GroupMeta => ({ ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } });
+    await this.changeMeta(groupId, m, (meta) => ({ ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } }));
+  }
+
+  /** Owner: set the note every member sees on the group, or clear it with empty text. */
+  async updateNote(groupId: string, text: string): Promise<void> {
+    const note = text.trim();
+    if (note.length > GROUP_NOTE_MAX) throw new Error(`A group note is at most ${GROUP_NOTE_MAX} characters`);
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    if (m.role !== 'owner') throw new Error('Only the owner can change the group\'s note');
+    await this.changeMeta(groupId, m, ({ description: _old, ...rest }) => (note ? { ...rest, description: note } : rest));
+  }
+
+  /** Owner: write a changed group record, signed when the group is, so members are offered the change. */
+  private async changeMeta(groupId: string, m: Membership, change: (meta: GroupMeta) => GroupMeta): Promise<void> {
+    // With no saved copy, whether the file is signed is only known once it has been fetched.
+    if (!this.cache.get(groupId)?.doc) await this.syncGroup(groupId, m);
     const cachedDoc = this.cache.get(groupId)?.doc;
     if (cachedDoc && isSigned(cachedDoc)) {
       const { m: owner, doc, meta } = await this.owned(groupId);
-      return this.writeMeta(groupId, owner, doc, plan(meta));
+      return this.writeMeta(groupId, owner, doc, change(meta));
     }
     // An unsigned file: schedule-only groups (members may only read it) and groups made before signing.
     await this.syncGroup(groupId, m);
     const doc = this.cache.get(groupId)?.doc;
     const meta = doc?.records.meta;
     if (!doc || meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
-    const updated = parseGroupDoc({ ...doc, records: { ...doc.records, meta: { ...plan(meta), hlc: this.repo.clock.tick() } } });
+    const updated = parseGroupDoc({ ...doc, records: { ...doc.records, meta: { ...change(meta), hlc: this.repo.clock.tick() } } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }

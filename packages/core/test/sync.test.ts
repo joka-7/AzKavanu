@@ -19,6 +19,24 @@ async function device(id: string, drive: DrivePort, now = () => Date.now()) {
 }
 
 describe('SyncEngine', () => {
+  it.each([
+    ['an entry that is not an object', { tracks: 'garbage' }],
+    ['an entry without a file id', { tracks: { version: '3' } }],
+    ['state that is not an object', 'garbage'],
+  ])('syncs normally when the saved sync state is damaged: %s', async (_name, damaged) => {
+    const drive = new MemoryDrive();
+    const phone = await device('phone', drive);
+    await phone.repo.saveTrack(trackInput);
+    await phone.engine.sync();
+    const laptop = await device('laptop', drive);
+    await laptop.store.set('meta:sync', damaged);
+
+    const report = await laptop.engine.sync();
+
+    expect(report.errors).toEqual([]);
+    expect(laptop.repo.tracks().map((t) => t.id)).toEqual(['t1']);
+  });
+
   it('propagates changes between devices', async () => {
     const drive = new MemoryDrive();
     const phone = await device('phone', drive);

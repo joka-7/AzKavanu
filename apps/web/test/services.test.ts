@@ -42,12 +42,14 @@ class FakeAuth implements AccessTokenSource {
     return true;
   }
   async requestGroupAccess(): Promise<boolean> {
+    await this.renew();
     return true;
   }
 }
 
-async function controller(auth: FakeAuth) {
+async function controller(auth: FakeAuth, seed: (store: MemoryStore) => Promise<void> = async () => {}) {
   const store = new MemoryStore();
+  await seed(store);
   const repo = new Repository(store, 'test');
   await repo.load();
   // Drive in memory: these tests are about when the app asks Google, not about Drive itself.
@@ -64,6 +66,24 @@ async function controller(auth: FakeAuth) {
 
 const tap = () => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe('SyncController.syncNow', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    ['a number', 42],
+    ['an object', { id: 'me' }],
+  ])('treats a saved account that is %s as none, instead of reporting another account', async (_name, saved) => {
+    const auth = new FakeAuth(['grant']);
+    await auth.renew();
+    const sync = await controller(auth, (store) => store.set('meta:account', saved));
+
+    await sync.syncNow();
+
+    expect(sync.getStatus().state).toBe('synced');
+  });
+});
 
 describe('SyncController.renewOnGesture', () => {
   beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
@@ -155,6 +175,23 @@ describe('SyncController.renewOnGesture', () => {
   it('renewed() does not wait when no renewal is running', async () => {
     const sync = await controller(new FakeAuth([]));
     await expect(sync.renewed()).resolves.toBeUndefined();
+  });
+
+  it('opens one window when the tap lands on the button that asks for group access', async () => {
+    const auth = new FakeAuth(['grant', 'grant']);
+    auth.windowMs = 10;
+    const sync = await controller(auth);
+    await sync.syncNow();
+    let granted: boolean | undefined;
+    const button = document.createElement('button');
+    button.addEventListener('click', () => void sync.requestGroupAccess().then((g) => (granted = g)));
+    document.body.append(button);
+
+    button.click();
+    await settle();
+
+    expect(auth.interactive).toBe(1);
+    expect(granted).toBe(true);
   });
 
   it('stays disconnected when Disconnect is the tap that started a renewal', async () => {

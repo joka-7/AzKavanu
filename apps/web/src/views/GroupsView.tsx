@@ -1,4 +1,4 @@
-import { GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -7,7 +7,7 @@ import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
 import { isNative } from '../platform/notifications';
-import { canShare, shareText } from '../platform/share';
+import { canShare, parseInvitePhone, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
@@ -159,6 +159,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
     setAccess(m === 'progress' ? 'accounts' : 'link');
   };
   const [emailsText, setEmailsText] = useState('');
+  const [inviteNote, setInviteNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -192,7 +193,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         trackId,
         description,
         mode,
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey)),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
@@ -285,6 +286,15 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
             value={emailsText}
             onChange={(e) => setEmailsText(e.target.value)}
           />
+        )}
+        {mode === 'schedule' && access === 'accounts' && (
+          <>
+            <label className="field">
+              <span>{t.inviteNoteLabel}</span>
+              <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
+            </label>
+            <p className="muted small">{t.inviteNoteHelp}</p>
+          </>
         )}
       </fieldset>
       {error && <p className="error">{error}</p>}
@@ -444,6 +454,10 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
   const [email, setEmail] = useState('');
+  /** Owner: a line added to the invitations sent while the Invite panel is open; cleared when it closes. */
+  const [inviteNote, setInviteNote] = useState('');
+  /** Owner: who the invitation goes to when sent from the phone's own messaging apps; never stored, cleared when the panel closes. */
+  const [invitePhone, setInvitePhone] = useState('');
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -457,12 +471,15 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
   const [handOverOpen, setHandOverOpen] = useState(false);
   const [heir, setHeir] = useState('');
+  /** Owner: editing the note every member sees on the group. */
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const others = group.members.filter((x) => !x.isMe);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
-  const inviteText = t.inviteMessage(group.name, link);
+  const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
+  const phone = parseInvitePhone(invitePhone);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
@@ -494,6 +511,10 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const toggleInvite = () => {
     const opening = !inviteOpen;
     setInviteOpen(opening);
+    if (!opening) {
+      setInviteNote('');
+      setInvitePhone('');
+    }
     setMoreOpen(false);
     if (opening && closed) void loadPeople();
   };
@@ -538,6 +559,13 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
     run(async () => {
       await groups.acceptOwnership(group.id);
       setNotice(t.ownershipAccepted);
+    });
+
+  const saveNote = (text: string) =>
+    run(async () => {
+      await groups.updateNote(group.id, text);
+      setNoteDraft(null);
+      setNotice(t.noteSaved);
     });
 
   const updatePlan = () =>
@@ -604,7 +632,29 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
         {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
+        {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         {group.description && <p>{group.description}</p>}
+        {owner && noteDraft === null && (
+          <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>
+            {t.editGroupNote}
+          </button>
+        )}
+        {owner && noteDraft !== null && (
+          <>
+            <label className="field">
+              <span>{t.groupNote}</span>
+              <textarea rows={2} maxLength={GROUP_NOTE_MAX} value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
+            </label>
+            <div className="actions tight">
+              <button className="btn primary" disabled={busy} onClick={() => void saveNote(noteDraft)}>
+                {t.saveNote}
+              </button>
+              <button className="btn" onClick={() => setNoteDraft(null)}>
+                {t.cancel}
+              </button>
+            </div>
+          </>
+        )}
       </div>
       {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
       {group.planDiffers && (
@@ -721,6 +771,16 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       {owner && inviteOpen && (
         <div className="invite-panel">
           <p className="muted small">{closed ? t.inviteClosedSteps : t.inviteOpenLink}</p>
+          <label className="field">
+            <span>{t.inviteNoteLabel}</span>
+            <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
+          </label>
+          <p className="muted small">{t.inviteNoteHelp}</p>
+          <label className="field">
+            <span>{t.invitePhone}</span>
+            <input type="tel" dir="ltr" placeholder="+972501234567" value={invitePhone} onChange={(e) => setInvitePhone(e.target.value)} />
+          </label>
+          <p className="muted small">{t.invitePhoneHelp}</p>
           {closed && (
             <form
               className="invite"
@@ -768,9 +828,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
                 {t.shareOtherApps}
               </button>
             )}
-            <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
+            <a className="session-link" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
               {t.shareWhatsapp}
             </a>
+            {phone && (
+              <a className="session-link" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
+                {t.linkSms}
+              </a>
+            )}
             <a className="session-link" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
               {t.linkEmail}
             </a>

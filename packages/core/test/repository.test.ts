@@ -65,3 +65,17 @@ describe('Repository.setSessionLink', () => {
     expect(r.progress(track.id, '2026-11-11')?.link).toBe('https://example.org/ok');
   });
 });
+
+describe('Repository.load', () => {
+  it.each([
+    ['a list of names', ['tracks', 7], true],
+    ['something that is not a list', 'tracks', false],
+  ])('reads the saved list of documents to upload from %s', async (_name, saved, dirty) => {
+    const store = new MemoryStore();
+    await store.set('meta:dirty', saved);
+    const r = new Repository(store, 'phone');
+    await r.load();
+    expect(r.isDirty('tracks')).toBe(dirty);
+    expect(r.isDirty('t')).toBe(false);
+  });
+});

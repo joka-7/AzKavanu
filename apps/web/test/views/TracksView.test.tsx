@@ -31,6 +31,15 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
+  it('shows a track\'s note on its card in the list', async () => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes (optional)' }), { target: { value: 'One chapter before work' } });
+    await submit();
+    expect(repo.tracks()[0]!.notes).toBe('One chapter before work');
+    expect(screen.getByText('One chapter before work')).toBeTruthy();
+  });
+
   it('saves a track with a title and lists it', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });

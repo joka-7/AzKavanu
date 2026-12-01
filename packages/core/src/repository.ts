@@ -66,7 +66,9 @@ export class Repository {
         console.warn(`Ignoring unreadable local document ${name}`, err);
       }
     }
-    this.dirty = new Set((await this.store.get<string[]>(DIRTY_KEY)) ?? []);
+    // Entries that are not names are dropped: the next sync still compares every document with Drive.
+    const saved: unknown = await this.store.get(DIRTY_KEY);
+    this.dirty = new Set(Array.isArray(saved) ? saved.filter((name): name is string => typeof name === 'string') : []);
     this.emit();
   }
 
