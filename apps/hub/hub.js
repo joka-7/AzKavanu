@@ -6,7 +6,7 @@ const APPS = [
   { id: 'otVaOt', url: 'https://ot-va-ot.vercel.app', color: '#1f6f5c', icon: 'icons/ot-va-ot.png' },
   { id: 'helechVaRuach', url: 'https://helech-va-ruach.vercel.app', color: '#9a4a1f', icon: 'icons/helech-va-ruach.png' },
   { id: 'azKavanu', url: 'https://kavanu-yahad.vercel.app', color: '#27408b', icon: 'icons/az-kavanu.png' },
-  { id: 'kachMispar', url: 'https://kach-mispar.vercel.app/', color: '#5b3a78' },
+  { id: 'kachMispar', url: 'https://kach-mispar.vercel.app/', color: '#0b2a4a', icon: 'icons/kach-mispar.png' },
 ];
 
 const STRINGS = {
