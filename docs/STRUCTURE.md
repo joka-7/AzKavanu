@@ -369,7 +369,8 @@ AzKavanu/
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
 │       │   ├── signing.ts
-│       │   └── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
+│       │   ├── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
+│       │   └── weekly.ts
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
 │       │   ├── dedupe.test.ts
@@ -378,7 +379,8 @@ AzKavanu/
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── signing.test.ts
-│       │   └── sync.test.ts
+│       │   ├── sync.test.ts
+│       │   └── weekly.test.ts
 │       ├── package.json
 │       └── tsconfig.json
 ├── scripts/

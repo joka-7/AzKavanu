@@ -253,6 +253,13 @@ that copy back to the existing file; `recreate` creates a new file with the same
 moves the membership to it and reapplies link access, and the owner then sends members the new link
 (a member opening it keeps their section, as joining again keeps the membership).
 
+## Weekly summary (`weekly.ts`)
+
+`weeklySummary(members)` counts, from each `MemberView.lastDays`, the days a member studied in the last
+week, and their sum. The rows keep the members' own order: counts, not a ranking. The Groups screen shows
+it on shared-progress groups only (a schedule-only group shares nothing about members) and offers it as text
+through the share sheet, WhatsApp or email. Nothing new is stored or written to Drive.
+
 ## Duplicate tracks (`dedupe.ts`)
 
 Track ids are random, so the same study created on two devices before they sync merges as two tracks.
