@@ -37,7 +37,7 @@ const STRINGS = {
     apps: {
       shasRadar: ['ש״ס רדאר', 'חיפוש ולימוד בכל הש״ס והמשנה: מילים וביטויים עם הקשר מתכוונן, קריאת הדף עם רש״י ותוספות, ולוח הדף היומי.'],
       otVaOt: ['אות ואות', 'חיפוש ולימוד בתנ״ך: פסוקים לפי שם או ביטוי, פרשת השבוע עם תרגום ופרשנים.'],
-      helechVaRuach: ['הלך ורוח', 'חיפוש ולימוד בספרי הלכה, מוסר, חסידות ומחשבת ישראל: מאות ספרים, פרשנויות מתחת לכל סעיף, ולוחות הלימוד היומי (רמב״ם, קיצור שולחן ערוך, משנה ברורה ועוד).'],
+      helechVaRuach: ['הלך ורוח', 'חיפוש ולימוד בספרי הלכה, מוסר, חסידות ומחשבת ישראל: מאות ספרים שאפשר לדפדף בהם לפי תקופה או מחבר, פרשנויות מתחת לכל סעיף, ולוחות הלימוד היומי (רמב״ם, קיצור שולחן ערוך, משנה ברורה ועוד).'],
       azKavanu: ['אז קבענו', 'מעקב ותזמון לימוד: קובעים מה ללמוד ומתי, מסמנים מה למדת, מקבלים תזכורות וחולקים התקדמות עם חברותא.'],
       kachMispar: ['קח מספר', 'מספרים על ישראל לפי יישוב: בחירות, מפקד 2022, אוכלוסייה, שמות וכלכלה במקום אחד. בוחרים נושא או מתחילים משאלה.'],
     },
@@ -67,7 +67,7 @@ const STRINGS = {
     apps: {
       shasRadar: ['Shas Radar', 'Search and study the whole Talmud and the Mishnah: words and phrases with adjustable context, the page with Rashi and Tosafot, and the Daf Yomi calendar.'],
       otVaOt: ['Ot va-Ot', 'Search and study Tanakh: verses by name or phrase, the weekly portion with Targum and commentaries.'],
-      helechVaRuach: ['Helech va-Ruach', 'Search and study books of halacha, mussar, Hasidut and Jewish thought: hundreds of books, commentaries under each seif, and the daily study cycles (Rambam, Kitzur Shulchan Arukh, Mishnah Berurah and more).'],
+      helechVaRuach: ['Helech va-Ruach', 'Search and study books of halacha, mussar, Hasidut and Jewish thought: hundreds of books to browse by period or author, commentaries under each seif, and the daily study cycles (Rambam, Kitzur Shulchan Arukh, Mishnah Berurah and more).'],
       azKavanu: ['Az Kavanu', 'Study tracking and scheduling: decide what to learn and when, mark what you learned, get reminders and share progress with a study partner.'],
       kachMispar: ['KachMispar', 'Numbers about Israel, by locality: elections, the 2022 census, population, names and economy in one place. Pick a topic or start from a question.'],
     },
@@ -97,7 +97,7 @@ const STRINGS = {
     apps: {
       shasRadar: ['Shas Radar', 'Recherche et étude dans tout le Talmud et la Michna : mots et expressions avec contexte réglable, la page avec Rachi et Tossafot, et le calendrier du Daf Yomi.'],
       otVaOt: ['Ot va-Ot', 'Recherche et étude dans le Tanakh : versets par nom ou expression, la paracha de la semaine avec targoum et commentaires.'],
-      helechVaRuach: ['Helech va-Ruach', 'Recherche et étude dans des livres de halakha, de moussar, de hassidout et de pensée juive : des centaines de livres, des commentaires sous chaque paragraphe, et les cycles d’étude quotidiens.'],
+      helechVaRuach: ['Helech va-Ruach', 'Recherche et étude dans des livres de halakha, de moussar, de hassidout et de pensée juive : des centaines de livres à parcourir par époque ou par auteur, des commentaires sous chaque paragraphe, et les cycles d’étude quotidiens.'],
       azKavanu: ['Az Kavanu', 'Suivi et planification de l’étude : décidez quoi étudier et quand, cochez ce que vous avez étudié, recevez des rappels et partagez votre progression avec un partenaire d’étude.'],
       kachMispar: ['KachMispar', 'Des chiffres sur Israël, par localité : élections, recensement 2022, population, prénoms et économie au même endroit. Choisissez un sujet ou partez d’une question.'],
     },
