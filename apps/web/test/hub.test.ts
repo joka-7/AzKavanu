@@ -33,7 +33,7 @@ describe('the screens shown for each app on the page of the apps', async () => {
   it.each(Object.entries(TOURS))('%s has a screenshot and a line in all three languages for each screen', (_app, tour) => {
     expect(tour.slides.length).toBeGreaterThan(0);
     tour.slides.forEach((slide, index) => {
-      expect(Object.keys(images)).toContain(`../../hub/tour/${tour.folder}/${index + 1}.webp`);
+      if (!slide.icon) expect(Object.keys(images)).toContain(`../../hub/tour/${tour.folder}/${index + 1}.webp`);
       for (const locale of ['he', 'en', 'fr'] as const) expect(slide[locale].trim()).not.toBe('');
     });
   });

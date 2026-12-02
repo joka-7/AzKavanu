@@ -90,9 +90,9 @@ test('the tour opens on a first visit, not again after it is closed, and from th
   const tour = page.getByRole('dialog');
   await page.goto('/');
   await expect(tour).toBeVisible();
-  await expect(tour.getByText('1 of 4')).toBeVisible();
+  await expect(tour.getByText('1 of 5')).toBeVisible();
   await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(tour.getByText('2 of 4')).toBeVisible();
+  await expect(tour.getByText('2 of 5')).toBeVisible();
   await tour.getByRole('button', { name: 'Close' }).click();
   await expect(tour).toBeHidden();
 
@@ -102,6 +102,6 @@ test('the tour opens on a first visit, not again after it is closed, and from th
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Tour of the app' }).click();
-  await expect(tour.getByText('1 of 4')).toBeVisible();
+  await expect(tour.getByText('1 of 5')).toBeVisible();
   await page.close();
 });

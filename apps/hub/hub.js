@@ -144,8 +144,14 @@ function showSlide(locale) {
   const text = STRINGS[locale];
   const { folder, slides } = TOURS[shown.app.id];
   const image = document.getElementById('tour-image');
-  image.src = `tour/${folder}/${shown.index + 1}.webp`;
-  document.getElementById('tour-caption').textContent = slides[shown.index][locale];
+  const slide = slides[shown.index];
+  const icon = document.getElementById('tour-icon');
+  // A screen that cannot be shown (the groups need a Google sign-in) has an icon in place of a screenshot.
+  image.hidden = Boolean(slide.icon);
+  icon.toggleAttribute('hidden', !slide.icon);
+  if (slide.icon) document.getElementById('tour-icon-path').setAttribute('d', slide.icon);
+  else image.src = `tour/${folder}/${shown.index + 1}.webp`;
+  document.getElementById('tour-caption').textContent = slide[locale];
   document.getElementById('tour-step').textContent = text.tourStep(shown.index + 1, slides.length);
   document.getElementById('tour-prev').disabled = shown.index === 0;
   document.getElementById('tour-next').disabled = shown.index === slides.length - 1;
