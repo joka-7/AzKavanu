@@ -62,9 +62,9 @@ export const TOURS = {
         fr: 'Cherchez dans des livres de halakha, de moussar, de pensée et de hassidout : des mots proches, avec le contexte et la source du livre.',
       },
       {
-        he: 'לימוד לפי תחום, ספר ופרק, עם פרשנויות, שמירה, הורדה וסימון כנלמד.',
-        en: 'Study by field, book and chapter, with commentaries, saving, downloading and marking as learned.',
-        fr: 'Étudiez par domaine, livre et chapitre, avec commentaires, enregistrement, téléchargement et marquage comme étudié.',
+        he: 'לימוד לפי תחום, ספר ופרק, עם פרשנויות, שמירה, הערות, הורדה וסימון כנלמד.',
+        en: 'Study by field, book and chapter, with commentaries, saving, notes, downloading and marking as learned.',
+        fr: 'Étudiez par domaine, livre et chapitre, avec commentaires, enregistrement, notes, téléchargement et marquage comme étudié.',
       },
       {
         he: 'לימוד יומי: לוח חודשי לכל מחזור, כמו הרמב״ם היומי, החפץ חיים ושמירת הלשון.',
