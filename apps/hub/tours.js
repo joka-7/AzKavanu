@@ -72,9 +72,9 @@ export const TOURS = {
         fr: 'Étude quotidienne : un calendrier mensuel pour chaque cycle, comme le Rambam quotidien, le Hafets Haïm et Shemirat HaLashon.',
       },
       {
-        he: 'רשימת הספרים: הנפוצים בראש, וחיפוש ספר לפי שמו.',
-        en: 'The list of books: the popular ones first, and a box to find a book by name.',
-        fr: 'La liste des livres : les plus courants d’abord, et une zone pour trouver un livre par son nom.',
+        he: 'רשימת הספרים: הנפוצים בראש, לפי תקופה או לפי מחבר, וחיפוש ספר לפי שמו או שם המחבר.',
+        en: 'The list of books: the popular ones first, by period or by author, and a box to find a book by its name or its author.',
+        fr: 'La liste des livres : les plus courants d’abord, par époque ou par auteur, et une zone pour trouver un livre par son nom ou son auteur.',
       },
     ],
   },
