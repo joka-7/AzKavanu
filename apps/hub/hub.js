@@ -1,6 +1,8 @@
 // The page of the author's study apps: what each is, and a link to it. The addresses are fixed
 // here and checked by packages/core/test/hub.test.ts against the ones Az Kavanu links to.
 
+import { TOURS } from './tours.js';
+
 const APPS = [
   { id: 'shasRadar', url: 'https://shas-radar.vercel.app', color: '#2b3a55', icon: 'icons/shas-radar.png' },
   { id: 'otVaOt', url: 'https://ot-va-ot.vercel.app', color: '#1f6f5c', icon: 'icons/ot-va-ot.png' },
@@ -11,6 +13,11 @@ const APPS = [
 
 const STRINGS = {
   he: {
+    tourOpen: 'מה יש בפנים',
+    tourClose: 'סגירה',
+    tourPrev: 'הקודם',
+    tourNext: 'הבא',
+    tourStep: (n, total) => `${n} מתוך ${total}`,
     title: 'אפליקציות ללימוד ועיון',
     lead: 'כמה אפליקציות קטנות ללימוד ועיון בספרים ובנתונים, שנבנו כדי לעבוד יחד. כל אחת עומדת בפני עצמה, ואפשר לעבור מאחת לשנייה בלחיצה.',
     appsTitle: 'האפליקציות',
@@ -36,6 +43,11 @@ const STRINGS = {
     },
   },
   en: {
+    tourOpen: 'What’s inside',
+    tourClose: 'Close',
+    tourPrev: 'Previous',
+    tourNext: 'Next',
+    tourStep: (n, total) => `${n} of ${total}`,
     title: 'Study and reference apps',
     lead: 'A few small apps for studying and consulting books and data, built to work together. Each stands on its own, and you can move from one to another with a tap.',
     appsTitle: 'The apps',
@@ -61,6 +73,11 @@ const STRINGS = {
     },
   },
   fr: {
+    tourOpen: 'Voir l’intérieur',
+    tourClose: 'Fermer',
+    tourPrev: 'Précédent',
+    tourNext: 'Suivant',
+    tourStep: (n, total) => `${n} sur ${total}`,
     title: 'Applications d’étude et de consultation',
     lead: 'Quelques petites applications pour étudier et consulter des livres et des données, conçues pour fonctionner ensemble. Chacune est autonome, et on passe de l’une à l’autre d’un geste.',
     appsTitle: 'Les applications',
@@ -119,6 +136,68 @@ function logo(app, name) {
   return mark;
 }
 
+// The screens of one app, one at a time, in a dialog.
+const tour = document.getElementById('tour');
+let shown = { app: null, index: 0 };
+
+function showSlide(locale) {
+  const text = STRINGS[locale];
+  const { folder, slides } = TOURS[shown.app.id];
+  const image = document.getElementById('tour-image');
+  image.src = `tour/${folder}/${shown.index + 1}.webp`;
+  document.getElementById('tour-caption').textContent = slides[shown.index][locale];
+  document.getElementById('tour-step').textContent = text.tourStep(shown.index + 1, slides.length);
+  document.getElementById('tour-prev').disabled = shown.index === 0;
+  document.getElementById('tour-next').disabled = shown.index === slides.length - 1;
+}
+
+function labelTour(locale) {
+  const text = STRINGS[locale];
+  document.getElementById('tour-close').textContent = text.tourClose;
+  document.getElementById('tour-prev').textContent = text.tourPrev;
+  document.getElementById('tour-next').textContent = text.tourNext;
+  if (shown.app) {
+    document.getElementById('tour-title').textContent = text.apps[shown.app.id][0];
+    showSlide(locale);
+  }
+}
+
+function tourButton(app, name, text) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tour-open';
+  button.textContent = `${text.tourOpen}: ${name}`;
+  button.addEventListener('click', () => {
+    shown = { app, index: 0 };
+    labelTour(current);
+    tour.showModal();
+  });
+  return button;
+}
+
+function step(delta) {
+  const last = TOURS[shown.app.id].slides.length - 1;
+  shown.index = Math.min(last, Math.max(0, shown.index + delta));
+  showSlide(current);
+}
+
+document.getElementById('tour-prev').addEventListener('click', () => step(-1));
+document.getElementById('tour-next').addEventListener('click', () => step(1));
+document.getElementById('tour-close').addEventListener('click', () => tour.close());
+tour.addEventListener('close', () => {
+  shown = { app: null, index: 0 };
+});
+// A click on the dimmed area outside the dialog closes it.
+tour.addEventListener('click', (event) => {
+  if (event.target === tour) tour.close();
+});
+tour.addEventListener('keydown', (event) => {
+  const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  const back = document.documentElement.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+  if (event.key === forward) step(1);
+  else if (event.key === back) step(-1);
+});
+
 function render(locale) {
   const text = STRINGS[locale];
   document.documentElement.lang = locale;
@@ -147,10 +226,13 @@ function render(locale) {
       link.href = app.url;
       link.rel = 'noopener noreferrer';
       link.textContent = `${text.open} ${name}`;
-      item.append(title, about, link);
+      item.append(title, about);
+      if (TOURS[app.id]) item.append(tourButton(app, name, text));
+      item.append(link);
       return item;
     }),
   );
+  labelTour(locale);
   document.getElementById('points').replaceChildren(
     ...text.points.map((point) => {
       const item = document.createElement('li');

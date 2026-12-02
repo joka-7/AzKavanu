@@ -1,5 +1,7 @@
 import { APP_BASE, HUB_URL } from '@kavanu/core';
 import { describe, expect, it } from 'vitest';
+// The page's script imports its screens, so a linter that follows imports sees a module with no default export.
+// oxlint-disable-next-line import/default
 import hub from '../../hub/hub.js?raw';
 
 describe('the page of the author’s apps (apps/hub)', () => {
@@ -21,5 +23,23 @@ describe('the page of the author’s apps (apps/hub)', () => {
     for (const app of apps) {
       expect(hub.match(new RegExp(`\\b${app}: \\[`, 'g'))).toHaveLength(3);
     }
+  });
+});
+
+describe('the screens shown for each app on the page of the apps', async () => {
+  const { TOURS } = await import('../../hub/tours.js');
+  const images = import.meta.glob('../../hub/tour/*/*.webp');
+
+  it.each(Object.entries(TOURS))('%s has a screenshot and a line in all three languages for each screen', (_app, tour) => {
+    expect(tour.slides.length).toBeGreaterThan(0);
+    tour.slides.forEach((slide, index) => {
+      expect(Object.keys(images)).toContain(`../../hub/tour/${tour.folder}/${index + 1}.webp`);
+      for (const locale of ['he', 'en', 'fr'] as const) expect(slide[locale].trim()).not.toBe('');
+    });
+  });
+
+  it('is offered for every app that has one, by a button that opens the dialog', () => {
+    expect(hub).toContain("import { TOURS } from './tours.js'");
+    expect(hub).toContain('tour.showModal()');
   });
 });

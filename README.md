@@ -29,7 +29,7 @@ Implemented (architecture phases 1a and 1b):
 - Local-first storage in IndexedDB, installable as a PWA, English and Hebrew (RTL)
 - Google Drive sync into the hidden app-data folder, with per-record merge between devices
 - Every day's study has a large check to mark it done, its links as plain links, and a ⋯ menu with an add-or-change link control (for when no link is found or you prefer your own page), a quick reminder and add-to-calendar
-- A separate page, `apps/hub`, explains the author's study apps (Shas Radar, Ot va-Ot, Helech va-Ruach, Az Kavanu, KachMispar) and links to each; the settings of Az Kavanu link to it, in Hebrew, English and French. It is plain HTML with no build; deploy it as its own Vercel project with the root directory `apps/hub`. A test checks its addresses against the ones in `packages/core/src/apps.ts`.
+- A separate page, `apps/hub`, explains the author's study apps (Shas Radar, Ot va-Ot, Helech va-Ruach, Az Kavanu, KachMispar) and links to each, with a "what's inside" dialog of four screenshots and a line each for every app but KachMispar (`apps/hub/tours.js`, images in `apps/hub/tour/`); the settings of Az Kavanu link to it, in Hebrew, English and French. It is plain HTML with no build; deploy it as its own Vercel project with the root directory `apps/hub`. A test checks its addresses against the ones in `packages/core/src/apps.ts`. The app itself shows the same four screens as a tour (`apps/web/src/TourDialog.tsx`, images in `apps/web/public/tour/`) on the first visit, unless the person arrives by a link, and again from the settings.
 - Direct links into the author's own study apps: Talmud days (Daf Yomi, Amud Yomi, Daf Weekly, own-pace Talmud) open the page in Shas Radar, and Mishnah days (Mishna Yomi, own-pace Mishnah) open the chapter there (`#/mishnah/<tractate>/<chapter>`, all 63 tractates); the day card labels its links "Open in Sefaria", "Open in Shas Radar" and "Open in אות ואות"; the daily cycles Helech va-Ruach also has (Daily Rambam in one and three chapters, Kitzur Shulchan Arukh, Arukh HaShulchan, Shemirat HaLashon, Chafetz Chaim, Sefer HaMitzvot, Dirshu's Daf Halacha) open that day in it ("Open in Helech va-Ruach", `#/daily/<cycle>/<date>`); Nach Yomi, 929, Tanakh Yomi, Tehillim and the weekly parasha open the chapter in אות ואות. The two addresses are set in `packages/core/src/apps.ts`. Each link carries the track and day (`?kavanu=<track>&day=<date>`); the app then offers a "Done · back to Az Kavanu" button that marks its page done and returns here as `#done=<track>&day=<date>`, which marks that day done (`parseDoneHash`, shown as a banner).
 - Add a study to your own calendar (the phone's or computer's calendar app first: in the Android app it opens the phone's calendar on a filled-in event; in a browser it downloads a calendar file; Google Calendar is offered beside it) with details, a repeat rule (the track's own schedule, daily, weekly, monthly; ends never, on a date or after N times) and an alert, either as one repeating event (Google Calendar link or calendar file) or as a separate event per day carrying that day's study and link
 - Shared-progress groups sign every entry (a key per device, kept on that device), so a change another member makes to your entry is ignored; the owner can restore the group file from their device's copy
@@ -190,9 +190,32 @@ AzKavanu/
 │   │   │   ├── kach-mispar.png
 │   │   │   ├── ot-va-ot.png
 │   │   │   └── shas-radar.png
+│   │   ├── tour/
+│   │   │   ├── az-kavanu/
+│   │   │   │   ├── 1.webp
+│   │   │   │   ├── 2.webp
+│   │   │   │   ├── 3.webp
+│   │   │   │   └── 4.webp
+│   │   │   ├── helech-va-ruach/
+│   │   │   │   ├── 1.webp
+│   │   │   │   ├── 2.webp
+│   │   │   │   ├── 3.webp
+│   │   │   │   └── 4.webp
+│   │   │   ├── ot-va-ot/
+│   │   │   │   ├── 1.webp
+│   │   │   │   ├── 2.webp
+│   │   │   │   ├── 3.webp
+│   │   │   │   └── 4.webp
+│   │   │   └── shas-radar/
+│   │   │       ├── 1.webp
+│   │   │       ├── 2.webp
+│   │   │       ├── 3.webp
+│   │   │       └── 4.webp
 │   │   ├── hub.css                               # Styles of the apps page, light and dark
 │   │   ├── hub.js                                # The app list, its texts in Hebrew, English and French, and the language switch
 │   │   ├── index.html                            # The page of the author's study apps: what each is and a link to it, in three…
+│   │   ├── tours.d.ts
+│   │   ├── tours.js
 │   │   └── vercel.json                           # Vercel settings for the apps page (root apps/hub, no build) and its headers
 │   └── web/
 │       ├── android/                              # Capacitor Android project wrapping the web build
@@ -302,6 +325,11 @@ AzKavanu/
 │       │   ├── art.png                           # Logo master: the book and check mark on transparency
 │       │   └── background.png                    # Logo master: the blue gradient behind the art
 │       ├── public/
+│       │   ├── tour/
+│       │   │   ├── 1.webp
+│       │   │   ├── 2.webp
+│       │   │   ├── 3.webp
+│       │   │   └── 4.webp
 │       │   ├── apple-touch-icon.png              # Generated by scripts/gen-icons.py
 │       │   ├── favicon.png                       # Generated by scripts/gen-icons.py
 │       │   ├── icon-192.png                      # Generated by scripts/gen-icons.py
@@ -333,6 +361,7 @@ AzKavanu/
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
+│       │   ├── TourDialog.tsx
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
 │       │   ├── css-custom-properties.d.ts        # Lets the style prop take --custom CSS properties without a cast
@@ -362,6 +391,7 @@ AzKavanu/
 │       │   ├── App.test.tsx
 │       │   ├── InstallBanner.test.tsx
 │       │   ├── StartupError.test.tsx
+│       │   ├── TourDialog.test.ts
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── joinLink.test.ts

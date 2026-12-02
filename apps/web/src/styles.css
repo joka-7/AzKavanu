@@ -66,6 +66,8 @@ button, input, select { font: inherit; color: inherit; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
 .stack { display: grid; gap: 16px; max-width: 640px; }
+/* A grid item is as wide as its content unless told otherwise: the heatmap would stretch the page. */
+.progress-card { min-width: 0; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
 .error { color: var(--danger); }
@@ -328,3 +330,14 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .hm-done { background: var(--track, var(--accent)); }
 .hm-missed { background: transparent; border: 1px solid var(--danger); }
 .hm-due { background: transparent; border: 1px solid var(--track, var(--accent)); }
+
+/* The tour of the app: a screenshot and a line at a time, in a dialog. */
+.tour { width: min(24rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 1.5rem); padding: 16px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.tour::backdrop { background: rgb(0 0 0 / 0.55); }
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.tour-head h2 { margin: 0; font-size: 1.1rem; }
+.tour-slide { margin: 10px 0 0; display: grid; gap: 10px; }
+.tour-slide img { width: 100%; height: auto; max-height: 55vh; object-fit: contain; object-position: top; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.tour-slide figcaption { color: var(--muted); }
+.tour-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.tour-nav span { color: var(--muted); font-size: 0.9rem; }
