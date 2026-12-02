@@ -1,5 +1,5 @@
 import { parseDoneHash } from '@kavanu/core';
-import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react';
+import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
 import { parseJoinHash } from './joinLink';
@@ -19,11 +19,33 @@ const TEXT_SIZES: Record<string, string> = { normal: '100%', large: '125%', larg
 const TOUR_SEEN_KEY = 'azk.tourSeen';
 
 type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
+const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'settings'];
+
+/** The tab a history entry was made for; an entry made by anything else is the calendar. */
+function tabFromState(state: unknown): Tab {
+  const named: unknown = typeof state === 'object' && state !== null ? Reflect.get(state, 'kavanuTab') : undefined;
+  return TABS.find((x) => x === named) ?? 'calendar';
+}
 
 export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
   const [tab, setTab] = useState<Tab>(join ? 'groups' : 'calendar');
+  const firstTab = useRef(tab);
+
+  // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
+  // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
+  const goTab = (next: Tab) => {
+    if (next === tab) return;
+    history.pushState({ kavanuTab: next }, '');
+    setTab(next);
+  };
+  useEffect(() => {
+    history.replaceState({ kavanuTab: firstTab.current }, '');
+    const onPopState = (event: PopStateEvent) => setTab(tabFromState(event.state));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const status = useSyncStatus();
   const { sync, persistent } = useServices();
   const repo = useRepo();
@@ -43,7 +65,7 @@ export function App() {
     const invite = parseJoinHash(location.hash);
     if (invite) {
       setJoin(invite);
-      setTab('groups');
+      goTab('groups');
       return;
     }
     const back = parseDoneHash(location.hash);
@@ -111,7 +133,7 @@ export function App() {
               key={x.id}
               className="tab"
               aria-current={tab === x.id ? 'page' : undefined}
-              onClick={() => setTab(x.id)}
+              onClick={() => goTab(x.id)}
             >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d={x.icon} />
@@ -120,14 +142,14 @@ export function App() {
             </button>
           ))}
         </nav>
-        <button className={`badge badge-${badge.tone}`} aria-label={`${badge.text}, ${t.navSettings}`} title={t.navSettings} onClick={() => setTab('settings')}>
+        <button className={`badge badge-${badge.tone}`} aria-label={`${badge.text}, ${t.navSettings}`} title={t.navSettings} onClick={() => goTab('settings')}>
           {badge.text}
         </button>
         <button
           className="icon-btn"
           aria-label={t.navSettings}
           aria-current={tab === 'settings' ? 'page' : undefined}
-          onClick={() => setTab('settings')}
+          onClick={() => goTab('settings')}
         >
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
@@ -156,7 +178,7 @@ export function App() {
       )}
       <main id="main" tabIndex={-1} className="main">
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
-        {tab === 'calendar' && <CalendarView onAddTrack={() => setTab('tracks')} />}
+        {tab === 'calendar' && <CalendarView onAddTrack={() => goTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
         {tab === 'progress' && <ProgressView />}
         {tab === 'groups' && (
@@ -166,7 +188,7 @@ export function App() {
               setJoin(null);
               history.replaceState(null, '', location.pathname + location.search);
             }}
-            onOpenSettings={() => setTab('settings')}
+            onOpenSettings={() => goTab('settings')}
           />
         )}
         {tab === 'settings' && <SettingsView onOpenTour={() => setTourOpen(true)} />}

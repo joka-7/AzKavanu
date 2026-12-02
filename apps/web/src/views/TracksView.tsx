@@ -38,6 +38,8 @@ interface Draft {
   defaultTitle: string;
   color: string;
   material: Material;
+  /** Study of the Jewish texts: only there the form offers the Talmud, Mishnah and cycles. */
+  judaism: boolean;
   cycle: FixedCycle;
   section: string;
   onlySection: boolean;
@@ -70,6 +72,7 @@ function blankDraft(count: number): Draft {
     defaultTitle: '',
     color: COLORS[count % COLORS.length] ?? DEFAULT_COLOR,
     material: 'none',
+    judaism: false,
     cycle: 'dafYomi',
     section: '',
     onlySection: false,
@@ -94,6 +97,11 @@ function blankDraft(count: number): Draft {
     extraLinks: [],
     reminders: [],
   };
+}
+
+/** A track already made: Jewish study if it follows a cycle, the Talmud or the Mishnah, or numbered units read from Sefaria. */
+function isJudaism(d: Draft): boolean {
+  return d.material === 'cycle' || d.material === 'talmud' || d.material === 'mishnah' || d.urlTemplate.includes('sefaria.org');
 }
 
 function toDraft(t: StudyTrack): Draft {
@@ -155,6 +163,8 @@ function toDraft(t: StudyTrack): Draft {
   }
   return d;
 }
+
+const withJudaism = (d: Draft): Draft => ({ ...d, judaism: isJudaism(d) });
 
 const int = (s: string, min: number, max = Number.MAX_SAFE_INTEGER) =>
   Math.min(max, Math.max(min, Math.floor(Number(s)) || min));
@@ -263,6 +273,7 @@ export function TracksView() {
   const startFrom = (p: Preset) => {
     const d = blankDraft(tracks.length);
     d.material = p.material;
+    d.judaism = category?.key === 'judaism';
     d.defaultTitle = p.cycle ? cycles[p.cycle] : p.key === 'custom' || p.key === 'language' ? '' : (p.label?.(t) ?? '');
     if (p.cycle) d.cycle = p.cycle;
     if (p.when) d.when = p.when;
@@ -379,13 +390,19 @@ export function TracksView() {
     const flexible = draft.when === 'perWeek' || draft.when === 'perMonth';
     const sequential = draft.material === 'talmud' || draft.material === 'mishnah' || draft.material === 'units';
     const hasBuiltin = draft.material === 'cycle' || !!curriculum;
-    const materials: [Material, string][] = [
-      ['cycle', t.matCycle],
-      ['talmud', t.matTalmud],
-      ['mishnah', t.matMishnah],
-      ['units', t.matUnits],
-      ['none', t.matNone],
-    ];
+    // The Talmud, the Mishnah and the cycles are Jewish study; anything else is numbered units or just counted.
+    const materials: [Material, string][] = draft.judaism
+      ? [
+          ['cycle', t.matCycle],
+          ['talmud', t.matTalmud],
+          ['mishnah', t.matMishnah],
+          ['units', t.matUnits],
+          ['none', t.matNone],
+        ]
+      : [
+          ['units', t.matUnitsGeneral],
+          ['none', t.matNone],
+        ];
     const whens: [When, string][] = [
       ['daily', t.whenDaily],
       ['weekly', t.whenWeekly],
@@ -490,7 +507,7 @@ export function TracksView() {
               <input
                 value={draft.unitLabel}
                 maxLength={40}
-                placeholder={t.unitLabelHint}
+                placeholder={draft.judaism ? t.unitLabelHint : t.unitLabelHintGeneral}
                 onChange={(e) => set({ unitLabel: e.target.value })}
               />
             </label>
@@ -819,7 +836,7 @@ export function TracksView() {
                   {times && <span className="chip">{t.reminderChip(times)}</span>}
                   {tr.notes && <span className="muted small">{tr.notes}</span>}
                 </div>
-                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(toDraft(tr))}>
+                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(withJudaism(toDraft(tr)))}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
                   </svg>

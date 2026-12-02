@@ -31,6 +31,54 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
+  it('offers numbered units, not the Talmud, the Mishnah or cycles, for something that is not Jewish study', async () => {
+    await openNewTrackForm();
+
+    const options = Array.from(screen.getByRole('combobox', { name: 'Material' }).querySelectorAll('option')).map((o) => o.textContent);
+
+    expect(options).toEqual(['Numbered units (lessons, topics, exercises, levels)', 'No fixed material (sessions are just counted)']);
+  });
+
+  it('offers the Talmud, the Mishnah and cycles for Jewish study', async () => {
+    renderWith(await testServices(), <TracksView />);
+    fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Judaism' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A daf at my own pace' }));
+
+    const options = Array.from(screen.getByRole('combobox', { name: 'Material' }).querySelectorAll('option')).map((o) => o.textContent);
+
+    expect(options).toEqual([
+      'An established cycle',
+      'Talmud, daf by daf',
+      'Mishnah, one by one',
+      'Numbered units (chapters, pages, lessons, simanim)',
+      'No fixed material (sessions are just counted)',
+    ]);
+  });
+
+  it.each([
+    ['a Jewish-study track', true, 'Talmud, daf by daf'],
+    ['a track that is not Jewish study', false, 'Numbered units (lessons, topics, exercises, levels)'],
+  ])('shows the options of its own kind when %s is edited', async (_name, judaism, expected) => {
+    const services = await testServices();
+    renderWith(services, <TracksView />);
+    fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+    if (judaism) {
+      fireEvent.click(screen.getByRole('button', { name: 'Judaism' }));
+      fireEvent.click(screen.getByRole('button', { name: 'A daf at my own pace' }));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: /Something else/ }));
+    }
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'My track' } });
+    await submit();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: My track' }));
+
+    const options = Array.from(screen.getByRole('combobox', { name: 'Material' }).querySelectorAll('option')).map((o) => o.textContent);
+    expect(options).toContain(expected);
+    expect(options.includes('Talmud, daf by daf')).toBe(judaism);
+  });
+
   it('shows a track\'s note on its card in the list', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });

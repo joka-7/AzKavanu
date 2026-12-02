@@ -83,6 +83,33 @@ describe('App', () => {
     expect(currentTab()).toBe('הגדרות');
   });
 
+  it('makes the tab the visitor opens a history entry, so Back can return to the one before', async () => {
+    renderWith(await testServices(), <App />);
+    expect(history.state).toEqual({ kavanuTab: 'calendar' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tracks' }));
+    await settle(); // the Tracks screen loads on demand
+
+    expect(history.state).toEqual({ kavanuTab: 'tracks' });
+    expect(currentTab()).toBe('Tracks');
+  });
+
+  it.each([
+    ['an entry made for the Tracks tab', { kavanuTab: 'tracks' }, 'Tracks'],
+    ['an entry that names no tab', null, 'Calendar'],
+    ['an entry that names a tab there is not', { kavanuTab: 'nowhere' }, 'Calendar'],
+  ])('shows the tab of the history entry Back arrives at: %s', async (_name, state, expected) => {
+    renderWith(await testServices(), <App />);
+    await settle();
+
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state }));
+    });
+    await settle();
+
+    expect(currentTab()).toBe(expected);
+  });
+
   it('warns when this browser will not keep the data', async () => {
     renderWith(await testServices({ persistent: false }), <App />);
     expect(screen.getByRole('alert').textContent).toContain('lost when the page closes');
