@@ -256,7 +256,7 @@ moves the membership to it and reapplies link access, and the owner then sends m
 ## Weekly summary (`weekly.ts`)
 
 `weeklySummary(members)` counts, from each `MemberView.lastDays`, the days a member studied in the last
-week, and their sum. The rows keep the members' own order: counts, not a ranking. The Groups screen shows
+7 days, and their sum. The rows keep the members' own order: counts, not a ranking. The Groups screen shows
 it on shared-progress groups only (a schedule-only group shares nothing about members) and offers it as text
 through the share sheet, WhatsApp or email. Nothing new is stored or written to Drive.
 

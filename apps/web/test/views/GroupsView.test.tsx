@@ -234,10 +234,10 @@ describe('GroupsView', () => {
 
     await show(dana);
 
-    expect(screen.getByText('This week')).toBeTruthy();
+    expect(screen.getByText('Last 7 days')).toBeTruthy();
     expect(screen.getByText('Dana: 2 days')).toBeTruthy();
     expect(screen.getByText('All members together: 2 days')).toBeTruthy();
-    const whatsapp = screen.getByRole('link', { name: 'Share the week on WhatsApp' }).getAttribute('href') ?? '';
+    const whatsapp = screen.getByRole('link', { name: 'Share the last 7 days on WhatsApp' }).getAttribute('href') ?? '';
     expect(decodeURIComponent(whatsapp)).toContain('Morning');
     expect(decodeURIComponent(whatsapp)).toContain('Dana: 2 days');
     expect(dana.repo.memberships()[id]).toBeTruthy();
@@ -250,7 +250,7 @@ describe('GroupsView', () => {
 
     await show(dana);
 
-    expect(screen.queryByText('This week')).toBeNull();
+    expect(screen.queryByText('Last 7 days')).toBeNull();
   });
 
   it('lets the owner write a note for the group, and a member read it', async () => {
