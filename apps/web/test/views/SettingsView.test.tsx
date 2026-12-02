@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { formatHlc } from '@kavanu/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsView } from '../../src/views/SettingsView';
 import { renderWith, testServices } from '../services';
 
@@ -36,7 +36,7 @@ describe('SettingsView', () => {
     ['Français', 'fr'],
   ])('switches the interface to %s', async (label, locale) => {
     const services = await testServices();
-    renderWith(services, <SettingsView />);
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
 
@@ -45,7 +45,7 @@ describe('SettingsView', () => {
 
   it('lets the person make all text larger, and remembers the choice', async () => {
     const services = await testServices();
-    renderWith(services, <SettingsView />);
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Normal' }).getAttribute('aria-pressed')).toBe('true');
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Larger' })));
@@ -55,10 +55,17 @@ describe('SettingsView', () => {
   });
 
   it('introduces the app and says where the data lives', async () => {
-    renderWith(await testServices(), <SettingsView />);
+    renderWith(await testServices(), <SettingsView onOpenTour={() => undefined} />);
 
     expect(screen.getByRole('heading', { name: 'About Az Kavanu' })).toBeTruthy();
     expect(screen.getByText(/there is no server of ours that can read it/)).toBeTruthy();
+  });
+
+  it('offers the tour of the app', async () => {
+    const onOpenTour = vi.fn();
+    renderWith(await testServices(), <SettingsView onOpenTour={onOpenTour} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tour of the app' }));
+    expect(onOpenTour).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -67,7 +74,7 @@ describe('SettingsView', () => {
     ['JSON that is not an export', JSON.stringify({ passwords: {} }), 'That file could not be imported, and nothing was changed. Choose a file made by Export as JSON.', 0],
   ])('importing %s says what happened', async (_name, text, message, tracks) => {
     const services = await testServices();
-    renderWith(services, <SettingsView />);
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
     await chooseFile(text);
     expect(screen.getByText(message)).toBeTruthy();
     expect(services.repo.tracks()).toHaveLength(tracks);

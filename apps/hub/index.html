@@ -49,6 +49,22 @@
     </p>
   </footer>
 
+  <dialog id="tour" class="tour" aria-labelledby="tour-title">
+    <div class="tour-head">
+      <h2 id="tour-title"></h2>
+      <button type="button" class="tour-close" id="tour-close"></button>
+    </div>
+    <figure class="tour-slide">
+      <img id="tour-image" alt="" width="390" height="780">
+      <figcaption id="tour-caption"></figcaption>
+    </figure>
+    <div class="tour-nav">
+      <button type="button" id="tour-prev"></button>
+      <span id="tour-step" aria-live="polite"></span>
+      <button type="button" id="tour-next"></button>
+    </div>
+  </dialog>
+
   <script type="module" src="hub.js"></script>
 </body>
 </html>

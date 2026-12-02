@@ -4,6 +4,18 @@ import type { Strings } from './i18n';
 export const fr: Strings = {
   appName: 'Az Kavanu',
   privacy: 'Confidentialité',
+  tourOpen: 'Visite de l’application',
+  tourTitle: 'Ce qu’il y a dedans',
+  tourClose: 'Fermer',
+  tourPrev: 'Précédent',
+  tourNext: 'Suivant',
+  tourStep: (n, total) => `${n} sur ${total}`,
+  tourSlides: [
+    'Calendrier : quoi étudier aujourd’hui et ce qui est prévu chaque jour, en date hébraïque et civile, avec ce que vous avez appris coché.',
+    'Un nouveau parcours : choisissez un domaine et un parcours prêt à l’emploi, comme le Daf Yomi, la Mishna ou la halakha.',
+    'Vos parcours : chacun avec l’unité qu’il a atteinte.',
+    'Progression : votre série, ce que vous avez appris et ce que vous pouvez rattraper.',
+  ],
   otherApps: 'Mes autres applications',
   appShasRadar: 'Shas Radar',
   appShasRadarDesc: 'Rechercher et étudier dans le Talmud',

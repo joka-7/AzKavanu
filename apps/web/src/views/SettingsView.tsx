@@ -34,7 +34,7 @@ const APP_LINKS: readonly AppLink[] = [
 ];
 
 
-export function SettingsView() {
+export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
   const repo = useRepo();
   const { sync, notifier, replanReminders } = useServices();
   const status = useSyncStatus();
@@ -256,6 +256,15 @@ export function SettingsView() {
           </div>
         </section>
       )}
+
+      <section className="card">
+        <h2 className="section-label">{t.tourTitle}</h2>
+        <div className="actions">
+          <button className="btn" onClick={onOpenTour}>
+            {t.tourOpen}
+          </button>
+        </div>
+      </section>
 
       <section className="card">
         <h2 className="section-label">{t.aboutTitle}</h2>
