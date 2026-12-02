@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useLocale } from './context';
 
-export const TOUR_SLIDES = 4;
+export const TOUR_SLIDES = 5;
+/** The screens that have a screenshot; the last, the groups, needs a Google sign-in, so an icon stands for it. */
+export const TOUR_SCREENSHOTS = 4;
+const GROUPS_ICON = 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5';
 
 /**
  * Four screens of the app, one at a time, in a dialog: shown on the first visit and again from the
@@ -37,7 +40,13 @@ export function TourDialog({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <figure className="tour-slide">
-        <img src={`./tour/${index + 1}.webp`} alt="" width="390" height="780" />
+        {index < TOUR_SCREENSHOTS ? (
+          <img src={`./tour/${index + 1}.webp`} alt="" width="390" height="780" />
+        ) : (
+          <svg className="tour-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d={GROUPS_ICON} />
+          </svg>
+        )}
         <figcaption>{t.tourSlides[index]}</figcaption>
       </figure>
       <div className="tour-nav">

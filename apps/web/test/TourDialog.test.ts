@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strings } from '../src/i18n';
-import { TOUR_SLIDES } from '../src/TourDialog';
+import { TOUR_SCREENSHOTS, TOUR_SLIDES } from '../src/TourDialog';
 
 describe('the tour of the app', () => {
   const images = import.meta.glob('../public/tour/*.webp');
@@ -10,7 +10,7 @@ describe('the tour of the app', () => {
     for (const line of strings[locale].tourSlides) expect(line.trim()).not.toBe('');
   });
 
-  it('has a screenshot for each screen', () => {
-    for (let n = 1; n <= TOUR_SLIDES; n++) expect(Object.keys(images)).toContain(`../public/tour/${n}.webp`);
+  it('has a screenshot for each screen but the last, which an icon stands for', () => {
+    for (let n = 1; n <= TOUR_SCREENSHOTS; n++) expect(Object.keys(images)).toContain(`../public/tour/${n}.webp`);
   });
 });
