@@ -3,6 +3,8 @@ import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
 import { parseJoinHash } from './joinLink';
+import { prefs } from './platform/prefs';
+import { TourDialog } from './TourDialog';
 import { CalendarView } from './views/CalendarView';
 
 // The calendar is what opens; the other screens load when first visited, which keeps the first download small.
@@ -10,6 +12,8 @@ const TracksView = lazy(() => import('./views/TracksView').then((m) => ({ defaul
 const GroupsView = lazy(() => import('./views/GroupsView').then((m) => ({ default: m.GroupsView })));
 const ProgressView = lazy(() => import('./views/ProgressView').then((m) => ({ default: m.ProgressView })));
 const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
+
+const TOUR_SEEN_KEY = 'azk.tourSeen';
 
 type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
 
@@ -21,6 +25,12 @@ export function App() {
   const { sync, persistent } = useServices();
   const repo = useRepo();
   const [doneNote, setDoneNote] = useState<string | null>(null);
+  // Offered on the first visit, unless the person came to a place (an invitation, or back from another app).
+  const [tourOpen, setTourOpen] = useState(() => prefs.get(TOUR_SEEN_KEY) !== '1' && !location.hash && !location.search);
+  // Seen is remembered as soon as it opens, so it does not come back by itself however it is closed.
+  useEffect(() => {
+    if (tourOpen) prefs.set(TOUR_SEEN_KEY, '1');
+  }, [tourOpen]);
 
   // An invitation, or "done" sent back by one of the author's study apps as `#done=<track>&day=<date>`.
   // Read on arrival and whenever the hash changes, so a link opened in this same tab is not ignored.
@@ -148,9 +158,10 @@ export function App() {
             onOpenSettings={() => setTab('settings')}
           />
         )}
-        {tab === 'settings' && <SettingsView />}
+        {tab === 'settings' && <SettingsView onOpenTour={() => setTourOpen(true)} />}
         </Suspense>
       </main>
+      {tourOpen && <TourDialog onClose={() => setTourOpen(false)} />}
     </div>
   );
 }

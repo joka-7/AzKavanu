@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { strings } from '../src/i18n';
+import { TOUR_SLIDES } from '../src/TourDialog';
+
+describe('the tour of the app', () => {
+  const images = import.meta.glob('../public/tour/*.webp');
+
+  it.each(['en', 'he'] as const)('has a line in %s for each screen', (locale) => {
+    expect(strings[locale].tourSlides).toHaveLength(TOUR_SLIDES);
+    for (const line of strings[locale].tourSlides) expect(line.trim()).not.toBe('');
+  });
+
+  it('has a screenshot for each screen', () => {
+    for (let n = 1; n <= TOUR_SLIDES; n++) expect(Object.keys(images)).toContain(`../public/tour/${n}.webp`);
+  });
+});

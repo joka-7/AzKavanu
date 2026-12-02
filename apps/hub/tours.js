@@ -82,7 +82,7 @@ export const TOURS = {
     folder: 'az-kavanu',
     slides: [
       {
-        he: 'לוח: מה ללמוד היום ומה הוזמן לכל יום, לפי תאריך עברי ולועזי, עם סימון מה שנלמד.',
+        he: 'לוח: מה ללמוד היום ומה נקבע לכל יום, לפי תאריך עברי ולועזי, עם סימון מה שנלמד.',
         en: 'Calendar: what to study today and what is set for each day, by Hebrew and civil date, with what you learned marked.',
         fr: 'Calendrier : quoi étudier aujourd’hui et ce qui est prévu chaque jour, en dates hébraïque et civile, avec ce que vous avez étudié marqué.',
       },

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function dismissInstallBanner(page: Page) {
+  // The tour of the app opens on a first visit, over everything else.
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   const notNow = page.getByRole('button', { name: 'Not now' });
   if (await notNow.isVisible()) await notNow.click();
 }
@@ -81,4 +83,25 @@ test('the progress page of a track does not scroll sideways', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Psalms' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('the tour opens on a first visit, not again after it is closed, and from the settings', async ({ browser }) => {
+  const page = await browser.newPage();
+  const tour = page.getByRole('dialog');
+  await page.goto('/');
+  await expect(tour).toBeVisible();
+  await expect(tour.getByText('1 of 4')).toBeVisible();
+  await tour.getByRole('button', { name: 'Next' }).click();
+  await expect(tour.getByText('2 of 4')).toBeVisible();
+  await tour.getByRole('button', { name: 'Close' }).click();
+  await expect(tour).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Az Kavanu' })).toBeVisible();
+  await expect(tour).toBeHidden();
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Tour of the app' }).click();
+  await expect(tour.getByText('1 of 4')).toBeVisible();
+  await page.close();
 });
