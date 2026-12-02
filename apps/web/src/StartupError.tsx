@@ -50,7 +50,7 @@ export function StartupError({ error }: { error: unknown }) {
           </button>
         </div>
         {problem && (
-          <p className="error" dir="ltr">
+          <p className="error" role="alert" dir="ltr">
             {problem}
           </p>
         )}

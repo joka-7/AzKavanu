@@ -1,8 +1,9 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, toISODate, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
+import { intlFor } from '../i18n';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
@@ -132,7 +133,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
         <strong>{t.groupsAccessTitle}</strong>
       </p>
       <p>{t.groupsAccessExplain}</p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" onClick={() => void allow()} disabled={busy}>
         {t.groupsAccessButton}
       </button>
@@ -297,7 +298,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           </>
         )}
       </fieldset>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
           {t.create}
@@ -411,7 +412,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
           <p className="muted small">{info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
         </>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
           {info ? t.join : t.joinLookup}
@@ -480,11 +481,14 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
   const phone = parseInvitePhone(invitePhone);
+  const week = weeklySummary(group.members);
+  const weekLines = [...week.rows.map((r) => t.weekRow(r.displayName, t.weekDays(r.doneDays))), t.weekTogether(t.weekDays(week.totalDoneDays))];
+  const weekText = t.weekShareText(group.name, weekLines);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
   const accessWarning = group.access === 'link' && group.mode === 'progress' ? (group.signed ? t.accessNoteLinkSigned : t.accessNoteLinkEdit) : null;
-  const dayFmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'narrow' });
+  const dayFmt = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -722,7 +726,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </ul>
         </div>
       )}
-      {group.error && <p className="error">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
+      {group.error && <p className="error" role="alert">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
@@ -766,6 +770,31 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </div>
         ))}
       </div>
+      )}
+
+      {group.mode === 'progress' && group.members.length > 0 && (
+        <section className="invite-panel" aria-label={t.weekTitle}>
+          <h3 className="section-label">{t.weekTitle}</h3>
+          <ul className="access-list">
+            {week.rows.map((r) => (
+              <li key={r.memberId}>{t.weekRow(r.displayName, t.weekDays(r.doneDays))}</li>
+            ))}
+            <li>{t.weekTogether(t.weekDays(week.totalDoneDays))}</li>
+          </ul>
+          <div className="session-links">
+            {canShare && (
+              <button className="session-link" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
+                {t.weekShare}
+              </button>
+            )}
+            <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
+              {t.weekShareWhatsapp}
+            </a>
+            <a className="session-link" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
+              {t.weekShareEmail}
+            </a>
+          </div>
+        </section>
       )}
 
       {owner && inviteOpen && (
@@ -899,7 +928,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         </form>
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       <div className="group-actions">
         {owner && (

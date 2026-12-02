@@ -743,7 +743,7 @@ export function TracksView() {
           )}
         </fieldset>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <div className="actions">
           <button type="submit" className="btn primary">
@@ -779,7 +779,7 @@ export function TracksView() {
           <button className="btn primary" onClick={() => void mergeDuplicates()}>
             {t.mergeDuplicates}
           </button>
-          {mergeError && <p className="error">{mergeError}</p>}
+          {mergeError && <p className="error" role="alert">{mergeError}</p>}
         </div>
       )}
       {undoable && (

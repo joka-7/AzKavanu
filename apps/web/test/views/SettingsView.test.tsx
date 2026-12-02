@@ -30,6 +30,30 @@ async function chooseFile(text: string) {
 describe('SettingsView', () => {
   afterEach(cleanup);
 
+  it.each([
+    ['English', 'en'],
+    ['עברית', 'he'],
+    ['Français', 'fr'],
+  ])('switches the interface to %s', async (label, locale) => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
+
+    expect(services.repo.setting('locale', 'none')).toBe(locale);
+  });
+
+  it('lets the person make all text larger, and remembers the choice', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    expect(screen.getByRole('button', { name: 'Normal' }).getAttribute('aria-pressed')).toBe('true');
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Larger' })));
+
+    expect(services.repo.setting('textSize', 'normal')).toBe('larger');
+    expect(screen.getByRole('button', { name: 'Larger' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('introduces the app and says where the data lives', async () => {
     renderWith(await testServices(), <SettingsView onOpenTour={() => undefined} />);
 

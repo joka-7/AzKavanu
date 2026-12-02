@@ -8,7 +8,9 @@ describe('defaultsForLanguage', () => {
     { language: 'en', locale: 'en', israel: false },
     { language: 'en-US', locale: 'en', israel: false },
     { language: 'EN-gb', locale: 'en', israel: false },
-    { language: 'fr-FR', locale: 'he', israel: true },
+    { language: 'fr', locale: 'fr', israel: false },
+    { language: 'fr-FR', locale: 'fr', israel: false },
+    { language: 'FR-ca', locale: 'fr', israel: false },
     { language: 'ru', locale: 'he', israel: true },
     { language: '', locale: 'he', israel: true },
   ])('$language gives $locale and Israel=$israel', ({ language, locale, israel }) => {

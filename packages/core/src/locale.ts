@@ -1,5 +1,10 @@
-/** First-run defaults from the device language: Hebrew and the Israel parasha calendar, unless the device is set to English. */
-export function defaultsForLanguage(language: string): { locale: 'he' | 'en'; israel: boolean } {
-  const english = language.toLowerCase().startsWith('en');
-  return { locale: english ? 'en' : 'he', israel: !english };
+/**
+ * First-run defaults from the device language: English or French as such, outside Israel's parasha
+ * calendar; any other language gets Hebrew and the Israel calendar.
+ */
+export function defaultsForLanguage(language: string): { locale: 'he' | 'en' | 'fr'; israel: boolean } {
+  const lower = language.toLowerCase();
+  if (lower.startsWith('en')) return { locale: 'en', israel: false };
+  if (lower.startsWith('fr')) return { locale: 'fr', israel: false };
+  return { locale: 'he', israel: true };
 }

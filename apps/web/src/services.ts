@@ -301,6 +301,17 @@ export interface Services {
 
 const PLATFORM = isNative ? 'android' : 'web';
 
+/**
+ * Before French existed, a device not set to English opened in Hebrew, and nothing was stored. People
+ * who already use the app and never chose a language keep what they saw, instead of being switched.
+ */
+export async function keepEarlierLanguage(repo: Repository, language: string): Promise<void> {
+  const chose = repo.setting<string | null>('locale', null) !== null;
+  const usedBefore = repo.setting<boolean | null>('israel', null) !== null;
+  if (chose || !usedBefore) return;
+  await repo.setSetting('locale', language.toLowerCase().startsWith('en') ? 'en' : 'he');
+}
+
 const DEVICE_ID_KEY = 'kavanu.deviceId';
 
 function deviceId(): string {
@@ -347,8 +358,12 @@ export async function createServices(): Promise<Services> {
   }
 
   // The weekly parasha differs between Israel and elsewhere; start from the device language.
+  await keepEarlierLanguage(repo, navigator.language);
   if (repo.setting<boolean | null>('israel', null) === null) {
-    await repo.setSetting('israel', defaultsForLanguage(navigator.language).israel);
+    const defaults = defaultsForLanguage(navigator.language);
+    await repo.setSetting('israel', defaults.israel);
+    // Stored from the first run on, so a later change to the defaults never changes a person's language.
+    await repo.setSetting('locale', defaults.locale);
   }
 
   const notifier = createNotifier();

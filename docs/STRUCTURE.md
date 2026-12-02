@@ -313,7 +313,8 @@ AzKavanu/
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
-│       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew
+│       │   ├── i18n.fr.ts
+│       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
@@ -339,6 +340,7 @@ AzKavanu/
 │       │   ├── TourDialog.test.ts
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
+│       │   ├── i18n.test.ts
 │       │   ├── joinLink.test.ts
 │       │   ├── services.test.ts
 │       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
@@ -399,7 +401,8 @@ AzKavanu/
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
 │       │   ├── signing.ts
-│       │   └── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
+│       │   ├── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
+│       │   └── weekly.ts
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
 │       │   ├── dedupe.test.ts
@@ -408,7 +411,8 @@ AzKavanu/
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── signing.test.ts
-│       │   └── sync.test.ts
+│       │   ├── sync.test.ts
+│       │   └── weekly.test.ts
 │       ├── package.json
 │       └── tsconfig.json
 ├── scripts/

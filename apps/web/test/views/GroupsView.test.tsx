@@ -223,6 +223,36 @@ describe('GroupsView', () => {
     expect(screen.getByRole('textbox', { name: 'Phone number (optional)' })).toHaveProperty('value', '');
   });
 
+  it('shows a shared-progress group its week: days studied per member, the total, and a way to share it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: track.id });
+    await dana.repo.setDone(track.id, '2026-11-12', true);
+    await dana.repo.setDone(track.id, '2026-11-11', true);
+    await dana.groups.sync();
+
+    await show(dana);
+
+    expect(screen.getByText('This week')).toBeTruthy();
+    expect(screen.getByText('Dana: 2 days')).toBeTruthy();
+    expect(screen.getByText('All members together: 2 days')).toBeTruthy();
+    const whatsapp = screen.getByRole('link', { name: 'Share the week on WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(whatsapp)).toContain('Morning');
+    expect(decodeURIComponent(whatsapp)).toContain('Dana: 2 days');
+    expect(dana.repo.memberships()[id]).toBeTruthy();
+  });
+
+  it('shows no weekly card for a schedule-only group, where nothing about members is shared', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, mode: 'schedule', access: { kind: 'link' } });
+
+    await show(dana);
+
+    expect(screen.queryByText('This week')).toBeNull();
+  });
+
   it('lets the owner write a note for the group, and a member read it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);

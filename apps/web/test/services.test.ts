@@ -3,7 +3,7 @@ import { GroupManager, MemoryDrive, MemoryGroupFiles, MemoryStore, Repository, W
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AuthRequiredError, type AccessTokenSource } from '../src/platform/googleAuth';
 import { GoogleGroupFiles } from '../src/platform/googleGroupFiles';
-import { SyncController } from '../src/services';
+import { SyncController, keepEarlierLanguage } from '../src/services';
 
 /** A sign-in that records each interactive request and answers from a script. */
 class FakeAuth implements AccessTokenSource {
@@ -209,5 +209,27 @@ describe('SyncController.renewOnGesture', () => {
     await settle();
     expect(sync.connected).toBe(false);
     expect(sync.getStatus().state).toBe('disconnected');
+  });
+});
+
+describe('keepEarlierLanguage', () => {
+  async function replica(settings: Record<string, unknown>) {
+    const repo = new Repository(new MemoryStore(), 'test');
+    await repo.load();
+    for (const [key, value] of Object.entries(settings)) await repo.setSetting(key, value);
+    return repo;
+  }
+
+  it.each([
+    ['a French device that has used the app and never chose a language', { israel: true }, 'fr-FR', 'he'],
+    ['an English device that has used the app and never chose a language', { israel: false }, 'en-US', 'en'],
+    ['a device whose person chose French', { israel: true, locale: 'fr' }, 'he-IL', 'fr'],
+    ['a device opened for the first time', {}, 'fr-FR', 'none'],
+  ])('for %s', async (_name, settings, language, expected) => {
+    const repo = await replica(settings);
+
+    await keepEarlierLanguage(repo, language);
+
+    expect(repo.setting('locale', 'none')).toBe(expected);
   });
 });

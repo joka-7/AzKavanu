@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
 import { describeError } from '../errors';
-import type { Locale } from '../i18n';
+import { intlFor, type Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 
@@ -62,7 +62,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       case 'error':
         return t.driveError(describeError(status.error, t));
       case 'synced':
-        return t.driveSynced(new Date(status.at).toLocaleTimeString(locale === 'he' ? 'he-IL' : 'en-GB', { timeStyle: 'short' }));
+        return t.driveSynced(new Date(status.at).toLocaleTimeString(intlFor(locale), { timeStyle: 'short' }));
     }
   })();
   const docErrors = status.state === 'synced' ? status.report.errors : [];
@@ -106,7 +106,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
         <h2 className="section-label">{t.storage}</h2>
         <p role="status">{message}</p>
         {docErrors.length > 0 && (
-          <p className="error">
+          <p className="error" role="alert">
             {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}
           </p>
         )}
@@ -160,9 +160,20 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       <section className="card">
         <h2 className="section-label">{t.language}</h2>
         <div className="segmented wide" role="group" aria-label={t.language}>
-          {(['en', 'he'] as Locale[]).map((l) => (
+          {(['en', 'he', 'fr'] as Locale[]).map((l) => (
             <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void repo.setSetting('locale', l)}>
-              {l === 'en' ? 'English' : 'עברית'}
+              {l === 'en' ? 'English' : l === 'he' ? 'עברית' : 'Français'}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="section-label">{t.textSize}</h2>
+        <div className="segmented wide" role="group" aria-label={t.textSize}>
+          {(['normal', 'large', 'larger'] as const).map((size) => (
+            <button key={size} aria-pressed={repo.setting('textSize', 'normal') === size} onClick={() => void repo.setSetting('textSize', size)}>
+              {size === 'normal' ? t.textNormal : size === 'large' ? t.textLarge : t.textLarger}
             </button>
           ))}
         </div>

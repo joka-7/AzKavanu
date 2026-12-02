@@ -1,6 +1,7 @@
 import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
+import { fr, frCycleNames } from './i18n.fr';
 
-export type Locale = 'en' | 'he';
+export type Locale = 'en' | 'he' | 'fr';
 
 const en = {
   appName: 'Az Kavanu',
@@ -49,6 +50,19 @@ const en = {
   navCalendar: 'Calendar',
   navTracks: 'Tracks',
   navProgress: 'Progress',
+  weekTitle: 'This week',
+  weekDays: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+  weekRow: (name: string, days: string) => `${name}: ${days}`,
+  weekTogether: (days: string) => `All members together: ${days}`,
+  weekShareText: (group: string, lines: string[]) => `${group}, this week:\n${lines.join('\n')}`,
+  weekShare: 'Share the week',
+  weekShareWhatsapp: 'Share the week on WhatsApp',
+  weekShareEmail: 'Share the week by email',
+  skipToContent: 'Skip to main content',
+  textSize: 'Text size',
+  textNormal: 'Normal',
+  textLarge: 'Large',
+  textLarger: 'Larger',
   aboutTitle: 'About Az Kavanu',
   aboutText: 'Az Kavanu helps you decide what to study and when, mark what you studied, and see how it is going: streaks, a year at a glance and the days you can still catch up. Study alone or with a study partner or group. Everything is kept on your device and, if you connect it, in your own Google Drive; there is no server of ours that can read it.',
   heatmapLabel: (title: string, done: number, missed: number) => `${title}: ${done} days done, ${missed} missed, in the last year`,
@@ -465,7 +479,7 @@ const en = {
   statusOffline: 'Offline',
 };
 
-type Strings = typeof en;
+export type Strings = typeof en;
 
 const he: Strings = {
   appName: 'אז קבענו',
@@ -514,6 +528,19 @@ const he: Strings = {
   navCalendar: 'לוח',
   navTracks: 'מסלולים',
   navProgress: 'התקדמות',
+  weekTitle: 'השבוע',
+  weekDays: (n) => (n === 1 ? 'יום אחד' : `${n} ימים`),
+  weekRow: (name, days) => `${name}: ${days}`,
+  weekTogether: (days) => `כל החברים ביחד: ${days}`,
+  weekShareText: (group, lines) => `${group}, השבוע:\n${lines.join('\n')}`,
+  weekShare: 'שיתוף השבוע',
+  weekShareWhatsapp: 'שיתוף השבוע ב־WhatsApp',
+  weekShareEmail: 'שיתוף השבוע בדוא״ל',
+  skipToContent: 'דילוג לתוכן הראשי',
+  textSize: 'גודל טקסט',
+  textNormal: 'רגיל',
+  textLarge: 'גדול',
+  textLarger: 'גדול יותר',
   aboutTitle: 'על אז קבענו',
   aboutText: 'אז קבענו עוזרת לקבוע מה ללמוד ומתי, לסמן מה למדתם ולראות איך זה מתקדם: רצפים, שנה במבט אחד והימים שעוד אפשר להשלים. אפשר ללמוד לבד, עם חברותא או בקבוצה. הכול נשמר במכשיר שלכם, ואם תחברו – גם ב־Google Drive שלכם; אין שרת שלנו שיכול לקרוא אותו.',
   heatmapLabel: (title, done, missed) => `${title}: ${done} ימים שהושלמו, ${missed} שהוחמצו, בשנה האחרונה`,
@@ -927,7 +954,12 @@ const he: Strings = {
   statusOffline: 'לא מקוון',
 };
 
-export const strings: Record<Locale, Strings> = { en, he };
+export const strings: Record<Locale, Strings> = { en, he, fr };
+
+/** The `Intl` language tag for an interface language; anything unknown formats as English. */
+export function intlFor(locale: string): string {
+  return locale === 'he' ? 'he-IL' : locale === 'fr' ? 'fr-FR' : 'en-GB';
+}
 
 /** Display names of the established cycles. */
 export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
@@ -975,6 +1007,7 @@ export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
     psalms: 'תהילים (מחזור חודשי)',
     tanyaYomi: 'תניא (יומי)',
   },
+  fr: frCycleNames,
 };
 
 export function defaultLocale(): Locale {

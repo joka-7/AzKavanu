@@ -1,9 +1,10 @@
 import { toISODate, trackProgress, type ISODate, type StudyTrack } from '@kavanu/core';
 import { useEffect, useRef } from 'react';
 import { useLocale, useRepo } from '../context';
+import { intlFor } from '../i18n';
 
 const dayLabel = (date: ISODate, locale: string) =>
-  new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(
+  new Intl.DateTimeFormat(intlFor(locale), { weekday: 'short', day: 'numeric', month: 'short' }).format(
     new Date(`${date}T12:00:00`),
   );
 

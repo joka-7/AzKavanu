@@ -1,11 +1,11 @@
 import { gematriya } from '@hebcal/core';
 import { getCurriculum, recurrenceOf, type Schedule } from '@kavanu/core';
-import type { cycleNames, strings } from './i18n';
+import { intlFor, type cycleNames, type strings } from './i18n';
 
 type T = (typeof strings)['en'];
 
 export function weekdayNames(locale: string): string[] {
-  const fmt = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-GB', { weekday: 'short' });
+  const fmt = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'short' });
   // 1 November 2026 is a Sunday.
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2026, 10, 1 + i)));
 }
