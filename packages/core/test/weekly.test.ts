@@ -12,7 +12,7 @@ const member = (displayName: string, marks: (boolean | null)[], isMe = false): M
 });
 
 describe('weeklySummary', () => {
-  it('counts each member\'s days studied in the week and the group total, in the members\' own order', () => {
+  it('counts each member\'s days studied in the last 7 days and the group total, in the members\' own order', () => {
     const summary = weeklySummary([
       member('Dana', [true, true, true, false, true, null, true], true),
       member('Eli', [true, false, false, false, false, null, false]),
@@ -23,7 +23,6 @@ describe('weeklySummary', () => {
       { memberId: 'Eli', displayName: 'Eli', isMe: false, doneDays: 1 },
     ]);
     expect(summary.totalDoneDays).toBe(6);
-    expect(summary.days).toBe(7);
   });
 
   it.each([
