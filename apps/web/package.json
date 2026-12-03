@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
-    "@capacitor/core": "^8.6.0",
+    "@capacitor/core": "^9.0.0",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/share": "^8.0.3",
     "@capgo/capacitor-social-login": "^8.7.13",
