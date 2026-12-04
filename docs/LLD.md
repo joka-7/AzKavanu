@@ -161,6 +161,9 @@ Signed groups at file version 4 add three optional fields to the owner-signed `m
 | `successor` | owner (`offerOwnership`, removed by `withdrawOwnershipOffer` until it is signed) | The member offered the group, their key, and `at`, the offer's stamp. Nothing is signed for them at this point |
 | `successor.link` | owner's app, on sync | Added once the chosen member's own signed section carries `takeOver: <at>`, accepting this very offer (`acceptOwnership`): the owner's signature over `chainMessage(group, index, key)`. From then on the offer cannot be withdrawn |
 | `chain` | new owner's app, on sync | Every owner's key from the first, each later one with the previous owner's `link`. The record is then signed by the new owner, and `pub` is the last key in the chain |
+| `removed` | owner (`removeMember`) | Member places the owner removed; file version 5, written only once someone is removed (`REMOVAL_GROUP_SCHEMA_VERSION`). `groups()` hides those sections from everyone and `counts` leaves them out of the limit; the removed member's own view shows `GroupView.removed`. The section stays in the file because only its member can sign it, and a removed member can rejoin by link unless the owner closes access (`setAccess`) |
+
+The owner's settings panel also edits the group's name and size limit (`updateGroup`, never below the members already counted) and switches the file between link access and named accounts (`setAccess`, which changes Drive sharing and `meta.access`).
 
 A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned
 key to its own (`chainLeads`), each step verified. Since an owner signs a step only after the member

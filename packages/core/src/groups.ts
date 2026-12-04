@@ -4,6 +4,7 @@ import { parseHlc } from './hlc';
 import {
   GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
+  REMOVAL_GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
   SIGNED_GROUP_SCHEMA_VERSION,
@@ -107,6 +108,8 @@ export interface GroupView {
   pending: { memberId: string; displayName: string }[];
   /** My section waits for the owner's approval, so the others do not see it yet. */
   awaitingApproval: boolean;
+  /** The owner removed my section, so the others no longer see it. */
+  removed: boolean;
   /**
    * Owner: my track's schedule or link changed since the group's plan was written. Member: the
    * group's plan differs from my track, and I have not chosen to keep mine for this plan.
@@ -147,6 +150,7 @@ function needsApproval(meta: GroupMeta): boolean {
 
 /** Whether a member section counts: shown to others and counted against the limit. */
 function counts(meta: GroupMeta, key: string, rec: GroupMember): boolean {
+  if (meta.removed?.includes(key)) return false;
   return !needsApproval(meta) || (rec.pub !== undefined && meta.admitted?.[key] === rec.pub);
 }
 
@@ -325,10 +329,15 @@ export class GroupManager {
       const members: MemberView[] = [];
       const pending: GroupView['pending'] = [];
       let awaitingApproval = false;
+      let removed = false;
       for (const [key, rec] of Object.entries(cached.doc.records)) {
         if (meta.mode === 'schedule' || rec.kind !== 'member' || rec.left) continue;
         const memberId = key.slice('member:'.length);
         const isMe = memberId === m.memberId;
+        if (meta.removed?.includes(key)) {
+          if (isMe) removed = true;
+          continue;
+        }
         if (!counts(meta, key, rec)) {
           if (isMe) awaitingApproval = true;
           else {
@@ -354,7 +363,7 @@ export class GroupManager {
               accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -390,6 +399,66 @@ export class GroupManager {
     if (!m || m.left) throw new Error('Not a member of this group');
     if (m.role !== 'owner') throw new Error('Only the owner can change the group\'s note');
     await this.changeMeta(groupId, m, ({ description: _old, ...rest }) => (note ? { ...rest, description: note } : rest));
+  }
+
+  /**
+   * Owner: change the group's name or size limit (`null` lifts the limit). A limit cannot be set
+   * below the members already in, and means nothing in a schedule-only group.
+   */
+  async updateGroup(groupId: string, input: { name?: string; maxMembers?: number | null }): Promise<void> {
+    const m = this.owner(groupId, 'settings');
+    const name = input.name?.trim();
+    if (name !== undefined && (name.length < 1 || name.length > 80)) throw new Error('A group name is 1 to 80 characters');
+    const max = input.maxMembers;
+    if (typeof max === 'number' && (!Number.isInteger(max) || max < 2 || max > 100)) throw new Error('A group holds 2 to 100 members');
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    if (meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
+    if (typeof max === 'number') {
+      if (meta.mode === 'schedule') throw new Error('A schedule-only group has no size limit');
+      const doc = this.cache.get(groupId)?.doc;
+      if (doc && max < countedMembers(meta, doc)) throw new Error('The group already has more members than that');
+    }
+    await this.changeMeta(groupId, m, ({ maxMembers: _old, ...rest }) => ({
+      ...rest,
+      ...(name !== undefined ? { name } : {}),
+      ...(max === undefined ? (meta.maxMembers !== undefined ? { maxMembers: meta.maxMembers } : {}) : max === null ? {} : { maxMembers: max }),
+    }));
+  }
+
+  /** Owner: open the group to anyone with the link, or close it to the Google accounts added to its file. */
+  async setAccess(groupId: string, kind: 'link' | 'accounts'): Promise<void> {
+    const m = this.owner(groupId, 'settings');
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    if (meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
+    await this.files.setLinkAccess(m.driveFileId, kind === 'link' ? (meta.mode === 'schedule' ? 'reader' : 'writer') : null);
+    await this.changeMeta(groupId, m, (current) => ({ ...current, access: kind }));
+  }
+
+  /**
+   * Owner of a signed shared-progress group: take a member out. Their section stays in the file
+   * (only they can sign it) but is no longer shown or counted. Closing the group's access keeps
+   * them from coming back with the link.
+   */
+  async removeMember(groupId: string, memberId: string): Promise<void> {
+    const { m, doc, meta } = await this.owned(groupId);
+    if (meta.mode !== 'progress') throw new Error('Only shared-progress groups have members to remove');
+    const key = memberKey(memberId);
+    if (memberId === m.memberId) throw new Error('Leave the group instead of removing yourself');
+    if (doc.records[key]?.kind !== 'member') throw new Error('Choose a member of this group');
+    const { [key]: _gone, ...admitted } = meta.admitted ?? {};
+    const { admitted: _old, ...rest } = meta;
+    await this.writeMeta(groupId, m, doc, {
+      ...rest,
+      ...(meta.admitted ? { admitted } : {}),
+      removed: [...new Set([...(meta.removed ?? []), key])],
+    });
+  }
+
+  private owner(groupId: string, what: string): Membership {
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    if (m.role !== 'owner') throw new Error(`Only the owner can change the group's ${what}`);
+    return m;
   }
 
   /** Owner: write a changed group record, signed when the group is, so members are offered the change. */
@@ -791,7 +860,8 @@ export class GroupManager {
     if (unsigned.pub !== (await this.signer.existingPublicKey(m.memberId))) throw new Error('Only the owner can do this');
     const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.repo.clock.tick() });
     // Validated before upload: a file this app cannot read back would lock every member out.
-    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, GROUP_SCHEMA_VERSION), records: { ...doc.records, meta: next } });
+    const written = next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
+    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written), records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }
