@@ -10,6 +10,8 @@ export const SCHEMA_VERSION = 1;
  * list the members the owner approved and hand the group over to a new owner.
  */
 export const GROUP_SCHEMA_VERSION = 4;
+/** 5 is a signed group whose group record also lists members the owner removed; written only once someone is removed. */
+export const REMOVAL_GROUP_SCHEMA_VERSION = 5;
 /** The first version whose shared-progress entries are signed. */
 export const SIGNED_GROUP_SCHEMA_VERSION = 3;
 /** The version a schedule-only group file is written at. */
@@ -182,6 +184,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     access: z.enum(['link', 'accounts']).optional(),
     /** Signed groups with a size limit: the approved members, by place in the file, with the key each was approved under. */
     admitted: z.record(z.string().max(80), publicKey).refine((r) => Object.keys(r).length <= 200).optional(),
+    /** Signed shared-progress groups: places in the file (`member:<id>`) of members the owner removed; they are no longer shown or counted. */
+    removed: z.array(z.string().max(80)).max(200).optional(),
     /**
      * Signed groups: the member the owner offered the group to, and when (`at`). `link` is the owner's
      * signature handing it over, added only once that member has accepted this offer.
@@ -224,7 +228,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > REMOVAL_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, REMOVAL_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 

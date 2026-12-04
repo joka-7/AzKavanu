@@ -43,7 +43,9 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
   // While the sign-in waits to be renewed, the groups stay on screen from this device's copy; the
   // reconnect banner above covers it. Only a device never connected needs Drive first.
   if (!sync.connected) {
+    const saved = groups.groups();
     return (
+      <div className="stack wide">
       <section className="card">
         <h2>{join ? t.joinTitle : t.navGroups}</h2>
         <p>{t.groupsNeedDrive}</p>
@@ -56,6 +58,11 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
           </button>
         </div>
       </section>
+      {saved.length > 0 && <p className="muted small">{t.groupsOfflineNote}</p>}
+      {saved.map((g) => (
+        <GroupCard key={g.id} group={g} onLeft={() => {}} />
+      ))}
+      </div>
     );
   }
 
@@ -471,6 +478,10 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
   /** Owner only: the named accounts the file is shared with; null while the list is closed. */
   const [people, setPeople] = useState<readonly PersonWithAccess[] | null>(null);
   const [handOverOpen, setHandOverOpen] = useState(false);
+  /** Owner: the settings panel, holding the name, size limit, who may join and the members. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState(group.name);
+  const [maxDraft, setMaxDraft] = useState(group.maxMembers === undefined ? '' : String(group.maxMembers));
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -598,6 +609,26 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
       setNotice(t.accessRemoved(person.email));
     });
 
+  const saveSettings = () =>
+    run(async () => {
+      const max = maxDraft.trim() === '' ? null : Math.floor(Number(maxDraft));
+      await groups.updateGroup(group.id, { name: nameDraft, ...(group.mode === 'progress' ? { maxMembers: max } : {}) });
+      setNotice(t.groupSettingsSaved);
+    });
+
+  const changeAccess = (kind: 'link' | 'accounts') =>
+    run(async () => {
+      await groups.setAccess(group.id, kind);
+      setNotice(t.groupSettingsSaved);
+    });
+
+  const removeMember = (memberId: string, name: string) =>
+    run(async () => {
+      if (!confirm(t.confirmRemoveMember(name))) return;
+      await groups.removeMember(group.id, memberId);
+      setNotice(t.memberRemoved(name));
+    });
+
   const leave = () =>
     run(async () => {
       if (!confirm(owner ? t.confirmLeaveOwner : t.confirmLeave)) return;
@@ -660,6 +691,7 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </>
         )}
       </div>
+      {group.removed && <p className="error" role="status">{t.removedFromGroup}</p>}
       {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApproval}</p>}
       {group.planDiffers && (
         <div className="invite-panel">
@@ -927,6 +959,58 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
           </button>
         </form>
       )}
+      {owner && settingsOpen && (
+        <form
+          className="invite-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveSettings();
+          }}
+        >
+          <label className="field">
+            <span>{t.groupName}</span>
+            <input required maxLength={80} value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} />
+          </label>
+          {group.mode === 'progress' && (
+            <label className="field narrow">
+              <span>{t.groupMax}</span>
+              <input type="number" min={2} max={100} value={maxDraft} onChange={(e) => setMaxDraft(e.target.value)} />
+              <span className="muted small">{t.groupMaxHint}</span>
+            </label>
+          )}
+          <button className="btn primary" disabled={busy}>
+            {t.saveGroupSettings}
+          </button>
+          <fieldset className="field">
+            <legend>{t.joinWho}</legend>
+            <div className="choice-rows">
+              {(['link', 'accounts'] as const).map((a) => (
+                <label key={a} className="choice-row">
+                  <input type="radio" name={`access-${group.id}`} checked={(group.access ?? 'link') === a} disabled={busy} onChange={() => void changeAccess(a)} />
+                  <span>
+                    <strong>{a === 'link' ? t.accessLink : group.mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {group.mode === 'progress' && others.length > 0 && (
+            <>
+              <h3 className="section-label">{t.groupMembersTitle}</h3>
+              <ul className="access-list">
+                {others.map((x) => (
+                  <li key={x.memberId}>
+                    <span>{x.displayName}</span>
+                    <button type="button" className="btn danger" disabled={busy} onClick={() => void removeMember(x.memberId, x.displayName)} aria-label={`${t.removeMember}: ${x.displayName}`}>
+                      {t.removeMember}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </form>
+      )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -939,6 +1023,19 @@ function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: bo
         {myTrack && (
           <button className="session-link" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
             {t.addToCalendarBtn}
+          </button>
+        )}
+        {owner && (
+          <button
+            className="session-link"
+            aria-expanded={settingsOpen}
+            onClick={() => {
+              setSettingsOpen(!settingsOpen);
+              setNameDraft(group.name);
+              setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
+            }}
+          >
+            {t.groupSettings}
           </button>
         )}
         {owner ? (

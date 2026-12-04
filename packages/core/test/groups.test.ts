@@ -297,7 +297,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(5))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(6))).toThrow(SchemaTooNewError);
   });
 });
 
@@ -1018,5 +1018,65 @@ describe('updating the group\'s plan', () => {
   ] as const)('refuses a group note from %s', async (_name, who, note, message) => {
     const group = await groupOf('progress');
     await expect(group[who].groups.updateNote(group.groupId, note)).rejects.toThrow(message);
+  });
+});
+
+describe('GroupManager owner settings', () => {
+  async function trio() {
+    const { files, dana, groupId, fileId } = await setup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    const eliId = eli.repo.memberships()[groupId]!.memberId;
+    return { files, dana, eli, groupId, fileId, eliId };
+  }
+  const names = (g: GroupManager) => g.groups()[0]!.members.map((m) => m.displayName).sort();
+
+  it('updateGroup renames, sets and lifts the limit, and refuses bad input', async () => {
+    const { dana, eli, groupId, files, fileId } = await trio();
+    await dana.groups.updateGroup(groupId, { name: '  Evening Daf ', maxMembers: 5 });
+    expect(dana.groups.groups()[0]).toMatchObject({ name: 'Evening Daf', maxMembers: 5 });
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]).toMatchObject({ name: 'Evening Daf', maxMembers: 5 });
+    await dana.groups.updateGroup(groupId, { name: 'Late Daf' });
+    expect(dana.groups.groups()[0]).toMatchObject({ name: 'Late Daf', maxMembers: 5 });
+    await dana.groups.updateGroup(groupId, { maxMembers: null });
+    expect(dana.groups.groups()[0]!.maxMembers).toBeUndefined();
+    await expect(dana.groups.updateGroup(groupId, { name: '  ' })).rejects.toThrow('1 to 80');
+    await expect(dana.groups.updateGroup(groupId, { maxMembers: 1 })).rejects.toThrow('2 to 100');
+    await expect(eli.groups.updateGroup(groupId, { name: 'Mine' })).rejects.toThrow('Only the owner');
+    expect(((await files.download(fileId)) as any).records.meta.name).toBe('Late Daf');
+  });
+
+  it('removeMember hides the member for everyone and keeps them out of the count', async () => {
+    const { dana, eli, groupId, fileId, files, eliId } = await trio();
+    await dana.groups.removeMember(groupId, eliId);
+    expect(names(dana.groups)).toEqual(['Dana']);
+    expect(((await files.download(fileId)) as any).schemaVersion).toBe(5);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]).toMatchObject({ removed: true });
+    expect(names(eli.groups)).toEqual(['Dana']);
+    await dana.groups.sync();
+    expect(names(dana.groups)).toEqual(['Dana']);
+    const peek = await dana.groups.peek(fileId);
+    expect(peek.memberCount).toBe(1);
+  });
+
+  it('removeMember refuses the owner, a stranger and non-owners', async () => {
+    const { dana, eli, groupId, eliId } = await trio();
+    const danaId = dana.repo.memberships()[groupId]!.memberId;
+    await expect(dana.groups.removeMember(groupId, danaId)).rejects.toThrow('Leave the group');
+    await expect(dana.groups.removeMember(groupId, 'm_nobody')).rejects.toThrow('Choose a member');
+    await expect(eli.groups.removeMember(groupId, eliId)).rejects.toThrow('Only the owner');
+  });
+
+  it('setAccess switches the file between link access and named accounts', async () => {
+    const { dana, groupId, fileId, files } = await trio();
+    await dana.groups.setAccess(groupId, 'link');
+    expect(files.access(fileId).link).toBe('writer');
+    expect(dana.groups.groups()[0]!.access).toBe('link');
+    await dana.groups.setAccess(groupId, 'accounts');
+    expect(files.access(fileId).link).toBeNull();
+    expect(dana.groups.groups()[0]!.access).toBe('accounts');
   });
 });
