@@ -18,7 +18,10 @@ describe('App', () => {
   beforeAll(async () => {
     await Promise.all([import('../src/views/SettingsView'), import('../src/views/GroupsView'), import('../src/views/TracksView')]);
   });
-  beforeEach(() => history.replaceState(null, '', '/'));
+  beforeEach(() => {
+    history.replaceState(null, '', '/');
+    localStorage.clear();
+  });
   afterEach(cleanup);
 
   it('offers a link that skips the tabs to the main content, for keyboard and screen-reader users', async () => {
@@ -58,7 +61,7 @@ describe('App', () => {
     expect(currentTab()).toBe(calendarTab);
   });
 
-  it('opens the Groups tab for an invitation link opened in a tab that already shows the app', async () => {
+  it('opens Meet mode, which holds the groups, for an invitation link opened in a tab that already shows the app', async () => {
     renderWith(await testServices(), <App />);
     expect(currentTab()).toBe('Calendar');
 
@@ -67,7 +70,8 @@ describe('App', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
 
-    expect(currentTab()).toBe('Groups');
+    expect(document.querySelector('.mode[aria-pressed="true"]')?.textContent).toBe('Meet');
+    expect(history.state).toEqual({ kavanuTab: 'groups' });
   });
 
   it('stays on the current tab when the language changes while an invitation is pending', async () => {
@@ -108,6 +112,50 @@ describe('App', () => {
     await settle();
 
     expect(currentTab()).toBe(expected);
+  });
+
+  describe('mode switch', () => {
+    const pressedMode = () => document.querySelector('.mode[aria-pressed="true"]')?.textContent;
+
+    it('opens in Study mode with the three study tabs and no Groups tab', async () => {
+      renderWith(await testServices(), <App />);
+
+      expect(pressedMode()).toBe('Study');
+      expect(['Calendar', 'Tracks', 'Progress'].every((name) => screen.queryByRole('button', { name }))).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Groups' })).toBeNull();
+    });
+
+    it('shows the groups screen under Meet, without a one-tab tab bar', async () => {
+      renderWith(await testServices(), <App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
+      await settle();
+
+      expect(pressedMode()).toBe('Meet');
+      expect(history.state).toEqual({ kavanuTab: 'groups' });
+      expect(document.querySelector('nav.tabs')).toBeNull();
+    });
+
+    it('opens Settings in the mode the visitor is in, and remembers the mode for the next visit', async () => {
+      renderWith(await testServices(), <App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
+      await settle();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      await settle();
+      expect(pressedMode()).toBe('Meet');
+
+      cleanup();
+      renderWith(await testServices(), <App />);
+      expect(pressedMode()).toBe('Meet');
+    });
+
+    it('opens in Meet mode for an invitation link', async () => {
+      history.replaceState(null, '', '/#join=abcdefghij12');
+      renderWith(await testServices(), <App />);
+
+      expect(pressedMode()).toBe('Meet');
+    });
   });
 
   it('warns when this browser will not keep the data', async () => {

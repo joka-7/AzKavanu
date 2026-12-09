@@ -17,9 +17,24 @@ const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ de
 const TEXT_SIZES: Record<string, string> = { normal: '100%', large: '125%', larger: '150%' };
 
 const TOUR_SEEN_KEY = 'azk.tourSeen';
+const MODE_KEY = 'azk.mode';
 
 type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
 const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'settings'];
+
+type Mode = 'learn' | 'meet';
+const MODES: readonly Mode[] = ['learn', 'meet'];
+/** The tabs each mode shows; Settings belongs to neither, so it opens in whichever mode the visitor is in. */
+const MODE_TABS: Record<Mode, readonly Tab[]> = { learn: ['calendar', 'tracks', 'progress'], meet: ['groups'] };
+
+function modeOfTab(tab: Tab): Mode | null {
+  return MODES.find((mode) => MODE_TABS[mode].includes(tab)) ?? null;
+}
+
+function savedMode(): Mode {
+  const saved = prefs.get(MODE_KEY);
+  return MODES.find((mode) => mode === saved) ?? 'learn';
+}
 
 /** The tab a history entry was made for; an entry made by anything else is the calendar. */
 function tabFromState(state: unknown): Tab {
@@ -30,19 +45,29 @@ function tabFromState(state: unknown): Tab {
 export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
-  const [tab, setTab] = useState<Tab>(join ? 'groups' : 'calendar');
+  const [mode, setMode] = useState<Mode>(() => (join ? 'meet' : savedMode()));
+  const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : MODE_TABS[mode][0] ?? 'calendar'));
   const firstTab = useRef(tab);
+
+  const showTab = (next: Tab) => {
+    const owner = modeOfTab(next);
+    if (owner) {
+      setMode(owner);
+      prefs.set(MODE_KEY, owner);
+    }
+    setTab(next);
+  };
 
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
   // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
   const goTab = (next: Tab) => {
     if (next === tab) return;
     history.pushState({ kavanuTab: next }, '');
-    setTab(next);
+    showTab(next);
   };
   useEffect(() => {
     history.replaceState({ kavanuTab: firstTab.current }, '');
-    const onPopState = (event: PopStateEvent) => setTab(tabFromState(event.state));
+    const onPopState = (event: PopStateEvent) => showTab(tabFromState(event.state));
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -112,12 +137,14 @@ export function App() {
     }
   })();
 
-  const tabs: { id: Tab; label: string; icon: string }[] = [
+  const allTabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'calendar', label: t.navCalendar, icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4' },
     { id: 'tracks', label: t.navTracks, icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
     { id: 'progress', label: t.navProgress, icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { id: 'groups', label: t.navGroups, icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5' },
   ];
+  const tabs = allTabs.filter((x) => MODE_TABS[mode].includes(x.id));
+  const modeLabels: Record<Mode, string> = { learn: t.modeLearn, meet: t.modeMeet };
 
   return (
     <div className="shell">
@@ -127,6 +154,14 @@ export function App() {
       <header className="topbar">
         <img className="app-icon" src="./icon-192.png" alt="" width="32" height="32" />
         <h1 className="brand">{t.appName}</h1>
+        <div className="modes" role="group" aria-label={t.modeSwitch}>
+          {MODES.map((m) => (
+            <button key={m} className="mode" aria-pressed={mode === m} onClick={() => goTab(MODE_TABS[m][0] ?? 'calendar')}>
+              {modeLabels[m]}
+            </button>
+          ))}
+        </div>
+        {tabs.length > 1 && (
         <nav className="tabs" aria-label={t.appName}>
           {tabs.map((x) => (
             <button
@@ -142,6 +177,7 @@ export function App() {
             </button>
           ))}
         </nav>
+        )}
         <button className={`badge badge-${badge.tone}`} aria-label={`${badge.text}, ${t.navSettings}`} title={t.navSettings} onClick={() => goTab('settings')}>
           {badge.text}
         </button>
