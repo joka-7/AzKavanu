@@ -24,8 +24,11 @@ const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'setti
 
 type Mode = 'learn' | 'meet';
 const MODES: readonly Mode[] = ['learn', 'meet'];
-/** The tabs each mode shows; Settings belongs to neither, so it opens in whichever mode the visitor is in. */
-const MODE_TABS: Record<Mode, readonly Tab[]> = { learn: ['calendar', 'tracks', 'progress'], meet: ['groups'] };
+/**
+ * The tabs each mode shows. Groups are in both: a study group is a study, and a meeting is a group.
+ * Settings is in neither, so it opens in whichever mode the visitor is in.
+ */
+const MODE_TABS: Record<Mode, readonly Tab[]> = { learn: ['calendar', 'tracks', 'progress', 'groups'], meet: ['groups'] };
 
 function modeOfTab(tab: Tab): Mode | null {
   return MODES.find((mode) => MODE_TABS[mode].includes(tab)) ?? null;
@@ -45,17 +48,20 @@ function tabFromState(state: unknown): Tab {
 export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
-  const [mode, setMode] = useState<Mode>(() => (join ? 'meet' : savedMode()));
+  const [mode, setMode] = useState<Mode>(savedMode);
   const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : MODE_TABS[mode][0] ?? 'calendar'));
   const firstTab = useRef(tab);
 
   const showTab = (next: Tab) => {
-    const owner = modeOfTab(next);
-    if (owner) {
-      setMode(owner);
-      prefs.set(MODE_KEY, owner);
-    }
+    // A tab both modes show leaves the mode as it is.
+    setMode((current) => (MODE_TABS[current].includes(next) ? current : (modeOfTab(next) ?? current)));
     setTab(next);
+  };
+  useEffect(() => prefs.set(MODE_KEY, mode), [mode]);
+  // Set the mode itself: the first tab of Meet is also a Study tab, which alone would not change it.
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    goTab(MODE_TABS[next][0] ?? 'calendar');
   };
 
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
@@ -156,7 +162,7 @@ export function App() {
         <h1 className="brand">{t.appName}</h1>
         <div className="modes" role="group" aria-label={t.modeSwitch}>
           {MODES.map((m) => (
-            <button key={m} className="mode" aria-pressed={mode === m} onClick={() => goTab(MODE_TABS[m][0] ?? 'calendar')}>
+            <button key={m} className="mode" aria-pressed={mode === m} onClick={() => switchMode(m)}>
               {modeLabels[m]}
             </button>
           ))}

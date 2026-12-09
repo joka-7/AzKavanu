@@ -61,7 +61,7 @@ describe('App', () => {
     expect(currentTab()).toBe(calendarTab);
   });
 
-  it('opens Meet mode, which holds the groups, for an invitation link opened in a tab that already shows the app', async () => {
+  it('opens the Groups tab for an invitation link opened in a tab that already shows the app', async () => {
     renderWith(await testServices(), <App />);
     expect(currentTab()).toBe('Calendar');
 
@@ -70,8 +70,7 @@ describe('App', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
 
-    expect(document.querySelector('.mode[aria-pressed="true"]')?.textContent).toBe('Meet');
-    expect(history.state).toEqual({ kavanuTab: 'groups' });
+    expect(currentTab()).toBe('Groups');
   });
 
   it('stays on the current tab when the language changes while an invitation is pending', async () => {
@@ -117,12 +116,21 @@ describe('App', () => {
   describe('mode switch', () => {
     const pressedMode = () => document.querySelector('.mode[aria-pressed="true"]')?.textContent;
 
-    it('opens in Study mode with the three study tabs and no Groups tab', async () => {
+    it('opens in Study mode with the calendar, tracks, progress and groups tabs', async () => {
       renderWith(await testServices(), <App />);
 
       expect(pressedMode()).toBe('Study');
-      expect(['Calendar', 'Tracks', 'Progress'].every((name) => screen.queryByRole('button', { name }))).toBe(true);
-      expect(screen.queryByRole('button', { name: 'Groups' })).toBeNull();
+      expect(['Calendar', 'Tracks', 'Progress', 'Groups'].every((name) => screen.queryByRole('button', { name }))).toBe(true);
+    });
+
+    it('keeps Study mode when its Groups tab is opened', async () => {
+      renderWith(await testServices(), <App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
+      await settle();
+
+      expect(pressedMode()).toBe('Study');
+      expect(currentTab()).toBe('Groups');
     });
 
     it('shows the groups screen under Meet, without a one-tab tab bar', async () => {
@@ -150,11 +158,13 @@ describe('App', () => {
       expect(pressedMode()).toBe('Meet');
     });
 
-    it('opens in Meet mode for an invitation link', async () => {
+    it('opens an invitation link on the Groups tab in the mode the visitor is in', async () => {
       history.replaceState(null, '', '/#join=abcdefghij12');
       renderWith(await testServices(), <App />);
+      await settle();
 
-      expect(pressedMode()).toBe('Meet');
+      expect(pressedMode()).toBe('Study');
+      expect(currentTab()).toBe('Groups');
     });
   });
 
