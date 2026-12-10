@@ -231,6 +231,8 @@ export function App() {
               history.replaceState(null, '', location.pathname + location.search);
             }}
             onOpenSettings={() => goTab('settings')}
+            mode={mode}
+            onSwitchMode={switchMode}
           />
         )}
         {tab === 'settings' && <SettingsView onOpenTour={() => setTourOpen(true)} />}

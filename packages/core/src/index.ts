@@ -17,6 +17,7 @@ export * from './sync';
 export * from './memory';
 export * from './signing';
 export * from './groups';
+export * from './meeting';
 export * from './ics';
 export * from './apps';
 export * from './locale';

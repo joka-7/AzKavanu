@@ -1,33 +1,38 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView, type TrackTemplate } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
+import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { isNative } from '../platform/notifications';
 import { canShare, parseInvitePhone, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
+import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
 interface Props {
   join: { fileId: string; ownerKey?: string } | null;
   onJoinHandled: () => void;
   onOpenSettings: () => void;
+  /** Study groups show under Study and meetings under Meet; the other is reached through this. */
+  mode: 'learn' | 'meet';
+  onSwitchMode: (mode: 'learn' | 'meet') => void;
 }
 
-/** The Android app is served from https://localhost, which nobody else can open; links point at the hosted web app. */
-const HOSTED_APP_URL = 'https://kavanu-yahad.vercel.app/';
+/** A group that studies a track, as opposed to a meeting. */
+type StudyGroup = GroupView & { track: TrackTemplate };
+const isStudy = (g: GroupView): g is StudyGroup => g.track !== undefined;
 
-function inviteLink(fileId: string, ownerKey?: string): string {
-  const base = isNative ? HOSTED_APP_URL : `${location.origin}${location.pathname}`;
-  // The owner's public key lets the joiner's app check that the file really is the owner's signed group.
-  return `${base}#join=${fileId}${ownerKey ? `&key=${ownerKey}` : ''}`;
+/** The card for a group of either kind. */
+function GroupOrMeetingCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: boolean) => void }) {
+  if (isMeeting(group)) return <MeetingCard group={group} onLeft={onLeft} />;
+  return isStudy(group) ? <GroupCard group={group} onLeft={onLeft} /> : null;
 }
 
-export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
+export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitchMode }: Props) {
   const { t } = useLocale();
   const { sync } = useServices();
   const groups = useGroups();
@@ -59,8 +64,8 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
         </div>
       </section>
       {saved.length > 0 && <p className="muted small">{t.groupsOfflineNote}</p>}
-      {saved.map((g) => (
-        <GroupCard key={g.id} group={g} onLeft={() => {}} />
+      {saved.filter((g) => isMeeting(g) === (mode === 'meet')).map((g) => (
+        <GroupOrMeetingCard key={g.id} group={g} onLeft={() => {}} />
       ))}
       </div>
     );
@@ -80,12 +85,26 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
     return <GroupAccessCard title={title} onGranted={() => setJustGranted(true)} />;
   }
 
-  const list = groups.groups();
+  const list = groups.groups().filter((g) => isMeeting(g) === (mode === 'meet'));
   return (
     <div className="stack wide">
       {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
-      {join && <JoinPanel fileId={join.fileId} ownerKey={join.ownerKey} onDone={onJoinHandled} onJoined={setCalendarPrompt} />}
-      {creating ? (
+      {join && (
+        <JoinPanel
+          fileId={join.fileId}
+          ownerKey={join.ownerKey}
+          onDone={onJoinHandled}
+          onJoined={(id) => {
+            // A meeting joined from the Study side (or the other way round) is shown where it belongs.
+            const joined = groups.groups().find((g) => g.id === id);
+            if (joined && isMeeting(joined) !== (mode === 'meet')) onSwitchMode(mode === 'meet' ? 'learn' : 'meet');
+            setCalendarPrompt(id);
+          }}
+        />
+      )}
+      {creating && mode === 'meet' ? (
+        <CreateMeetingPanel onDone={() => setCreating(false)} />
+      ) : creating ? (
         <CreatePanel
           onDone={(createdId) => {
             setCreating(false);
@@ -94,20 +113,20 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings }: Props) {
         />
       ) : (
         <div className="list-head">
-          <h2>{t.navGroups}</h2>
+          <h2>{mode === 'meet' ? t.modeMeet : t.navGroups}</h2>
           <button className="btn primary" onClick={() => setCreating(true)}>
-            {t.newGroup}
+            {mode === 'meet' ? t.newMeeting : t.newGroup}
           </button>
         </div>
       )}
-      {list.length === 0 && !creating && !join && <p className="empty">{t.noGroupsYet}</p>}
+      {list.length === 0 && !creating && !join && <p className="empty">{mode === 'meet' ? t.noMeetingsYet : t.noGroupsYet}</p>}
       {leftNote && (
         <p className="done-note" role="status">
           {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
         </p>
       )}
       {list.map((g) => (
-        <GroupCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />
+        <GroupOrMeetingCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />
       ))}
     </div>
   );
@@ -390,7 +409,11 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
             {info.mode === 'progress' && <> · {t.groupMembers(info.memberCount, info.maxMembers)}</>}
             <br />
             <span className="muted">
-              {info.track.title} · {describeSchedule(info.track.schedule, t, cycles, locale)}
+              {info.track
+                ? `${info.track.title} · ${describeSchedule(info.track.schedule, t, cycles, locale)}`
+                : info.meeting
+                  ? `${new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'full', timeStyle: 'short', timeZone: info.meeting.timeZone }).format(new Date(meetingStart(info.meeting)))} · ${info.meeting.timeZone}`
+                  : ''}
             </span>
             {info.description && (
               <>
@@ -405,18 +428,20 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
               <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             </label>
           )}
-          <label className="field">
-            <span>{t.joinTrackChoice}</span>
-            <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
-              <option value="">{t.joinNewTrack(info.track.title)}</option>
-              {repo.tracks().map((tr) => (
-                <option key={tr.id} value={tr.id}>
-                  {tr.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="muted small">{info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
+          {info.track && (
+            <label className="field">
+              <span>{t.joinTrackChoice}</span>
+              <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
+                <option value="">{t.joinNewTrack(info.track.title)}</option>
+                {repo.tracks().map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="muted small">{info.meeting ? t.meetingPrivacy : info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -438,7 +463,7 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
   const groups = useGroupManager();
   const { t } = useLocale();
   const membership = repo.memberships()[groupId];
-  const track = membership ? repo.track(membership.trackId) : undefined;
+  const track = membership?.trackId ? repo.track(membership.trackId) : undefined;
   const group = groups.groups().find((g) => g.id === groupId);
   if (!track) return null;
   return (
@@ -457,7 +482,7 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
   );
 }
 
-function GroupCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: boolean) => void }) {
+function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: boolean) => void }) {
   const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();

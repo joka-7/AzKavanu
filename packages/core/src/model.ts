@@ -12,6 +12,8 @@ export const SCHEMA_VERSION = 1;
 export const GROUP_SCHEMA_VERSION = 4;
 /** 5 is a signed group whose group record also lists members the owner removed; written only once someone is removed. */
 export const REMOVAL_GROUP_SCHEMA_VERSION = 5;
+/** 6 is a signed group made for one meeting: its group record has `meeting` instead of `track`, and members' sections may carry an answer. */
+export const MEETING_GROUP_SCHEMA_VERSION = 6;
 /** The first version whose shared-progress entries are signed. */
 export const SIGNED_GROUP_SCHEMA_VERSION = 3;
 /** The version a schedule-only group file is written at. */
@@ -152,7 +154,8 @@ export const membershipSchema = z.object({
   memberId: z.string().min(1),
   role: z.enum(['owner', 'member']),
   /** The local track whose progress is published to the group. */
-  trackId: z.string().min(1),
+  /** Absent for a meeting, which has no study behind it. */
+  trackId: z.string().min(1).optional(),
   left: z.boolean(),
   /** A signed group: the owner's public key as the invitation named it, so no copy of the file can pose as another owner's. */
   ownerKey: publicKey.optional(),
@@ -161,6 +164,33 @@ export const membershipSchema = z.object({
 export type Membership = z.infer<typeof membershipSchema>;
 
 /** The track a group studies together, copied into the shared file so joiners can adopt it. */
+export const RSVP_ANSWERS = ['yes', 'no', 'maybe'] as const;
+export type RsvpAnswer = (typeof RSVP_ANSWERS)[number];
+
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One meeting of a group: the start as a wall-clock time in `timeZone`, so it means the same hour wherever a member is. */
+export const meetingSchema = z.object({
+  startsAt: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/)
+    // The pattern lets 31 February through; a date that rolls over into another day is not one.
+    .refine((v) => new Date(`${v.slice(0, 10)}T00:00:00Z`).toISOString().startsWith(v.slice(0, 10))),
+  timeZone: z.string().min(1).max(64).refine(isTimeZone),
+  durationMinutes: z.number().int().min(1).max(1440),
+  /** A place, or a link to a call. */
+  where: z.string().min(1).max(300).optional(),
+  note: z.string().min(1).max(GROUP_NOTE_MAX).optional(),
+});
+export type Meeting = z.infer<typeof meetingSchema>;
+
 export const trackTemplateSchema = z.object({
   title: z.string().min(1).max(120),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -177,7 +207,9 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     description: z.string().max(GROUP_NOTE_MAX).optional(),
     /** Chosen by the owner; clients refuse to join a full group. */
     maxMembers: z.number().int().min(2).max(100).optional(),
-    track: trackTemplateSchema,
+    /** What the group studies; absent in a meeting group, which has `meeting` instead. */
+    track: trackTemplateSchema.optional(),
+    meeting: meetingSchema.optional(),
     /** `schedule`: the file holds only the plan and members keep their progress to themselves. */
     mode: z.enum(['schedule', 'progress']).default('progress'),
     /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
@@ -207,6 +239,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** Dates (within a bounded recent window) on which the member completed the group's track. */
     recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
     left: z.boolean(),
+    /** A meeting group: this member's answer, signed with the rest of their section. */
+    rsvp: z.enum(RSVP_ANSWERS).optional(),
     /** This member accepts the owner's offer of the group made at this stamp (`successor.at`). */
     takeOver: hlc.optional(),
     /** Signed groups: the member's public key and the signature over this record. */
@@ -223,12 +257,15 @@ export type GroupMember = Extract<GroupRecord, { kind: 'member' }>;
 const groupDocSchema = z.object({
   schemaVersion: z.number().int().min(1),
   records: z.record(z.string().max(80), groupRecordSchema).refine((r) => Object.keys(r).length <= 201),
-});
+}).refine(({ records }) => {
+  const meta = records.meta;
+  return meta?.kind !== 'meta' || (meta.track === undefined) !== (meta.meeting === undefined);
+}, 'A group record has a track or a meeting, not both and not neither');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > REMOVAL_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, REMOVAL_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > MEETING_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, MEETING_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
