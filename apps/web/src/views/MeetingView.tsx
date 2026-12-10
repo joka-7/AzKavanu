@@ -157,6 +157,56 @@ export function CreateMeetingPanel({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** Owner: change when or where the meeting is, in the time zone it was made in. */
+function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup; onSave: (patch: { startsAt: string; durationMinutes: number; where: string; note: string }) => void; onCancel: () => void; busy: boolean }) {
+  const { t } = useLocale();
+  const { meeting } = group;
+  const [date, setDate] = useState(meeting.startsAt.slice(0, 10));
+  const [time, setTime] = useState(meeting.startsAt.slice(11));
+  const [length, setLength] = useState(String(meeting.durationMinutes));
+  const [where, setWhere] = useState(meeting.where ?? '');
+  const [note, setNote] = useState(meeting.note ?? '');
+  return (
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ startsAt: `${date}T${time}`, durationMinutes: Math.floor(Number(length)), where, note });
+      }}
+    >
+      <label className="field narrow">
+        <span>{t.meetingDate}</span>
+        <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <label className="field narrow">
+        <span>{t.meetingTime}</span>
+        <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+      </label>
+      <label className="field narrow">
+        <span>{t.meetingLength}</span>
+        <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
+      </label>
+      <p className="muted small">{t.meetingZoneNote(meeting.timeZone)}</p>
+      <label className="field">
+        <span>{t.meetingWhere}</span>
+        <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t.meetingNote}</span>
+        <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div className="actions tight">
+        <button type="submit" className="btn primary" disabled={busy}>
+          {t.save}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {t.cancel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (withdrawn: boolean) => void }) {
   const groups = useGroupManager();
   const { sync } = useServices();
@@ -164,6 +214,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const owner = group.role === 'owner';
   const { meeting } = group;
   const mine = group.members.find((m) => m.isMe)?.rsvp;
@@ -223,6 +274,25 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </p>
         )}
         {meeting.note && <p>{meeting.note}</p>}
+        {owner && !editing && (
+          <button className="session-link" onClick={() => setEditing(true)}>
+            {t.edit}
+          </button>
+        )}
+        {owner && editing && (
+          <MeetingEditor
+            group={group}
+            busy={busy}
+            onCancel={() => setEditing(false)}
+            onSave={(patch) =>
+              void run(async () => {
+                await groups.updateMeeting(group.id, patch);
+                setEditing(false);
+                setNotice(t.groupSettingsSaved);
+              })
+            }
+          />
+        )}
       </div>
 
       <div role="group" aria-label={t.rsvpTitle}>

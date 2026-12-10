@@ -344,6 +344,28 @@ describe('GroupsView meetings', () => {
     expect(screen.queryByRole('heading', { name: hidden })).toBeNull();
   });
 
+  it('lets the owner change the place and time of a meeting, and gives members no edit button', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting(meeting);
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+
+    await show(eli, undefined, 'meet');
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    cleanup();
+
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Place or link to a call'), { target: { value: 'Room 4' } });
+    fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '20:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ where: 'Room 4', startsAt: '2026-11-20T20:15' });
+    expect(screen.getByText('Room 4')).toBeTruthy();
+  });
+
   it('says there are no meetings yet under Meet', async () => {
     await show(await person('Dana', new MemoryGroupFiles()), undefined, 'meet');
 
