@@ -177,6 +177,7 @@ export const fr: Strings = {
   meetingWhere: 'Lieu ou lien d’appel',
   meetingNote: 'Note',
   meetingZoneNote: (zone: string) => `Les heures sont en ${zone}.`,
+  meetingFromLetsTalk: 'Rempli depuis LetsTalk. Vérifiez l’heure avant de créer la rencontre.',
   meetingMinutes: (n: number) => `${n} min`,
   meetingPrivacy: 'Tous les participants voient les noms et les réponses des autres.',
   meetingCalendar: 'Ajouter à l’agenda',

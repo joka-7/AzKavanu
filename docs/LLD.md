@@ -172,6 +172,14 @@ store under `rsvp:<groupId>` and republished on every sync. A meeting has no `Me
 and joining one creates no track. `meetingStart` turns the wall-clock time into a moment in the
 meeting's own zone, for the calendar event.
 
+LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
+(`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
+`meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
+`MeetingDraft` or null (wrong version, bad date or zone, length outside 1–1440, a link over 2000 characters). `App`
+reads it like `#join=`, clears the fragment at once, switches to Meet mode and passes the draft to `GroupsView`, which
+opens `CreateMeetingPanel` with `initial`. The panel shows the draft's start on this device's clock (via `meetingStart`),
+because it always creates meetings in the device's zone; nothing is created until Create is tapped.
+
 The owner's settings panel also edits the group's name and size limit (`updateGroup`, never below the members already counted) and switches the file between link access and named accounts (`setAccess`, which changes Drive sharing and `meta.access`).
 
 A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned

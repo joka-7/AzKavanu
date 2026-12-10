@@ -1,4 +1,4 @@
-import { RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type RsvpAnswer } from '@kavanu/core';
+import { RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
@@ -32,17 +32,24 @@ function calendarSpec(group: MeetingGroup): EventSpec {
   };
 }
 
-export function CreateMeetingPanel({ onDone }: { onDone: () => void }) {
+/** A draft's start as the date and time on this device's clock, which is what the form's fields hold. */
+function deviceDateAndTime(draft: MeetingDraft): { date: string; time: string } {
+  const start = new Date(meetingStart(draft));
+  return { date: toISODate(start), time: hhmm(start) };
+}
+
+/** `initial` (from a LetsTalk link) only fills the fields in; nothing is created until Create is tapped. */
+export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; initial?: MeetingDraft | undefined }) {
   const repo = useRepo();
   const { sync } = useServices();
   const groups = useGroupManager();
   const { t } = useLocale();
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initial?.name ?? '');
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('19:00');
-  const [length, setLength] = useState('60');
+  const [date, setDate] = useState(() => (initial ? deviceDateAndTime(initial).date : ''));
+  const [time, setTime] = useState(() => (initial ? deviceDateAndTime(initial).time : '19:00'));
+  const [length, setLength] = useState(String(initial?.durationMinutes ?? 60));
   const [where, setWhere] = useState('');
   const [note, setNote] = useState('');
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
@@ -90,6 +97,11 @@ export function CreateMeetingPanel({ onDone }: { onDone: () => void }) {
       }}
     >
       <h2>{t.newMeeting}</h2>
+      {initial && (
+        <p className="muted small" role="status">
+          {t.meetingFromLetsTalk}
+        </p>
+      )}
       <label className="field">
         <span>{t.groupName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />

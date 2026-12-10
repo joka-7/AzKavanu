@@ -158,6 +158,26 @@ describe('App', () => {
       expect(pressedMode()).toBe('Meet');
     });
 
+    it('opens a meeting link from LetsTalk on the Groups tab in Meet mode, and clears the link from the address', async () => {
+      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90');
+      renderWith(await testServices(), <App />);
+      await settle();
+
+      expect(pressedMode()).toBe('Meet');
+      expect(screen.queryByRole('navigation')).toBeNull(); // Meet has the one Groups tab, so no tab bar
+      expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull();
+      expect(location.hash).toBe('');
+    });
+
+    it('ignores a meeting link that does not validate', async () => {
+      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-02-31T19:30&tz=UTC&dur=90');
+      renderWith(await testServices(), <App />);
+      await settle();
+
+      expect(pressedMode()).toBe('Study');
+      expect(currentTab()).toBe('Calendar');
+    });
+
     it('opens an invitation link on the Groups tab in the mode the visitor is in', async () => {
       history.replaceState(null, '', '/#join=abcdefghij12');
       renderWith(await testServices(), <App />);

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
@@ -43,13 +43,13 @@ async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFi
   sync.groups = p.groups;
   // The panel shares and lists people through the Google adapter; the in-memory files stand in for it.
   if (files) sync.groupFiles = Object.assign(files, { peopleWithAccess: async () => [] }) as unknown as GoogleGroupFiles;
-  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
 }
 
 async function showRenewing(p: Awaited<ReturnType<typeof person>>, mode: 'learn' | 'meet' = 'learn') {
   const sync = new RenewingSync(p.repo, p.store, null);
   sync.groups = p.groups;
-  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
   return sync;
 }
 
@@ -370,5 +370,63 @@ describe('GroupsView meetings', () => {
     await show(await person('Dana', new MemoryGroupFiles()), undefined, 'meet');
 
     expect(screen.getByText(/No meetings yet/)).toBeTruthy();
+  });
+});
+
+describe('GroupsView meeting link from LetsTalk', () => {
+  const zone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'Asia/Jerusalem';
+  });
+  afterAll(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+  afterEach(cleanup);
+  // 19:30 in London on a winter day is 21:30 in Jerusalem.
+  const draft = { name: 'Study evening', startsAt: '2026-11-20T19:30', timeZone: 'Europe/London', durationMinutes: 90 };
+
+  async function showDraft(onHandled: () => void = () => {}) {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const sync = new ConnectedSync(dana.repo, dana.store, null);
+    sync.groups = dana.groups;
+    renderWith(
+      await testServices({ repo: dana.repo, sync }),
+      <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={draft} onMeetingDraftHandled={onHandled} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />,
+    );
+    return dana;
+  }
+
+  it('opens the new-meeting form filled in with the draft in this device\'s zone, and creates nothing yet', async () => {
+    const dana = await showDraft();
+
+    expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
+    expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-11-20');
+    expect(screen.getByLabelText<HTMLInputElement>('Starts at').value).toBe('21:30');
+    expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('90');
+    expect(screen.getByText('Times are in Asia/Jerusalem.')).toBeTruthy();
+    expect(screen.getByText('Filled in from LetsTalk. Check the time before you create the meeting.')).toBeTruthy();
+    expect(dana.groups.groups()).toHaveLength(0);
+  });
+
+  it('creates the meeting only when Create is tapped, at the time the form shows, then lets the draft go', async () => {
+    const onHandled = vi.fn();
+    const dana = await showDraft(onHandled);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ startsAt: '2026-11-20T21:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
+    expect(onHandled).toHaveBeenCalledOnce();
+  });
+
+  it('lets the draft go, creating nothing, when the person cancels', async () => {
+    const onHandled = vi.fn();
+    const dana = await showDraft(onHandled);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onHandled).toHaveBeenCalledOnce();
+    expect(dana.groups.groups()).toHaveLength(0);
   });
 });
