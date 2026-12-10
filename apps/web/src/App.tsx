@@ -1,4 +1,4 @@
-import { parseDoneHash } from '@kavanu/core';
+import { parseDoneHash, parseMeetingLink, type MeetingDraft } from '@kavanu/core';
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
@@ -48,6 +48,7 @@ function tabFromState(state: unknown): Tab {
 export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
+  const [meetingDraft, setMeetingDraft] = useState<MeetingDraft | null>(null);
   const [mode, setMode] = useState<Mode>(savedMode);
   const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : MODE_TABS[mode][0] ?? 'calendar'));
   const firstTab = useRef(tab);
@@ -67,6 +68,8 @@ export function App() {
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
   // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
   const goTab = (next: Tab) => {
+    // A meeting link waits only while the person stays on Groups; leaving drops it, so it cannot come back stale.
+    if (next !== 'groups') setMeetingDraft(null);
     if (next === tab) return;
     history.pushState({ kavanuTab: next }, '');
     showTab(next);
@@ -97,6 +100,14 @@ export function App() {
     if (invite) {
       setJoin(invite);
       goTab('groups');
+      return;
+    }
+    const draft = parseMeetingLink(location.hash);
+    if (draft) {
+      // Cleared at once, so a reload does not open the form again; the draft waits in state until it is used or cancelled.
+      history.replaceState(history.state, '', location.pathname + location.search);
+      setMeetingDraft(draft);
+      switchMode('meet');
       return;
     }
     const back = parseDoneHash(location.hash);
@@ -230,6 +241,8 @@ export function App() {
               setJoin(null);
               history.replaceState(null, '', location.pathname + location.search);
             }}
+            meetingDraft={meetingDraft}
+            onMeetingDraftHandled={() => setMeetingDraft(null)}
             onOpenSettings={() => goTab('settings')}
             mode={mode}
             onSwitchMode={switchMode}

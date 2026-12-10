@@ -2,7 +2,28 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
+import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner } from '@kavanu/core';
+import { SyncController } from '../src/services';
 import { renderWith, testServices } from './services';
+
+/** Drive connected with group access, and groups kept in memory instead of Drive. */
+class ConnectedSync extends SyncController {
+  override get connected(): boolean {
+    return true;
+  }
+  override hasGroupAccess(): boolean {
+    return true;
+  }
+}
+
+async function connectedServices() {
+  const store = new MemoryStore();
+  const repo = new Repository(store, 'dev_dana');
+  await repo.load();
+  const sync = new ConnectedSync(repo, store, null);
+  sync.groups = new GroupManager(repo, store, new MemoryGroupFiles(), new WebCryptoSigner(store), () => '2026-11-12');
+  return testServices({ repo, sync });
+}
 
 /** Let a lazily loaded screen appear, inside act so React applies it; React holds back a Suspense reveal for up to 300 ms. */
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
@@ -156,6 +177,42 @@ describe('App', () => {
       cleanup();
       renderWith(await testServices(), <App />);
       expect(pressedMode()).toBe('Meet');
+    });
+
+    it('opens a meeting link from LetsTalk on the Groups tab in Meet mode, and clears the link from the address', async () => {
+      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90');
+      renderWith(await testServices(), <App />);
+      await settle();
+
+      expect(pressedMode()).toBe('Meet');
+      expect(screen.queryByRole('navigation')).toBeNull(); // Meet has the one Groups tab, so no tab bar
+      expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull();
+      expect(location.hash).toBe('');
+    });
+
+    it('fills the new-meeting form from a meeting link, and does not bring it back after the person leaves Meet', async () => {
+      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90');
+      renderWith(await connectedServices(), <App />);
+      await settle();
+
+      expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Study' }));
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
+      await settle();
+
+      expect(screen.queryByLabelText('Group name')).toBeNull();
+      expect(screen.getByRole('button', { name: 'New meeting' })).toBeTruthy();
+    });
+
+    it('ignores a meeting link that does not validate', async () => {
+      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-02-31T19:30&tz=UTC&dur=90');
+      renderWith(await testServices(), <App />);
+      await settle();
+
+      expect(pressedMode()).toBe('Study');
+      expect(currentTab()).toBe('Calendar');
     });
 
     it('opens an invitation link on the Groups tab in the mode the visitor is in', async () => {

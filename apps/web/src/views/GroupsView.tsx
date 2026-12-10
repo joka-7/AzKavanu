@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView, type TrackTemplate } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type TrackTemplate } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -16,6 +16,9 @@ import { grantFileAccess, pickerAvailable } from '../platform/picker';
 interface Props {
   join: { fileId: string; ownerKey?: string } | null;
   onJoinHandled: () => void;
+  /** A meeting link from LetsTalk: opens the new-meeting form filled in; nothing is created from it. */
+  meetingDraft: MeetingDraft | null;
+  onMeetingDraftHandled: () => void;
   onOpenSettings: () => void;
   /** Study groups show under Study and meetings under Meet; the other is reached through this. */
   mode: 'learn' | 'meet';
@@ -32,7 +35,7 @@ function GroupOrMeetingCard({ group, onLeft }: { group: GroupView; onLeft: (with
   return isStudy(group) ? <GroupCard group={group} onLeft={onLeft} /> : null;
 }
 
-export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitchMode }: Props) {
+export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHandled, onOpenSettings, mode, onSwitchMode }: Props) {
   const { t } = useLocale();
   const { sync } = useServices();
   const groups = useGroups();
@@ -54,6 +57,7 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitch
       <section className="card">
         <h2>{join ? t.joinTitle : t.navGroups}</h2>
         <p>{t.groupsNeedDrive}</p>
+        {meetingDraft && <p role="status"><strong>{t.meetingWaiting}</strong></p>}
         <div className="actions">
           <button className="btn primary" onClick={() => void sync.connect()}>
             {t.driveConnect}
@@ -82,7 +86,7 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitch
         </section>
       );
     }
-    return <GroupAccessCard title={title} onGranted={() => setJustGranted(true)} />;
+    return <GroupAccessCard title={title} waiting={meetingDraft !== null} onGranted={() => setJustGranted(true)} />;
   }
 
   const list = groups.groups().filter((g) => isMeeting(g) === (mode === 'meet'));
@@ -102,8 +106,16 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitch
           }}
         />
       )}
-      {creating && mode === 'meet' ? (
-        <CreateMeetingPanel onDone={() => setCreating(false)} />
+      {mode === 'meet' && (creating || meetingDraft) ? (
+        <CreateMeetingPanel
+          // A new link replaces what an earlier one filled in.
+          key={meetingDraft ? JSON.stringify(meetingDraft) : 'new'}
+          initial={meetingDraft ?? undefined}
+          onDone={() => {
+            setCreating(false);
+            onMeetingDraftHandled();
+          }}
+        />
       ) : creating ? (
         <CreatePanel
           onDone={(createdId) => {
@@ -119,7 +131,7 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitch
           </button>
         </div>
       )}
-      {list.length === 0 && !creating && !join && <p className="empty">{mode === 'meet' ? t.noMeetingsYet : t.noGroupsYet}</p>}
+      {list.length === 0 && !creating && !join && !meetingDraft && <p className="empty">{mode === 'meet' ? t.noMeetingsYet : t.noGroupsYet}</p>}
       {leftNote && (
         <p className="done-note" role="status">
           {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
@@ -133,7 +145,7 @@ export function GroupsView({ join, onJoinHandled, onOpenSettings, mode, onSwitch
 }
 
 /** Explains, before Google asks, why groups need the group-files permission. */
-function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () => void }) {
+function GroupAccessCard({ title, waiting, onGranted }: { title: string; waiting: boolean; onGranted: () => void }) {
   const { t } = useLocale();
   const { sync } = useServices();
   const [busy, setBusy] = useState(false);
@@ -155,6 +167,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
   return (
     <section className="card">
       <h2>{title}</h2>
+      {waiting && <p role="status"><strong>{t.meetingWaiting}</strong></p>}
       <p>
         <strong>{t.groupsAccessTitle}</strong>
       </p>
