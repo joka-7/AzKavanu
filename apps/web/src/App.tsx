@@ -68,6 +68,8 @@ export function App() {
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
   // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
   const goTab = (next: Tab) => {
+    // A meeting link waits only while the person stays on Groups; leaving drops it, so it cannot come back stale.
+    if (next !== 'groups') setMeetingDraft(null);
     if (next === tab) return;
     history.pushState({ kavanuTab: next }, '');
     showTab(next);

@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
+import { ServicesContext } from '../../src/context';
 import { renderWith, testServices } from '../services';
 
 const TODAY = '2026-11-12';
@@ -428,5 +429,35 @@ describe('GroupsView meeting link from LetsTalk', () => {
 
     expect(onHandled).toHaveBeenCalledOnce();
     expect(dana.groups.groups()).toHaveLength(0);
+  });
+
+  it('replaces the form with the new values when a second link arrives while it is open', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const sync = new ConnectedSync(dana.repo, dana.store, null);
+    sync.groups = dana.groups;
+    const services = await testServices({ repo: dana.repo, sync });
+    const view = (d: typeof draft) => (
+      <ServicesContext.Provider value={services}>
+        <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={d} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />
+      </ServicesContext.Provider>
+    );
+    const { rerender } = render(view(draft));
+
+    rerender(view({ ...draft, name: 'Another evening', durationMinutes: 45 }));
+
+    expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Another evening');
+    expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('45');
+  });
+
+  it('tells a person who has not connected Drive that a meeting is waiting', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const sync = new SyncController(dana.repo, dana.store, null);
+    sync.groups = dana.groups;
+    renderWith(
+      await testServices({ repo: dana.repo, sync }),
+      <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={draft} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />,
+    );
+
+    expect(screen.getByText('A meeting from LetsTalk is waiting: connect Google Drive to create it.')).toBeTruthy();
   });
 });

@@ -57,6 +57,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
       <section className="card">
         <h2>{join ? t.joinTitle : t.navGroups}</h2>
         <p>{t.groupsNeedDrive}</p>
+        {meetingDraft && <p role="status"><strong>{t.meetingWaiting}</strong></p>}
         <div className="actions">
           <button className="btn primary" onClick={() => void sync.connect()}>
             {t.driveConnect}
@@ -85,7 +86,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
         </section>
       );
     }
-    return <GroupAccessCard title={title} onGranted={() => setJustGranted(true)} />;
+    return <GroupAccessCard title={title} waiting={meetingDraft !== null} onGranted={() => setJustGranted(true)} />;
   }
 
   const list = groups.groups().filter((g) => isMeeting(g) === (mode === 'meet'));
@@ -107,6 +108,8 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
       )}
       {mode === 'meet' && (creating || meetingDraft) ? (
         <CreateMeetingPanel
+          // A new link replaces what an earlier one filled in.
+          key={meetingDraft ? JSON.stringify(meetingDraft) : 'new'}
           initial={meetingDraft ?? undefined}
           onDone={() => {
             setCreating(false);
@@ -142,7 +145,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
 }
 
 /** Explains, before Google asks, why groups need the group-files permission. */
-function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () => void }) {
+function GroupAccessCard({ title, waiting, onGranted }: { title: string; waiting: boolean; onGranted: () => void }) {
   const { t } = useLocale();
   const { sync } = useServices();
   const [busy, setBusy] = useState(false);
@@ -164,6 +167,7 @@ function GroupAccessCard({ title, onGranted }: { title: string; onGranted: () =>
   return (
     <section className="card">
       <h2>{title}</h2>
+      {waiting && <p role="status"><strong>{t.meetingWaiting}</strong></p>}
       <p>
         <strong>{t.groupsAccessTitle}</strong>
       </p>

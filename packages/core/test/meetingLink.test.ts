@@ -30,6 +30,11 @@ describe('parseMeetingLink', () => {
       hash: '#meeting=1&name=%20Evening%20&start=2026-01-05T08:00&tz=UTC&dur=60',
       draft: { name: 'Evening', startsAt: '2026-01-05T08:00', timeZone: 'UTC', durationMinutes: 60 },
     },
+    {
+      name: 'an emoji joined with U+200D, which is not a control character',
+      hash: `#meeting=1&name=${encodeURIComponent('👨‍👩')}&start=2026-01-05T08:00&tz=UTC&dur=60`,
+      draft: { name: '👨‍👩', startsAt: '2026-01-05T08:00', timeZone: 'UTC', durationMinutes: 60 },
+    },
   ])('reads $name', ({ hash, draft }) => {
     expect(parseMeetingLink(hash)).toEqual(draft);
   });
@@ -52,6 +57,9 @@ describe('parseMeetingLink', () => {
     { name: 'an empty name', hash: valid.replace('name=Study%20evening', 'name=') },
     { name: 'a name of only spaces', hash: valid.replace('name=Study%20evening', 'name=%20%20') },
     { name: 'a name of 81 characters', hash: valid.replace('Study%20evening', 'x'.repeat(81)) },
+    { name: 'a name with a line break', hash: valid.replace('Study%20evening', 'a%0Ab') },
+    { name: 'a name with a tab', hash: valid.replace('Study%20evening', 'a%09b') },
+    { name: 'a name that reverses the text direction (U+202E)', hash: valid.replace('Study%20evening', 'a%E2%80%AEb') },
     { name: 'a link of absurd length', hash: `${valid}&pad=${'x'.repeat(5000)}` },
   ])('refuses $name', ({ hash }) => {
     expect(parseMeetingLink(hash)).toBeNull();
