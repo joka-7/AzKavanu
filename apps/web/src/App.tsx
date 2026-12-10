@@ -1,5 +1,5 @@
 import { parseDoneHash } from '@kavanu/core';
-import { Suspense, lazy, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
 import { parseJoinHash } from './joinLink';
@@ -52,11 +52,11 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : MODE_TABS[mode][0] ?? 'calendar'));
   const firstTab = useRef(tab);
 
-  const showTab = (next: Tab) => {
+  const showTab = useCallback((next: Tab) => {
     // A tab both modes show leaves the mode as it is.
     setMode((current) => (MODE_TABS[current].includes(next) ? current : (modeOfTab(next) ?? current)));
     setTab(next);
-  };
+  }, []);
   useEffect(() => prefs.set(MODE_KEY, mode), [mode]);
   // Set the mode itself: the first tab of Meet is also a Study tab, which alone would not change it.
   const switchMode = (next: Mode) => {
@@ -76,7 +76,7 @@ export function App() {
     const onPopState = (event: PopStateEvent) => showTab(tabFromState(event.state));
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [showTab]);
   const status = useSyncStatus();
   const { sync, persistent } = useServices();
   const repo = useRepo();
