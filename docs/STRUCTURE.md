@@ -404,6 +404,7 @@ AzKavanu/
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
 │       │   ├── locale.ts
 │       │   ├── meeting.ts
+│       │   ├── meetingLink.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
@@ -420,6 +421,7 @@ AzKavanu/
 │       │   ├── groups.test.ts
 │       │   ├── locale.test.ts
 │       │   ├── meeting.test.ts
+│       │   ├── meetingLink.test.ts
 │       │   ├── meetings.test.ts
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
