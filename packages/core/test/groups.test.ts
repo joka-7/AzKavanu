@@ -297,7 +297,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(6))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(7))).toThrow(SchemaTooNewError);
   });
 });
 
@@ -935,7 +935,7 @@ describe('updating the group\'s plan', () => {
     await dana.groups.sync();
     const changeOwnersTrack = async (recurrence: typeof threeTimes | typeof twiceAWeek, advance: 'calendar' | 'completion' = 'calendar') =>
       dana.repo.saveTrack({ ...dana.repo.track(track.id)!, schedule: { ...(dana.repo.track(track.id)!.schedule as any), recurrence, advance } });
-    const eliTrack = () => eli.repo.track(eli.repo.memberships()[groupId]!.trackId)!;
+    const eliTrack = () => eli.repo.track(eli.repo.memberships()[groupId]!.trackId!)!;
     return { files, dana, eli, groupId, changeOwnersTrack, eliTrack };
   }
 
@@ -947,7 +947,7 @@ describe('updating the group\'s plan', () => {
 
     await dana.groups.updatePlan(groupId);
     expect(dana.groups.groups()[0]!.planDiffers).toBe(false);
-    expect(dana.groups.groups()[0]!.track.schedule).toMatchObject({ recurrence: threeTimes });
+    expect(dana.groups.groups()[0]!.track!.schedule).toMatchObject({ recurrence: threeTimes });
 
     await eli.groups.sync();
     expect(eli.groups.groups()[0]!.planDiffers).toBe(true);

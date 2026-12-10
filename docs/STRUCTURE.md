@@ -307,6 +307,7 @@ AzKavanu/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
+│       │   │   ├── MeetingView.tsx
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
@@ -323,6 +324,7 @@ AzKavanu/
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
 │       │   ├── i18n.fr.ts
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
+│       │   ├── inviteLink.ts
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
@@ -401,6 +403,7 @@ AzKavanu/
 │       │   ├── index.ts                          # Public exports of @kavanu/core
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
 │       │   ├── locale.ts
+│       │   ├── meeting.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
@@ -416,6 +419,8 @@ AzKavanu/
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── locale.test.ts
+│       │   ├── meeting.test.ts
+│       │   ├── meetings.test.ts
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── signing.test.ts

@@ -38,6 +38,8 @@ Implemented (architecture phases 1a and 1b):
 - Duplicate tracks (the same study created on two devices before they synced) are detected, and one button merges them without losing done days, notes or links
 - Study groups on any track, in one of two modes. **Schedule only** (the default): the shared Drive file holds just the plan, members add it to their own calendar and keep their progress to themselves, and the link can be view-only for anyone or limited to listed Google accounts. **Shared progress**: members see each other's days and streaks, with invitations by email, an optional description and maximum size, and a seven-day view of each member's progress. In a group with a size limit the owner approves each new member, so made-up members cannot fill it; an owner can hand the group over to another member; when the owner changes their track, they can update the group's plan and each member chooses whether to apply it
 
+- Two modes behind a small switch at the top: **Study** (calendar, tracks, progress, groups) and **Meet** (groups for now). Settings and invitation links open in whichever mode you are in; the last mode is remembered on the device (`apps/web/src/App.tsx`)
+- Meetings: in Meet mode, a one-time gathering with a date, time (kept in its own time zone), length, place or call link and note, shared as a signed group file. Members answer yes, no or maybe, everyone in the meeting sees the answers, and the meeting can be added to the device's calendar in the device's own time zone (`GroupManager.createMeeting`, `setRsvp`, `apps/web/src/views/MeetingView.tsx`).
 - A Progress tab: each track's streak, the days done in the last 30, a year heat map and a catch-up list of days missed in the last two weeks, each with a button to mark it done; missed days count only from the track's start or first day done. A deleted track can be brought back with Undo
 - Notes: a track's note shows on its card; the owner of a group can edit the group's note, which members see after their next sync
 - Invitations: an email-only group (Google account emails the owner adds) is worded the same in both group types; the owner can add a note to an invitation and send it to a phone number through the phone's own SMS or WhatsApp (the number is never stored or sent by the app)
@@ -362,6 +364,7 @@ AzKavanu/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
+│       │   │   ├── MeetingView.tsx
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
@@ -378,6 +381,7 @@ AzKavanu/
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
 │       │   ├── i18n.fr.ts
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
+│       │   ├── inviteLink.ts
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
@@ -456,6 +460,7 @@ AzKavanu/
 │       │   ├── index.ts                          # Public exports of @kavanu/core
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
 │       │   ├── locale.ts
+│       │   ├── meeting.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
@@ -471,6 +476,8 @@ AzKavanu/
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── locale.test.ts
+│       │   ├── meeting.test.ts
+│       │   ├── meetings.test.ts
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── signing.test.ts

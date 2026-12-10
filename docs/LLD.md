@@ -163,6 +163,15 @@ Signed groups at file version 4 add three optional fields to the owner-signed `m
 | `chain` | new owner's app, on sync | Every owner's key from the first, each later one with the previous owner's `link`. The record is then signed by the new owner, and `pub` is the last key in the chain |
 | `removed` | owner (`removeMember`) | Member places the owner removed; file version 5, written only once someone is removed (`REMOVAL_GROUP_SCHEMA_VERSION`). `groups()` hides those sections from everyone and `counts` leaves them out of the limit; the removed member's own view shows `GroupView.removed`. The section stays in the file because only its member can sign it, and a removed member can rejoin by link unless the owner closes access (`setAccess`) |
 
+A meeting group (`createMeeting`, `updateMeeting`, `setRsvp`) is a signed `progress`-mode file at
+`MEETING_GROUP_SCHEMA_VERSION` = 6 whose `meta` has `meeting` (`meetingSchema`: `startsAt` as a
+wall-clock time, `timeZone`, `durationMinutes`, optional `where` and `note`) instead of `track`;
+`parseGroupDoc` requires exactly one of the two. Each `member:` section may carry `rsvp`
+(`yes`, `no`, `maybe`), signed with the rest of it; the member's own answer is kept in the local
+store under `rsvp:<groupId>` and republished on every sync. A meeting has no `Membership.trackId`
+and joining one creates no track. `meetingStart` turns the wall-clock time into a moment in the
+meeting's own zone, for the calendar event.
+
 The owner's settings panel also edits the group's name and size limit (`updateGroup`, never below the members already counted) and switches the file between link access and named accounts (`setAccess`, which changes Drive sharing and `meta.access`).
 
 A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned

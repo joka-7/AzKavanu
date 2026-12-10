@@ -4,17 +4,22 @@ import { parseHlc } from './hlc';
 import {
   GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
+  MEETING_GROUP_SCHEMA_VERSION,
+  RSVP_ANSWERS,
   REMOVAL_GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
   SIGNED_GROUP_SCHEMA_VERSION,
+  meetingSchema,
   parseGroupDoc,
   type GroupMember,
   type GroupMeta,
   type GroupMode,
   type GroupRecord,
+  type Meeting,
   type Membership,
   type LinkConfig,
+  type RsvpAnswer,
   type Schedule,
   type TrackTemplate,
 } from './model';
@@ -30,6 +35,8 @@ const CACHE_PREFIX = 'group:';
 const PLAN_KEPT_PREFIX = 'plan-kept:';
 /** A device-local note that I accepted the owner's offer of a group, published in my section until it completes. */
 const TAKEOVER_PREFIX = 'takeover:';
+/** A device-local copy of my answer to a meeting, published in my section. */
+const RSVP_PREFIX = 'rsvp:';
 /** The schema's limit on the chain of owners. */
 const MAX_OWNERS = 20;
 
@@ -59,7 +66,9 @@ export interface GroupPreview {
   name: string;
   description?: string | undefined;
   maxMembers?: number | undefined;
-  track: TrackTemplate;
+  /** A study group's track; a meeting group has `meeting` instead. */
+  track?: TrackTemplate | undefined;
+  meeting?: Meeting | undefined;
   mode: GroupMode;
   /** The owner's public key, for a signed group; an invitation carries it so a joiner can check it. */
   ownerKey?: string;
@@ -86,6 +95,8 @@ export interface MemberView {
   lastDays: { date: ISODate; done: boolean | null }[];
   doneLast30: number;
   streak: number;
+  /** A meeting group: what this member answered, if they did. */
+  rsvp?: RsvpAnswer;
 }
 
 export interface GroupView {
@@ -93,7 +104,9 @@ export interface GroupView {
   name: string;
   description?: string | undefined;
   maxMembers?: number | undefined;
-  track: TrackTemplate;
+  /** A study group's track; a meeting group has `meeting` instead. */
+  track?: TrackTemplate | undefined;
+  meeting?: Meeting | undefined;
   mode: GroupMode;
   /** Set for schedule-only groups created with a choice: `link` opens for anyone, `accounts` only for those listed. */
   access?: GroupMeta['access'];
@@ -126,6 +139,19 @@ export interface GroupView {
 function isSchedule(doc: GroupDoc): boolean {
   const meta = doc.records.meta;
   return meta?.kind === 'meta' && meta.mode === 'schedule';
+}
+
+/** A meeting from untrusted input, with blank place and note left out; throws when it is not a valid one. */
+function parseMeeting(input: { startsAt: string; timeZone: string; durationMinutes: number; where?: string | undefined; note?: string | undefined }): Meeting {
+  const where = input.where?.trim();
+  const note = input.note?.trim();
+  return meetingSchema.parse({
+    startsAt: input.startsAt,
+    timeZone: input.timeZone,
+    durationMinutes: input.durationMinutes,
+    ...(where ? { where } : {}),
+    ...(note ? { note } : {}),
+  });
 }
 
 function memberKey(memberId: string): string {
@@ -187,7 +213,7 @@ function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): b
   if (!a || a.kind !== 'member') return false;
   const { hlc: _hlc, ...rest } = a;
   const norm = (m: Omit<GroupMember, 'hlc'>) =>
-    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null]);
+    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null]);
   return norm(rest) === norm(b);
 }
 
@@ -277,6 +303,7 @@ export class GroupManager {
   private keptPlans = new Map<string, string>();
   /** Groups whose owner's offer I accepted on this device, with the offer's stamp, until the handover completes. */
   private takeovers = new Map<string, string>();
+  private rsvps = new Map<string, RsvpAnswer>();
   private listeners = new Set<() => void>();
   private revision = 0;
   private inFlight: Promise<void> | null = null;
@@ -294,6 +321,11 @@ export class GroupManager {
       if (key.startsWith(PLAN_KEPT_PREFIX)) {
         const plan = await this.store.get<unknown>(key);
         if (typeof plan === 'string') this.keptPlans.set(key.slice(PLAN_KEPT_PREFIX.length), plan);
+      }
+      if (key.startsWith(RSVP_PREFIX)) {
+        const answer = await this.store.get<unknown>(key);
+        const known = RSVP_ANSWERS.find((x) => x === answer);
+        if (known) this.rsvps.set(key.slice(RSVP_PREFIX.length), known);
       }
       if (key.startsWith(TAKEOVER_PREFIX)) {
         const at = await this.store.get<unknown>(key);
@@ -349,7 +381,8 @@ export class GroupManager {
           memberId,
           displayName: rec.displayName,
           isMe: memberId === m.memberId,
-          ...memberStats(meta.track, rec, today),
+          ...(meta.track ? memberStats(meta.track, rec, today) : { lastDays: [], doneLast30: 0, streak: 0 }),
+          ...(rec.rsvp ? { rsvp: rec.rsvp } : {}),
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
@@ -363,14 +396,14 @@ export class GroupManager {
               accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private planDiffers(groupId: string, m: Membership, meta: GroupMeta): boolean {
-    const mine = this.repo.track(m.trackId);
-    if (!mine) return false;
+    const mine = m.trackId ? this.repo.track(m.trackId) : undefined;
+    if (!mine || !meta.track) return false;
     const groupPlan = planKey(meta.track.schedule, meta.track.link);
     if (groupPlan === planKey(mine.schedule, mine.link)) return false;
     return m.role === 'owner' || this.keptPlans.get(groupId) !== groupPlan;
@@ -386,9 +419,12 @@ export class GroupManager {
     const m = this.repo.memberships()[groupId];
     if (!m || m.left) throw new Error('Not a member of this group');
     if (m.role !== 'owner') throw new Error('Only the owner can change the group\'s plan');
-    const track = this.repo.track(m.trackId);
+    const track = m.trackId ? this.repo.track(m.trackId) : undefined;
     if (!track) throw new Error('Track not found');
-    await this.changeMeta(groupId, m, (meta) => ({ ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } }));
+    await this.changeMeta(groupId, m, (meta) => {
+      if (!meta.track) throw new Error('A meeting has no plan to update');
+      return { ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } };
+    });
   }
 
   /** Owner: set the note every member sees on the group, or clear it with empty text. */
@@ -484,8 +520,8 @@ export class GroupManager {
   async applyPlan(groupId: string): Promise<void> {
     const m = this.repo.memberships()[groupId];
     const meta = this.cache.get(groupId)?.doc.records.meta;
-    const mine = m ? this.repo.track(m.trackId) : undefined;
-    if (!m || !mine || meta?.kind !== 'meta') throw new Error('Not a member of this group');
+    const mine = m?.trackId ? this.repo.track(m.trackId) : undefined;
+    if (!m || !mine || meta?.kind !== 'meta' || !meta.track) throw new Error('Not a member of this group');
     const next = meta.track.schedule;
     const schedule = next.kind === 'sequential' && mine.schedule.kind === 'sequential' ? { ...next, advance: mine.schedule.advance } : next;
     await this.repo.saveTrack({ ...mine, schedule, link: meta.track.link });
@@ -496,11 +532,16 @@ export class GroupManager {
   /** Member: keep my own track; the group's plan is not offered again until it changes. */
   async keepOwnPlan(groupId: string): Promise<void> {
     const meta = this.cache.get(groupId)?.doc.records.meta;
-    if (meta?.kind !== 'meta') throw new Error('Not a member of this group');
+    if (meta?.kind !== 'meta' || !meta.track) throw new Error('Not a member of this group');
     const plan = planKey(meta.track.schedule, meta.track.link);
     this.keptPlans.set(groupId, plan);
     await this.store.set(PLAN_KEPT_PREFIX + groupId, plan);
     this.emit();
+  }
+
+  private async forgetRsvp(groupId: string): Promise<void> {
+    if (!this.rsvps.delete(groupId)) return;
+    await this.store.delete(RSVP_PREFIX + groupId);
   }
 
   private async forgetKeptPlan(groupId: string): Promise<void> {
@@ -558,6 +599,65 @@ export class GroupManager {
     return id;
   }
 
+  /**
+   * Make a group for one meeting. It is a signed group like a shared-progress one, so each member's
+   * answer is signed with their key, but it has no study track behind it.
+   */
+  async createMeeting(input: {
+    name: string;
+    displayName: string;
+    startsAt: string;
+    timeZone: string;
+    durationMinutes: number;
+    where?: string;
+    note?: string;
+    access?: GroupAccess;
+    inviteMessage?: (fileId: string, ownerKey?: string) => string;
+  }): Promise<string> {
+    const name = input.name.trim();
+    if (name.length < 1 || name.length > 80) throw new Error('A meeting name is 1 to 80 characters');
+    const meeting = parseMeeting(input);
+    const id = `g_${crypto.randomUUID()}`;
+    const memberId = `m_${crypto.randomUUID()}`;
+    const pub = await this.signer.publicKey(memberId);
+    const meta: GroupMeta = { kind: 'meta', id, name, meeting, mode: 'progress', ...(input.access ? { access: input.access.kind } : {}), hlc: this.repo.clock.tick() };
+    const records: Record<string, GroupRecord> = {
+      meta: await this.signRecord(id, 'meta', memberId, { ...meta, pub }),
+      [memberKey(memberId)]: await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, undefined, id), pub }),
+    };
+    const doc = parseGroupDoc({ schemaVersion: MEETING_GROUP_SCHEMA_VERSION, records });
+    const file = await this.files.create(`Kavanu meeting - ${name}`, doc);
+    await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', left: false, ownerKey: pub });
+    await this.setCache(id, { doc, version: file.version });
+    if (input.access) await this.applyAccess(file.id, input.access, 'writer', input.inviteMessage?.(file.id, pub) ?? '');
+    return id;
+  }
+
+  /** Owner: change when or where the meeting is. An empty `where` or `note` clears it. */
+  async updateMeeting(groupId: string, patch: Partial<Pick<Meeting, 'startsAt' | 'timeZone' | 'durationMinutes'>> & { where?: string; note?: string }): Promise<void> {
+    const m = this.owner(groupId, 'meeting');
+    await this.changeMeta(groupId, m, (meta) => {
+      if (!meta.meeting) throw new Error('This group has no meeting');
+      const { where: _where, note: _note, ...rest } = meta.meeting;
+      const where = patch.where === undefined ? meta.meeting.where : patch.where.trim();
+      const note = patch.note === undefined ? meta.meeting.note : patch.note.trim();
+      const { where: _w, note: _n, ...fields } = { ...rest, ...patch };
+      return { ...meta, meeting: parseMeeting({ ...fields, ...(where ? { where } : {}), ...(note ? { note } : {}) }) };
+    });
+  }
+
+  /** Answer whether I am coming to a meeting. The answer is part of my signed section, so others see it after they sync. */
+  async setRsvp(groupId: string, answer: RsvpAnswer): Promise<void> {
+    if (!RSVP_ANSWERS.includes(answer)) throw new Error('An answer is yes, no or maybe');
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    if (meta?.kind !== 'meta' || !meta.meeting) throw new Error('This group has no meeting to answer');
+    this.rsvps.set(groupId, answer);
+    await this.store.set(RSVP_PREFIX + groupId, answer);
+    await this.syncGroup(groupId, m);
+  }
+
   private async applyAccess(fileId: string, access: GroupAccess, role: GroupRole, message: string): Promise<void> {
     if (access.kind === 'link') return this.files.setLinkAccess(fileId, role);
     for (const email of access.emails) await this.files.share(fileId, email, role, message);
@@ -584,6 +684,7 @@ export class GroupManager {
       description: meta.description,
       maxMembers: meta.maxMembers,
       track: meta.track,
+      meeting: meta.meeting,
       mode: meta.mode,
       ...(meta.pub ? { ownerKey: meta.pub } : {}),
       signed,
@@ -606,7 +707,7 @@ export class GroupManager {
       });
     }
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
-    const trackId = input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id;
+    const trackId = info.track ? (input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id) : undefined;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
     await this.repo.saveMembership(info.id, {
       driveFileId: input.fileId,
@@ -614,7 +715,7 @@ export class GroupManager {
       // group the section is marked as left, so coming back starts a new one with a new key.
       memberId: (info.signed ? (rejoining ? existing.memberId : undefined) : existing?.memberId) ?? `m_${crypto.randomUUID()}`,
       role: existing?.role ?? 'member',
-      trackId,
+      ...(trackId ? { trackId } : {}),
       left: false,
       ...(info.ownerKey ? { ownerKey: info.ownerKey } : {}),
     });
@@ -646,6 +747,7 @@ export class GroupManager {
     await this.repo.saveMembership(groupId, { ...m, left: true });
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
+    await this.forgetRsvp(groupId);
     this.emit();
     return { withdrawn };
   }
@@ -656,6 +758,7 @@ export class GroupManager {
     if (m) await this.repo.saveMembership(groupId, { ...m, left: true });
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
+    await this.forgetRsvp(groupId);
     this.emit();
   }
 
@@ -988,18 +1091,19 @@ export class GroupManager {
     return { doc: { ...doc, records }, rejected };
   }
 
-  private projection(displayName: string, trackId: string, groupId: string): Omit<GroupMember, 'hlc'> & { hlc: string } {
+  private projection(displayName: string, trackId: string | undefined, groupId: string): Omit<GroupMember, 'hlc'> & { hlc: string } {
     const recent: Record<string, true> = {};
     const today = this.today();
     for (let i = GROUP_WINDOW_DAYS - 1; i >= 0; i--) {
       const date = addDays(today, -i);
-      if (this.repo.isDone(trackId, date)) recent[date] = true;
+      if (trackId && this.repo.isDone(trackId, date)) recent[date] = true;
     }
     return {
       kind: 'member',
       displayName: displayName.trim().slice(0, 60) || 'Member',
       recent,
       left: false,
+      ...(this.rsvps.has(groupId) ? { rsvp: this.rsvps.get(groupId) } : {}),
       ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
       hlc: this.repo.clock.tick(),
     };

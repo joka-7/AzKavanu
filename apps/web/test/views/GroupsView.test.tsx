@@ -38,18 +38,18 @@ async function person(name: string, files: MemoryGroupFiles) {
   return { repo, store, groups };
 }
 
-async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles) {
+async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles, mode: 'learn' | 'meet' = 'learn') {
   const sync = new ConnectedSync(p.repo, p.store, null);
   sync.groups = p.groups;
   // The panel shares and lists people through the Google adapter; the in-memory files stand in for it.
   if (files) sync.groupFiles = Object.assign(files, { peopleWithAccess: async () => [] }) as unknown as GoogleGroupFiles;
-  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
 }
 
-async function showRenewing(p: Awaited<ReturnType<typeof person>>) {
+async function showRenewing(p: Awaited<ReturnType<typeof person>>, mode: 'learn' | 'meet' = 'learn') {
   const sync = new RenewingSync(p.repo, p.store, null);
   sync.groups = p.groups;
-  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
   return sync;
 }
 
@@ -298,7 +298,7 @@ describe('GroupsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to my track' }));
     await settle();
     expect(screen.getByText("Your track now follows the group's plan.")).toBeTruthy();
-    expect(eli.repo.track(eli.repo.memberships()[id]!.trackId)!.schedule).toMatchObject({ recurrence: { daysOfWeek: [0, 2, 4] } });
+    expect(eli.repo.track(eli.repo.memberships()[id]!.trackId!)!.schedule).toMatchObject({ recurrence: { daysOfWeek: [0, 2, 4] } });
   });
 
   it('tells the owner of a signed link-open group that edits to others\' entries are ignored, not that they could be changed', async () => {
@@ -308,5 +308,67 @@ describe('GroupsView', () => {
     await show(dana);
     expect(screen.getByText(/Entries are signed, so changes to someone else's entry are ignored/)).toBeTruthy();
     expect(screen.queryByText(/could change or delete other members' entries/)).toBeNull();
+  });
+});
+
+describe('GroupsView meetings', () => {
+  afterEach(cleanup);
+  const meeting = { name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, where: 'Beit Midrash', note: 'Bring Bava Metzia' };
+
+  it('shows a meeting under Meet with its place and note, and records the answer the member taps', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(meeting);
+
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await settle();
+
+    expect(screen.getByRole('heading', { name: 'Study evening' })).toBeTruthy();
+    expect(screen.getByText('Beit Midrash')).toBeTruthy();
+    expect(screen.getByText('Bring Bava Metzia')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
+    expect(dana.groups.groups()[0]!.members[0]!.rsvp).toBe('yes');
+  });
+
+  it.each([
+    { mode: 'learn', hidden: 'Study evening', shown: 'Morning' },
+    { mode: 'meet', hidden: 'Morning', shown: 'Study evening' },
+  ] as const)('under $mode lists $shown and not $hidden', async ({ mode, hidden, shown }) => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(meeting);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+
+    await show(dana, undefined, mode);
+
+    expect(screen.getByRole('heading', { name: shown })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: hidden })).toBeNull();
+  });
+
+  it('lets the owner change the place and time of a meeting, and gives members no edit button', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting(meeting);
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+
+    await show(eli, undefined, 'meet');
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    cleanup();
+
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Place or link to a call'), { target: { value: 'Room 4' } });
+    fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '20:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ where: 'Room 4', startsAt: '2026-11-20T20:15' });
+    expect(screen.getByText('Room 4')).toBeTruthy();
+  });
+
+  it('says there are no meetings yet under Meet', async () => {
+    await show(await person('Dana', new MemoryGroupFiles()), undefined, 'meet');
+
+    expect(screen.getByText(/No meetings yet/)).toBeTruthy();
   });
 });

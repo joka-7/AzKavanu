@@ -18,7 +18,10 @@ describe('App', () => {
   beforeAll(async () => {
     await Promise.all([import('../src/views/SettingsView'), import('../src/views/GroupsView'), import('../src/views/TracksView')]);
   });
-  beforeEach(() => history.replaceState(null, '', '/'));
+  beforeEach(() => {
+    history.replaceState(null, '', '/');
+    localStorage.clear();
+  });
   afterEach(cleanup);
 
   it('offers a link that skips the tabs to the main content, for keyboard and screen-reader users', async () => {
@@ -108,6 +111,61 @@ describe('App', () => {
     await settle();
 
     expect(currentTab()).toBe(expected);
+  });
+
+  describe('mode switch', () => {
+    const pressedMode = () => document.querySelector('.mode[aria-pressed="true"]')?.textContent;
+
+    it('opens in Study mode with the calendar, tracks, progress and groups tabs', async () => {
+      renderWith(await testServices(), <App />);
+
+      expect(pressedMode()).toBe('Study');
+      expect(['Calendar', 'Tracks', 'Progress', 'Groups'].every((name) => screen.queryByRole('button', { name }))).toBe(true);
+    });
+
+    it('keeps Study mode when its Groups tab is opened', async () => {
+      renderWith(await testServices(), <App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
+      await settle();
+
+      expect(pressedMode()).toBe('Study');
+      expect(currentTab()).toBe('Groups');
+    });
+
+    it('shows the groups screen under Meet, without a one-tab tab bar', async () => {
+      renderWith(await testServices(), <App />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
+      await settle();
+
+      expect(pressedMode()).toBe('Meet');
+      expect(history.state).toEqual({ kavanuTab: 'groups' });
+      expect(document.querySelector('nav.tabs')).toBeNull();
+    });
+
+    it('opens Settings in the mode the visitor is in, and remembers the mode for the next visit', async () => {
+      renderWith(await testServices(), <App />);
+      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
+      await settle();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      await settle();
+      expect(pressedMode()).toBe('Meet');
+
+      cleanup();
+      renderWith(await testServices(), <App />);
+      expect(pressedMode()).toBe('Meet');
+    });
+
+    it('opens an invitation link on the Groups tab in the mode the visitor is in', async () => {
+      history.replaceState(null, '', '/#join=abcdefghij12');
+      renderWith(await testServices(), <App />);
+      await settle();
+
+      expect(pressedMode()).toBe('Study');
+      expect(currentTab()).toBe('Groups');
+    });
   });
 
   it('warns when this browser will not keep the data', async () => {
