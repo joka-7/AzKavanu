@@ -25,7 +25,7 @@ function Heatmap({ days, calendar, locale, label }: { days: readonly Day[]; cale
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (grid.current) grid.current.scrollLeft = grid.current.scrollWidth;
-  }, [calendar]);
+  }, []);
   // The grid fills a column at a time, so a run's first day is pushed down to its weekday's row.
   const weekdayRow = (date: ISODate) => ({ gridRow: at(date).getDay() + 1 });
   return (
@@ -115,7 +115,7 @@ function TrackDetail({ track, today, calendar }: { track: StudyTrack; today: ISO
       <p className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </p>
-      <Heatmap days={progress.days} calendar={calendar} locale={locale} label={t.heatmapLabel(track.title, doneDays, missedDays)} />
+      <Heatmap key={calendar} days={progress.days} calendar={calendar} locale={locale} label={t.heatmapLabel(track.title, doneDays, missedDays)} />
       <p className="muted small">{t.heatmapLegend}</p>
       <CatchUp track={track} missed={progress.missed} calendar={calendar} />
     </section>
