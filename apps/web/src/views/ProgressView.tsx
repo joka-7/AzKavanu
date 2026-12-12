@@ -25,7 +25,7 @@ function Heatmap({ days, calendar, locale, label }: { days: readonly Day[]; cale
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (grid.current) grid.current.scrollLeft = grid.current.scrollWidth;
-  }, []);
+  }, [calendar]);
   // The grid fills a column at a time, so a run's first day is pushed down to its weekday's row.
   const weekdayRow = (date: ISODate) => ({ gridRow: at(date).getDay() + 1 });
   return (
