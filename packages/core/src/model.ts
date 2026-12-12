@@ -3,6 +3,12 @@ import type { RecordDoc } from './crdt';
 
 export const SCHEMA_VERSION = 1;
 /**
+ * 2 is a tracks document that holds a track with a session length or a goal date. It is written only
+ * once such a track is saved: an older app would drop those fields when it saved the track, so it must
+ * refuse the document instead, and until then it keeps syncing.
+ */
+export const TRACK_GOAL_SCHEMA_VERSION = 2;
+/**
  * Group files have their own version so that an app which predates a kind of group refuses it
  * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
  * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
@@ -124,6 +130,10 @@ export const trackSchema = z.object({
   time: z.object({ start: timeOfDay, end: timeOfDay.optional() }).optional(),
   /** Additional resources per session (audio, a second site); same placeholders as the link template. */
   extraLinks: z.array(z.object({ label: z.string().min(1).max(40), urlTemplate: z.string().min(1).max(2000) })).max(5).optional(),
+  /** How long a session is meant to take, in minutes; it sets the default length of a calendar event. */
+  sessionMinutes: z.number().int().min(1).max(600).optional(),
+  /** A date the track works towards: the day of an exam, or when the material should be finished. */
+  goal: z.object({ date: isoDate, kind: z.enum(['exam', 'finish']) }).optional(),
   archived: z.boolean(),
   deleted: z.boolean(),
   hlc,
@@ -318,6 +328,7 @@ export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > SCHEMA_VERSION) throw new SchemaTooNewError(name, version);
+  const supported = kind === 'tracks' ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
+  if (typeof version === 'number' && version > supported) throw new SchemaTooNewError(name, version, supported);
   return schemas[kind].parse(raw);
 }

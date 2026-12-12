@@ -358,6 +358,8 @@ Three schedule kinds cover the requirements:
 - `sequential`: walks an ordered curriculum from a start point at N units per session. `pacing: "fixed"` keeps the calendar moving when a day is missed; `"elastic"` makes the next session resume from the last completed unit.
 - `freeform`: recurrence only, no curriculum (Science, History); sessions are numbered.
 
+Any track may also carry two optional fields: `sessionMinutes` (1 to 600), the intended length of a session, which sets the default length of a calendar event; and `goal` (`{ "date": "YYYY-MM-DD", "kind": "exam" | "finish" }`), a date the track works towards, shown as a countdown. A `tracks.json` that holds a track with either field is written at `schemaVersion` 2 (`TRACK_GOAL_SCHEMA_VERSION` in `packages/core/src/model.ts`) and stays at 2 afterwards; until one does it stays at 1. A build that only knows version 1 refuses a version 2 `tracks.json` with `SchemaTooNewError` and leaves it untouched, rather than saving a track without the fields. Other documents stay at version 1.
+
 **Daily links** are resolved, never stored. The schedule engine yields a session descriptor (`date`, `sessionIndex`, `units`, a canonical `ref`), and a **link provider** turns it into a URL: built-in providers for known libraries (for example Sefaria references), or a user-supplied `urlTemplate` with placeholders (`{date}`, `{sessionIndex}`, `{ref}`, `{hebrewDate}`). Curricula (ordered unit lists) ship as static JSON with the app. On Android, links are fired as intents so an installed study app can claim them.
 
 ### 6.4 `progress-<year>.json` — Progress

@@ -89,4 +89,15 @@ describe('ProgressView', () => {
     expect(screen.getByText('Nothing missed in the last two weeks.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Mark Daf Yomi as done/ })).toBeNull();
   });
+
+  it('shows how long until a track\'s goal date, in the overview and in the track', async () => {
+    const services = await testServices();
+    await services.repo.saveTrack({ ...daf, goal: { date: '2026-11-20', kind: 'exam' } });
+
+    renderWith(services, <ProgressView />);
+    expect(screen.getByText('Exam in 8 days')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+    expect(screen.getByText('Exam in 8 days')).toBeTruthy();
+  });
 });

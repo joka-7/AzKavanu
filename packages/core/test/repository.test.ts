@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ImportError, MemoryStore, Repository, formatHlc, type TrackInput } from '../src';
+import { ImportError, MemoryStore, Repository, SchemaTooNewError, formatHlc, parseDoc, type TrackInput } from '../src';
 
 const daf: TrackInput = {
   title: 'Daf Yomi',
@@ -94,5 +94,50 @@ describe('Repository.restoreTrack', () => {
 
     expect(await r.restoreTrack(track.id)).toBe(false);
     expect(await r.restoreTrack('missing')).toBe(false);
+  });
+});
+
+describe('Repository.saveTrack with a session length or a goal', () => {
+  it.each([
+    ['neither', {}, 1],
+    ['a session length', { sessionMinutes: 20 }, 2],
+    ['a goal date', { goal: { date: '2027-01-20', kind: 'exam' as const } }, 2],
+  ])('writes the tracks document at the version its content needs, for %s', async (_name, extra, version) => {
+    const r = await repo('a');
+
+    await r.saveTrack({ ...daf, ...extra });
+
+    expect(r.exportAll().tracks?.schemaVersion).toBe(version);
+  });
+
+  it('keeps the newer version once a track with a goal has been saved', async () => {
+    const r = await repo('a');
+    await r.saveTrack({ ...daf, sessionMinutes: 20 });
+
+    await r.saveTrack({ ...daf, title: 'Another' });
+
+    expect(r.exportAll().tracks?.schemaVersion).toBe(2);
+  });
+
+  it.each([
+    ['a session length of zero', { sessionMinutes: 0 }],
+    ['a session length over ten hours', { sessionMinutes: 601 }],
+    ['a goal that is not a date', { goal: { date: 'soon', kind: 'exam' as const } }],
+  ])('refuses %s', async (_name, extra) => {
+    await expect((await repo('a')).saveTrack({ ...daf, ...extra })).rejects.toThrow();
+  });
+});
+
+describe('parseDoc and the tracks document version', () => {
+  const doc = (schemaVersion: number) => ({ schemaVersion, records: {} });
+
+  it.each([
+    ['tracks at 2', 'tracks', 2, true],
+    ['tracks at 3', 'tracks', 3, false],
+    ['settings at 2', 'settings', 2, false],
+    ['progress at 2', 'progress-2026', 2, false],
+  ])('%s', (_label, name, version, accepted) => {
+    if (accepted) expect(() => parseDoc(name, doc(version))).not.toThrow();
+    else expect(() => parseDoc(name, doc(version))).toThrow(SchemaTooNewError);
   });
 });

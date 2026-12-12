@@ -458,6 +458,12 @@ export const fr: Strings = {
   examDate: 'Date de l’examen',
   paceHint: (n) => `Soit ${n} par séance.`,
   errPace: 'Aucune séance n’a lieu avant cette date.',
+  minutesPerSession: 'Minutes par séance (facultatif)',
+  minutesChip: (n) => `${n} min`,
+  goalCountdown: (kind, days) =>
+    kind === 'exam'
+      ? days < 0 ? 'Date de l’examen passée' : days === 0 ? 'Examen aujourd’hui' : days === 1 ? 'Examen demain' : `Examen dans ${days} jours`
+      : days < 0 ? 'Date de fin passée' : days === 0 ? 'Dernier jour pour finir' : days === 1 ? 'Il reste 1 jour pour finir' : `Il reste ${days} jours pour finir`,
   pOtherLanguage: 'Une autre langue',
   pCourse: 'Un cours',
   pHomework: 'Devoirs ou révision',

@@ -461,6 +461,12 @@ const en = {
   examDate: 'Exam date',
   paceHint: (n: number) => `That is ${n} per session.`,
   errPace: 'No session falls before that date.',
+  minutesPerSession: 'Minutes per session (optional)',
+  minutesChip: (n: number) => `${n} min`,
+  goalCountdown: (kind: 'exam' | 'finish', days: number) =>
+    kind === 'exam'
+      ? days < 0 ? 'Exam date passed' : days === 0 ? 'Exam today' : days === 1 ? 'Exam tomorrow' : `Exam in ${days} days`
+      : days < 0 ? 'Finish date passed' : days === 0 ? 'Finish today' : days === 1 ? '1 day left to finish' : `${days} days left to finish`,
   pOtherLanguage: 'Another language',
   pCourse: 'A course',
   pHomework: 'Homework or review',
@@ -1009,6 +1015,12 @@ const he: Strings = {
   examDate: 'תאריך המבחן',
   paceHint: (n) => `זה ${n} בכל מפגש.`,
   errPace: 'אין אף מפגש לפני התאריך הזה.',
+  minutesPerSession: 'דקות למפגש (לא חובה)',
+  minutesChip: (n) => `${n} דקות`,
+  goalCountdown: (kind, days) =>
+    kind === 'exam'
+      ? days < 0 ? 'תאריך המבחן עבר' : days === 0 ? 'המבחן היום' : days === 1 ? 'המבחן מחר' : `המבחן בעוד ${days} ימים`
+      : days < 0 ? 'תאריך הסיום עבר' : days === 0 ? 'היום היום האחרון לסיים' : days === 1 ? 'נשאר יום אחד לסיים' : `נשארו ${days} ימים לסיים`,
   pOtherLanguage: 'שפה אחרת',
   pCourse: 'קורס',
   pHomework: 'שיעורי בית או חזרה',

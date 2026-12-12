@@ -55,4 +55,22 @@ describe('EventPanel', () => {
     fireEvent.click(screen.getByLabelText(/A separate event for each day/));
     expect(screen.getByRole('group', { name: 'Only on these days (none selected = every study day)' })).toBeTruthy();
   });
+
+  it('makes the event as long as the track\'s session length', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack({
+      title: 'Spanish',
+      color: '#27408b',
+      schedule: { kind: 'freeform', startDate: '2026-11-01', recurrence: { type: 'daily' } },
+      link: { provider: 'none' },
+      reminders: [],
+      sessionMinutes: 20,
+      archived: false,
+    });
+    renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
+
+    const href = decodeURIComponent(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href') ?? '');
+
+    expect(href).toMatch(/20261112T2000\d*\/20261112T2020/);
+  });
 });

@@ -147,16 +147,19 @@ describe('TracksView', () => {
       expect(screen.getAllByRole('button', { name: /instrument|Coding|Drawing|Exercise|Meditation/ })).toHaveLength(5);
     });
 
-    it.each([
-      ['A book, by pages', 'Finish by (optional)'],
-      ['Exam preparation', 'Exam date'],
-    ])('asks for a date to finish %s by once the total is known', async (preset, label) => {
-      await openPreset(preset === 'Exam preparation' ? 'Studies and exams' : 'Reading', preset);
-      expect(screen.queryByLabelText(/Finish by|Exam date/)).toBeNull();
+    it('asks for a date to finish a book by once the total is known', async () => {
+      await openPreset('Reading', 'A book, by pages');
+      expect(screen.queryByLabelText(/Finish by/)).toBeNull();
 
       fireEvent.change(screen.getByRole('spinbutton', { name: 'Total units (optional)' }), { target: { value: '100' } });
 
-      expect(screen.getByLabelText(new RegExp(label.replace(/[()]/g, '\\$&')))).toBeTruthy();
+      expect(screen.getByLabelText(/Finish by/)).toBeTruthy();
+    });
+
+    it('asks for the exam date straight away for exam preparation', async () => {
+      await openPreset('Studies and exams', 'Exam preparation');
+
+      expect(screen.getByLabelText(/Exam date/)).toBeTruthy();
     });
 
     it('spreads the units over the days until the finish date', async () => {
@@ -187,6 +190,37 @@ describe('TracksView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Episode' }));
 
       expect(screen.getByRole('textbox', { name: 'Unit name' })).toHaveProperty('value', 'Episode');
+    });
+
+    it('keeps a session length and an exam date, and shows how long until the exam', async () => {
+      const { repo } = await openPreset('Studies and exams', 'Exam preparation');
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes per session (optional)' }), { target: { value: '45' } });
+      fireEvent.change(screen.getByLabelText(/Exam date/), { target: { value: '2026-11-20' } });
+      await submit();
+
+      expect(repo.tracks()[0]).toMatchObject({ sessionMinutes: 45, goal: { date: '2026-11-20', kind: 'exam' } });
+      expect(screen.getByText('45 min')).toBeTruthy();
+      expect(screen.getByText('Exam in 8 days')).toBeTruthy();
+    });
+
+    it('shows a saved goal date again when the track is edited', async () => {
+      const { repo } = await openPreset('Reading', 'A book, by pages');
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Total units (optional)' }), { target: { value: '100' } });
+      fireEvent.change(screen.getByLabelText(/Finish by/), { target: { value: '2026-12-01' } });
+      await submit();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Edit: / }));
+
+      expect(screen.getByLabelText(/Finish by/)).toHaveProperty('value', '2026-12-01');
+      expect(repo.tracks()[0]?.goal).toEqual({ date: '2026-12-01', kind: 'finish' });
+    });
+
+    it('stores neither field when they are left empty', async () => {
+      const { repo } = await openPreset('Reading', 'A book, by pages');
+      await submit();
+
+      expect(repo.tracks()[0]).not.toHaveProperty('sessionMinutes');
+      expect(repo.tracks()[0]).not.toHaveProperty('goal');
     });
   });
 });
