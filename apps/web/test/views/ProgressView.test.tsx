@@ -22,15 +22,26 @@ describe('ProgressView', () => {
     expect(screen.getByText('No study tracks yet.')).toBeTruthy();
   });
 
-  it('shows a track\'s streak, lists the days it missed, and lets one be marked done from the list', async () => {
+  it('lists every track in an overview with its streak and how many days it missed', async () => {
     const services = await testServices();
     const track = await services.repo.saveTrack(daf);
     for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
 
     renderWith(services, <ProgressView />);
-    expect(screen.getByText('Daf Yomi')).toBeTruthy();
-    expect(screen.getByText(/^2-day streak/)).toBeTruthy();
+
+    expect(screen.getByRole('button', { name: /Daf Yomi/ }).textContent).toMatch(/2-day streak.*1 missed/);
+    expect(screen.queryByRole('img', { name: /in the last year/ })).toBeNull();
+  });
+
+  it('opens a track to show its year and lets a missed day be marked done from the list', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack(daf);
+    for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
+
+    renderWith(services, <ProgressView />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
     expect(screen.getByRole('img', { name: 'Daf Yomi: 3 days done, 1 missed, in the last year' })).toBeTruthy();
+    expect(screen.getByText('1 day missed in the last two weeks')).toBeTruthy();
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark Daf Yomi as done (2026-11-10)' })));
 
@@ -38,11 +49,42 @@ describe('ProgressView', () => {
     expect(screen.queryByRole('button', { name: 'Mark Daf Yomi as done (2026-11-10)' })).toBeNull();
   });
 
+  it('marks a whole week done at once and goes back to the overview', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack(daf);
+    await services.repo.setDone(track.id, '2026-11-12', true);
+    await services.repo.setDone(track.id, '2026-11-01', true);
+
+    renderWith(services, <ProgressView />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+    expect(screen.getAllByRole('button', { name: /^Mark Daf Yomi as done for the week of/ })).toHaveLength(2);
+    for (let weeks = 2; weeks > 0; weeks--) {
+      await act(async () => void fireEvent.click(screen.getAllByRole('button', { name: /^Mark Daf Yomi as done for the week of/ })[0]!));
+    }
+
+    expect(screen.getByText('Nothing missed in the last two weeks.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All tracks' }));
+    expect(screen.getByRole('button', { name: /Daf Yomi/ })).toBeTruthy();
+  });
+
+  it('shows days by Hebrew month once the Hebrew calendar is chosen', async () => {
+    const services = await testServices();
+    await services.repo.saveTrack(daf);
+    await services.repo.setSetting('calendar', 'hebrew');
+
+    renderWith(services, <ProgressView />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+
+    expect(screen.getByRole('button', { name: 'Hebrew', pressed: true })).toBeTruthy();
+    expect(screen.getByText(/Kislev 5787/)).toBeTruthy();
+  });
+
   it('offers no catch-up days for a track with nothing done yet', async () => {
     const services = await testServices();
     await services.repo.saveTrack(daf);
 
     renderWith(services, <ProgressView />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
 
     expect(screen.getByText('Nothing missed in the last two weeks.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Mark Daf Yomi as done/ })).toBeNull();

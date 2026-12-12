@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trackProgress, type Schedule } from '../src';
+import { groupByHebrewMonth, groupByWeek, trackProgress, type Schedule } from '../src';
 
 const TODAY = '2026-11-12'; // a Thursday
 const daily: Schedule = { kind: 'fixedCycle', cycle: 'dafYomi' };
@@ -75,5 +75,32 @@ describe('trackProgress', () => {
     const p = trackProgress(flexible, ['2026-11-12', '2026-11-11', '2026-11-09'], TODAY);
     expect(p.streak).toBe(2);
     expect(p.missed).toEqual([]);
+  });
+});
+
+describe('groupByHebrewMonth', () => {
+  it.each([
+    ['splits at the first of the Hebrew month', ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12'], [['2026-11-09', 2], ['2026-11-11', 2]]],
+    ['keeps one month together', ['2026-11-11', '2026-11-12'], [['2026-11-11', 2]]],
+    ['returns nothing for no days', [], []],
+  ] as const)('%s', (_name, dates, expected) => {
+    const blocks = groupByHebrewMonth(dates.map((date) => ({ date, state: 'off' })));
+
+    expect(blocks.map((b) => [b.first, b.days.length])).toEqual(expected);
+  });
+
+  it('keeps the days of a block in order with their state', () => {
+    const [block] = groupByHebrewMonth([{ date: '2026-11-11', state: 'done' }, { date: '2026-11-12', state: 'missed' }]);
+
+    expect(block?.days).toEqual([{ date: '2026-11-11', state: 'done' }, { date: '2026-11-12', state: 'missed' }]);
+  });
+});
+
+describe('groupByWeek', () => {
+  it.each([
+    ['puts dates in their Sunday-to-Saturday week, newest week first', ['2026-11-01', '2026-11-07', '2026-11-08', '2026-11-12'], [['2026-11-08', ['2026-11-08', '2026-11-12']], ['2026-11-01', ['2026-11-01', '2026-11-07']]]],
+    ['returns nothing for no dates', [], []],
+  ] as const)('%s', (_name, dates, expected) => {
+    expect(groupByWeek(dates).map((w) => [w.weekStart, w.dates])).toEqual(expected);
   });
 });

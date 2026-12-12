@@ -1,4 +1,5 @@
-import { addDays, type ISODate } from './dates';
+import { HDate } from '@hebcal/core';
+import { addDays, dayOfWeek, toLocalDate, type ISODate } from './dates';
 import type { Schedule } from './model';
 import { occurrence } from './schedule';
 
@@ -69,4 +70,39 @@ function streakOf(schedule: Schedule, done: ReadonlySet<ISODate>, today: ISODate
     else if (i > 0 && occurrence(schedule, date) !== null) break;
   }
   return streak;
+}
+
+/** A run of consecutive days that share a Hebrew month. */
+export interface MonthBlock<D extends { readonly date: ISODate }> {
+  readonly first: ISODate;
+  readonly days: readonly D[];
+}
+
+/** Splits days (in date order) into runs by Hebrew month; the first and last run may be partial. */
+export function groupByHebrewMonth<D extends { readonly date: ISODate }>(days: readonly D[]): MonthBlock<D>[] {
+  const blocks: { first: ISODate; key: string; days: D[] }[] = [];
+  for (const day of days) {
+    const hd = new HDate(toLocalDate(day.date));
+    const key = `${hd.getFullYear()}-${hd.getMonth()}`;
+    const last = blocks.at(-1);
+    if (last?.key === key) last.days.push(day);
+    else blocks.push({ first: day.date, key, days: [day] });
+  }
+  return blocks.map(({ first, days: inMonth }) => ({ first, days: inMonth }));
+}
+
+export interface WeekGroup {
+  /** The Sunday that starts the week. */
+  readonly weekStart: ISODate;
+  readonly dates: readonly ISODate[];
+}
+
+/** Groups ascending dates by Sunday-to-Saturday week, the newest week first. */
+export function groupByWeek(dates: readonly ISODate[]): WeekGroup[] {
+  const weeks = new Map<ISODate, ISODate[]>();
+  for (const date of dates) {
+    const weekStart = addDays(date, -dayOfWeek(date));
+    weeks.set(weekStart, [...(weeks.get(weekStart) ?? []), date]);
+  }
+  return [...weeks].map(([weekStart, inWeek]) => ({ weekStart, dates: inWeek })).sort((a, b) => b.weekStart.localeCompare(a.weekStart));
 }
