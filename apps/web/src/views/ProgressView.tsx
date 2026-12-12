@@ -1,4 +1,4 @@
-import { groupByHebrewMonth, groupByWeek, toISODate, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
+import { diffDays, groupByHebrewMonth, groupByWeek, toISODate, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useRepo } from '../context';
 import { intlFor } from '../i18n';
@@ -103,6 +103,13 @@ function CatchUp({ track, missed, calendar }: { track: StudyTrack; missed: reado
   );
 }
 
+/** How long until the date a track works towards, when it has one. */
+function Goal({ track, today }: { track: StudyTrack; today: ISODate }) {
+  const { t } = useLocale();
+  if (!track.goal) return null;
+  return <span className="muted small">{t.goalCountdown(track.goal.kind, diffDays(track.goal.date, today))}</span>;
+}
+
 function TrackDetail({ track, today, calendar }: { track: StudyTrack; today: ISODate; calendar: Calendar }) {
   const { locale, t } = useLocale();
   const progress = useProgress(track, today);
@@ -115,6 +122,7 @@ function TrackDetail({ track, today, calendar }: { track: StudyTrack; today: ISO
       <p className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </p>
+      <Goal track={track} today={today} />
       <Heatmap key={calendar} days={progress.days} calendar={calendar} locale={locale} label={t.heatmapLabel(track.title, doneDays, missedDays)} />
       <p className="muted small">{t.heatmapLegend}</p>
       <CatchUp track={track} missed={progress.missed} calendar={calendar} />
@@ -134,6 +142,7 @@ function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate;
       <span className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </span>
+      <Goal track={track} today={today} />
       <span className="hm-strip" role="img" aria-label={t.recentDaysLabel(track.title)}>
         {progress.days.slice(-RECENT_DAYS).map((d) => (
           <Cell key={d.date} day={d} calendar="gregorian" locale={locale} />

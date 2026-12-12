@@ -65,7 +65,7 @@ export function EventPanel({
   /** One event per time of day: several times make several events, each lasting `lengthMin`. */
   const [starts, setStarts] = useState<string[]>([track.time?.start ?? track.reminders[0]?.time ?? '20:00']);
   const [end, setEnd] = useState(track.time?.end ?? '');
-  const [lengthMin, setLengthMin] = useState('30');
+  const [lengthMin, setLengthMin] = useState(String(track.sessionMinutes ?? 30));
   const [every, setEvery] = useState('1');
   /** Separate events only: the weekdays to add them on; none means every study day. */
   const [dailyDays, setDailyDays] = useState<number[]>([]);
@@ -104,7 +104,7 @@ export function EventPanel({
   const durationMin = single
     ? end && end > firstStart
       ? Number(end.slice(0, 2)) * 60 + Number(end.slice(3)) - Number(firstStart.slice(0, 2)) * 60 - Number(firstStart.slice(3))
-      : 30
+      : (track.sessionMinutes ?? 30)
     : Number(lengthMin);
   // The same time twice would be the same event twice.
   const specs: EventSpec[] = [...new Set(starts)].map((start) => ({
@@ -163,7 +163,7 @@ export function EventPanel({
           <label className="field">
             <span>{t.eventLength}</span>
             <select value={lengthMin} onChange={(e) => setLengthMin(e.target.value)}>
-              {[15, 30, 45, 60, 90, 120].map((n) => (
+              {[...new Set([15, 30, 45, 60, 90, 120, track.sessionMinutes ?? 30])].sort((a, b) => a - b).map((n) => (
                 <option key={n} value={n}>
                   {n} {t.minutesShort}
                 </option>

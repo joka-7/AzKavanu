@@ -1,6 +1,7 @@
 import {
   isInvalidDataError,
   FIXED_CYCLES,
+  diffDays,
   findDuplicateTracks,
   getCurriculum,
   mergeDuplicateTracks,
@@ -52,6 +53,7 @@ interface Draft {
   /** Form only: a date to get through the units by, which sets how many to take per session. */
   finishBy: string;
   goal: 'finish' | 'exam';
+  sessionMinutes: string;
   when: When;
   daysOfWeek: number[];
   daysOfMonth: number[];
@@ -87,6 +89,7 @@ function blankDraft(count: number): Draft {
     totalUnits: '',
     finishBy: '',
     goal: 'finish',
+    sessionMinutes: '',
     when: 'daily',
     daysOfWeek: [0, 1, 2, 3, 4],
     daysOfMonth: [1],
@@ -124,6 +127,11 @@ function toDraft(t: StudyTrack): Draft {
   }
   d.extraLinks = (t.extraLinks ?? []).map((l) => ({ ...l, key: crypto.randomUUID() }));
   d.notes = t.notes ?? '';
+  d.sessionMinutes = t.sessionMinutes ? String(t.sessionMinutes) : '';
+  if (t.goal) {
+    d.finishBy = t.goal.date;
+    d.goal = t.goal.kind;
+  }
   d.builtinLink = t.link.provider === 'builtin';
   d.urlTemplate = t.link.provider === 'template' ? t.link.urlTemplate : '';
 
@@ -245,6 +253,8 @@ function toInput(d: Draft): TrackInput {
       ...d.reminders,
     ],
     ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
+    ...(d.sessionMinutes.trim() ? { sessionMinutes: int(d.sessionMinutes, 1, 600) } : {}),
+    ...(d.material === 'units' && d.finishBy ? { goal: { date: d.finishBy, kind: d.goal } } : {}),
     ...(d.timed ? { time: { start: d.timeStart, ...(d.timeEnd ? { end: d.timeEnd } : {}) } } : {}),
     ...(extra.length ? { extraLinks: extra } : {}),
     schedule,
@@ -560,7 +570,7 @@ export function TracksView() {
           </div>
         )}
 
-        {draft.material === 'units' && draft.totalUnits.trim() && (
+        {draft.material === 'units' && (draft.totalUnits.trim() || draft.goal === 'exam' || draft.finishBy) && (
           <label className="field narrow">
             <span>{draft.goal === 'exam' ? t.examDate : t.finishBy}</span>
             <input type="date" min={draft.startDate} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
@@ -646,6 +656,11 @@ export function TracksView() {
             <input type="date" required value={draft.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </label>
         )}
+
+        <label className="field narrow">
+          <span>{t.minutesPerSession}</span>
+          <input type="number" min={1} max={600} value={draft.sessionMinutes} onChange={(e) => set({ sessionMinutes: e.target.value })} />
+        </label>
 
         <label className="field">
           <span>{t.timeOfDay}</span>
@@ -870,6 +885,8 @@ export function TracksView() {
                     </span>
                   )}
                   {times && <span className="chip">{t.reminderChip(times)}</span>}
+                  {tr.sessionMinutes && <span className="chip">{t.minutesChip(tr.sessionMinutes)}</span>}
+                  {tr.goal && <span className="chip">{t.goalCountdown(tr.goal.kind, diffDays(tr.goal.date, todayIso))}</span>}
                   {tr.notes && <span className="muted small">{tr.notes}</span>}
                 </div>
                 <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(withJudaism(toDraft(tr)))}>

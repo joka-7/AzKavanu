@@ -6,6 +6,7 @@ import { yearOf, type ISODate } from './dates';
 import { HlcClock, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
+  TRACK_GOAL_SCHEMA_VERSION,
   docKind,
   parseDoc,
   progressDocName,
@@ -164,7 +165,8 @@ export class Repository {
   async saveTrack(input: TrackInput): Promise<StudyTrack> {
     const id = input.id ?? `t_${crypto.randomUUID()}`;
     const track = trackSchema.parse({ ...input, id, deleted: false, hlc: this.clock.tick() });
-    await this.put('tracks', id, track);
+    const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
+    await this.put('tracks', id, track, needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION);
     return track;
   }
 
@@ -356,10 +358,10 @@ export class Repository {
     for (const rec of Object.values(doc.records)) this.clock.observe(rec.hlc);
   }
 
-  private async put(name: string, key: string, record: Stamped & Record<string, unknown>): Promise<void> {
+  private async put(name: string, key: string, record: Stamped & Record<string, unknown>, minVersion = SCHEMA_VERSION): Promise<void> {
     if (!docKind(name)) throw new Error(`Unknown document: ${name}`);
     const prev = this.getDoc(name);
-    const next = { schemaVersion: prev.schemaVersion, records: { ...prev.records, [key]: record } };
+    const next = { schemaVersion: Math.max(prev.schemaVersion, minVersion), records: { ...prev.records, [key]: record } };
     this.docs.set(name, next);
     this.emit();
     await this.store.set(DOC_PREFIX + name, next);
