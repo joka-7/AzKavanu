@@ -271,7 +271,7 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
   const base = { trackId: track.id, date, optional };
 
   if (s.kind === 'fixedCycle') {
-    const material = fixedCycleMaterial(s.cycle, date, ctx.israel ?? false);
+    const material = fixedCycleMaterial(s.cycle, date, ctx.israel ?? true);
     return material ? { ...base, ...material } : null;
   }
 
