@@ -77,12 +77,17 @@ test('switching to Hebrew lays the app out right to left', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
 });
 
-test('the progress page of a track does not scroll sideways', async ({ page }) => {
+test('the progress page of a track does not scroll sideways, in either calendar', async ({ page }) => {
   await addTrack(page, 'Psalms');
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('button', { name: /Psalms/ }).click();
   await expect(page.getByRole('heading', { name: 'Psalms' })).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await page.getByRole('button', { name: 'Hebrew', exact: true }).click();
+  await expect(page.getByText(/\d{4}$/).first()).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
 });
 
 test('the tour opens on a first visit, not again after it is closed, and from the settings', async ({ browser }) => {

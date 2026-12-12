@@ -124,7 +124,7 @@ export class Repository {
   /** Everything the schedule engine needs to resolve this track's sessions. */
   context = (trackId: string): ScheduleContext => ({
     doneDates: this.doneDates(trackId),
-    israel: this.setting('israel', false),
+    israel: this.setting('israel', true),
   });
 
   session(track: StudyTrack, date: ISODate): Session | null {

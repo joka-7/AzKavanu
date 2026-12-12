@@ -9,7 +9,9 @@ import {
   firstOccurrence,
   googleCalendarUrl,
   parashaRef,
+  type Recurrence,
   repeatFromRecurrence,
+  unitsPerSessionToFinish,
   parseDoneHash,
   mishnahDayRef,
   mishnahRef,
@@ -745,5 +747,24 @@ describe('calendar events with recurrence', () => {
   it('gives an event without an end time a default length', () => {
     const ics = eventIcs(spec({ freq: 'none', end: { type: 'never' } }, { end: undefined }), 0);
     expect(ics).toContain('DTEND:20261111T070000');
+  });
+});
+
+describe('unitsPerSessionToFinish', () => {
+  const start = '2026-11-01'; // a Sunday
+  it.each([
+    ['daily, 30 units in 30 days', 30, { type: 'daily' }, '2026-11-30', 1],
+    ['daily, rounds up', 31, { type: 'daily' }, '2026-11-30', 2],
+    ['weekly on two days, four weeks', 40, { type: 'weekly', daysOfWeek: [0, 3] }, '2026-11-28', 5],
+    ['monthly on the 1st and 15th over two months', 8, { type: 'monthly', daysOfMonth: [1, 15], calendar: 'gregorian' }, '2026-12-31', 2],
+    ['flexible 3 a week over two weeks', 12, { type: 'flexible', times: 3, per: 'week' }, '2026-11-14', 2],
+    ['finishing on the start day is one session', 7, { type: 'daily' }, start, 7],
+  ] satisfies [string, number, Recurrence, string, number][])('%s', (_name, units, recurrence, finishBy, expected) => {
+    expect(unitsPerSessionToFinish(units, recurrence, start, finishBy)).toBe(expected);
+  });
+
+  it('gives nothing when no session falls before the finish date', () => {
+    expect(unitsPerSessionToFinish(5, { type: 'weekly', daysOfWeek: [6] }, start, '2026-11-05')).toBeNull();
+    expect(unitsPerSessionToFinish(5, { type: 'daily' }, start, '2026-10-31')).toBeNull();
   });
 });
