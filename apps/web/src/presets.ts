@@ -19,6 +19,8 @@ export interface Preset {
   unitLabel?: (t: T) => string;
   totalUnits?: number;
   urlTemplate?: string;
+  /** What the finish-by date means for this preset; an exam has a fixed date, anything else a hoped-for one. */
+  goal?: 'exam';
 }
 
 const cycle = (c: FixedCycle, extra: Partial<Preset> = {}): Preset => ({ key: c, cycle: c, material: 'cycle', when: 'daily', ...extra });
@@ -105,33 +107,66 @@ const JUDAISM: PresetGroup[] = [
   },
 ];
 
-export const CATEGORIES: Category[] = [
-  { key: 'judaism', title: (t) => t.catJudaism, groups: JUDAISM },
+const LANGUAGES: PresetGroup[] = [
   {
-    key: 'languages',
-    title: (t) => t.catLanguages,
+    title: (t) => t.grpLearnLanguage,
     presets: [
       named('english', (t) => t.pEnglish, { times: 3 }),
       named('hebrew', (t) => t.pHebrew, { times: 3 }),
       named('arabic', (t) => t.pArabic, { times: 3 }),
       named('spanish', (t) => t.pSpanish, { times: 3 }),
       named('french', (t) => t.pFrench, { times: 3 }),
+      named('russian', (t) => t.pRussian, { times: 3 }),
+      named('german', (t) => t.pGerman, { times: 3 }),
       named('language', (t) => t.pOtherLanguage, { times: 3 }),
     ],
   },
   {
+    title: (t) => t.grpLanguagePractice,
+    presets: [
+      named('vocabulary', (t) => t.pVocabulary, { material: 'units', when: 'daily', unitLabel: (t) => t.unitWordList }),
+      named('listening', (t) => t.pListening, { when: 'daily' }),
+      named('conversation', (t) => t.pConversation, { times: 1 }),
+      named('writing', (t) => t.pWriting, { times: 2 }),
+    ],
+  },
+];
+
+export const CATEGORIES: Category[] = [
+  { key: 'judaism', title: (t) => t.catJudaism, groups: JUDAISM },
+  { key: 'languages', title: (t) => t.catLanguages, groups: LANGUAGES },
+  {
     key: 'studies',
     title: (t) => t.catStudies,
     presets: [
-      named('exam', (t) => t.pExam, { material: 'units', when: 'weekly', daysOfWeek: [0, 1, 2, 3, 4], unitLabel: (t) => t.unitTopic }),
+      named('exam', (t) => t.pExam, { material: 'units', when: 'weekly', daysOfWeek: [0, 1, 2, 3, 4], unitLabel: (t) => t.unitTopic, goal: 'exam' }),
       named('course', (t) => t.pCourse, { material: 'units', unitLabel: (t) => t.unitLesson }),
+      named('problems', (t) => t.pProblems, { material: 'units', unitLabel: (t) => t.unitExercise, when: 'weekly', daysOfWeek: [0, 1, 2, 3, 4] }),
+      named('thesis', (t) => t.pThesis, { times: 3 }),
       named('homework', (t) => t.pHomework, { when: 'weekly', daysOfWeek: [0, 1, 2, 3, 4] }),
     ],
   },
   {
     key: 'reading',
     title: (t) => t.catReading,
-    presets: [named('book', (t) => t.pBook, { material: 'units', unitLabel: (t) => t.unitChapter })],
+    presets: [
+      named('book', (t) => t.pBook, { material: 'units', unitLabel: (t) => t.unitChapter }),
+      named('bookPages', (t) => t.pBookPages, { material: 'units', unitLabel: (t) => t.unitPage, when: 'daily' }),
+      named('articles', (t) => t.pArticles, { when: 'daily' }),
+      named('audiobook', (t) => t.pAudiobook, { material: 'units', unitLabel: (t) => t.unitChapter }),
+      named('podcast', (t) => t.pPodcast, { material: 'units', unitLabel: (t) => t.unitEpisode }),
+    ],
+  },
+  {
+    key: 'skills',
+    title: (t) => t.catSkills,
+    presets: [
+      named('instrument', (t) => t.pInstrument, { when: 'daily' }),
+      named('coding', (t) => t.pCoding, { times: 3 }),
+      named('drawing', (t) => t.pDrawing, { times: 3 }),
+      named('exercise', (t) => t.pExercise, { times: 3 }),
+      named('mindfulness', (t) => t.pMindfulness, { when: 'daily' }),
+    ],
   },
   {
     key: 'meetings',

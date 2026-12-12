@@ -70,6 +70,18 @@ function daysInMonth(y: number, m: number): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
+/**
+ * How many units to take per session to get through `units` by `finishBy` (inclusive), or null when no
+ * session falls in that span. A flexible recurrence counts its target number of sessions, rounded down.
+ */
+export function unitsPerSessionToFinish(units: number, rec: Recurrence, start: ISODate, finishBy: ISODate): number | null {
+  if (finishBy < start) return null;
+  const span = diffDays(finishBy, start) + 1;
+  const sessions =
+    rec.type === 'flexible' ? Math.floor((rec.times * span) / (rec.per === 'week' ? 7 : 30)) : occurrencesThrough(rec, start, finishBy);
+  return sessions < 1 ? null : Math.ceil(units / sessions);
+}
+
 /** Number of occurrences from `start` through `date`, inclusive. Assumes `date >= start`. */
 function occurrencesThrough(rec: Recurrence, start: ISODate, date: ISODate): number {
   const span = diffDays(date, start) + 1;

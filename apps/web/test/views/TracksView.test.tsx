@@ -125,4 +125,68 @@ describe('TracksView', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete this track\? Its history/));
     expect(repo.tracks()).toHaveLength(0);
   });
+
+  describe('for something that is not Jewish study', () => {
+    async function openPreset(category: string, preset: string) {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 12, 12));
+      const services = await testServices();
+      renderWith(services, <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+      fireEvent.click(screen.getByRole('button', { name: category }));
+      fireEvent.click(screen.getByRole('button', { name: preset }));
+      return services;
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it('offers skills and practice as a field of its own', async () => {
+      renderWith(await testServices(), <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Skills and practice' }));
+
+      expect(screen.getAllByRole('button', { name: /instrument|Coding|Drawing|Exercise|Meditation/ })).toHaveLength(5);
+    });
+
+    it.each([
+      ['A book, by pages', 'Finish by (optional)'],
+      ['Exam preparation', 'Exam date'],
+    ])('asks for a date to finish %s by once the total is known', async (preset, label) => {
+      await openPreset(preset === 'Exam preparation' ? 'Studies and exams' : 'Reading', preset);
+      expect(screen.queryByLabelText(/Finish by|Exam date/)).toBeNull();
+
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Total units (optional)' }), { target: { value: '100' } });
+
+      expect(screen.getByLabelText(new RegExp(label.replace(/[()]/g, '\\$&')))).toBeTruthy();
+    });
+
+    it('spreads the units over the days until the finish date', async () => {
+      const { repo } = await openPreset('Reading', 'A book, by pages');
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Total units (optional)' }), { target: { value: '100' } });
+      fireEvent.change(screen.getByLabelText(/Finish by/), { target: { value: '2026-12-01' } });
+
+      expect(screen.getByText('That is 5 per session.')).toBeTruthy();
+      await submit();
+
+      const schedule = repo.tracks()[0]?.schedule;
+      expect(schedule).toMatchObject({ kind: 'sequential', unitLabel: 'Page', unitsPerSession: 5, totalUnits: 100 });
+    });
+
+    it('refuses a finish date before any session falls', async () => {
+      const { repo } = await openPreset('Reading', 'A book, by pages');
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Total units (optional)' }), { target: { value: '100' } });
+      fireEvent.change(screen.getByLabelText(/Finish by/), { target: { value: '2026-11-01' } });
+      await submit();
+
+      expect(screen.getByText('No session falls before that date.')).toBeTruthy();
+      expect(repo.tracks()).toHaveLength(0);
+    });
+
+    it('lets a unit name be picked instead of typed', async () => {
+      await openPreset('Reading', 'A book, by pages');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Episode' }));
+
+      expect(screen.getByRole('textbox', { name: 'Unit name' })).toHaveProperty('value', 'Episode');
+    });
+  });
 });

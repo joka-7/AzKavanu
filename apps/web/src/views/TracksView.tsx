@@ -5,6 +5,7 @@ import {
   getCurriculum,
   mergeDuplicateTracks,
   recurrenceOf,
+  unitsPerSessionToFinish,
   toISODate,
   type FixedCycle,
   type Recurrence,
@@ -48,6 +49,9 @@ interface Draft {
   startUnit: string;
   unitsPerSession: string;
   totalUnits: string;
+  /** Form only: a date to get through the units by, which sets how many to take per session. */
+  finishBy: string;
+  goal: 'finish' | 'exam';
   when: When;
   daysOfWeek: number[];
   daysOfMonth: number[];
@@ -81,6 +85,8 @@ function blankDraft(count: number): Draft {
     startUnit: '1',
     unitsPerSession: '1',
     totalUnits: '',
+    finishBy: '',
+    goal: 'finish',
     when: 'daily',
     daysOfWeek: [0, 1, 2, 3, 4],
     daysOfMonth: [1],
@@ -169,21 +175,32 @@ const withJudaism = (d: Draft): Draft => ({ ...d, judaism: isJudaism(d) });
 const int = (s: string, min: number, max = Number.MAX_SAFE_INTEGER) =>
   Math.min(max, Math.max(min, Math.floor(Number(s)) || min));
 
+function toRecurrence(d: Draft): Recurrence {
+  if (d.when === 'weekly' && d.daysOfWeek.length > 0) return { type: 'weekly', daysOfWeek: [...d.daysOfWeek].sort((a, b) => a - b) };
+  if (d.when === 'monthly' && d.daysOfMonth.length > 0) {
+    return {
+      type: 'monthly',
+      daysOfMonth: [...d.daysOfMonth].filter((x) => d.monthCalendar === 'gregorian' || x <= 30).sort((a, b) => a - b),
+      calendar: d.monthCalendar,
+    };
+  }
+  if (d.when === 'perWeek') return { type: 'flexible', times: int(d.times, 1, 7), per: 'week' };
+  if (d.when === 'perMonth') return { type: 'flexible', times: int(d.times, 1, 31), per: 'month' };
+  return { type: 'daily' };
+}
+
+/**
+ * Units per session that finish the material by the chosen date: undefined when the form has no such
+ * goal (it needs numbered units, a total and a date), null when no session falls before that date.
+ */
+function finishPace(d: Draft): number | null | undefined {
+  if (d.material !== 'units' || !d.finishBy || !d.totalUnits.trim()) return undefined;
+  const remaining = int(d.totalUnits, 1) - int(d.startUnit, 1) + 1;
+  return remaining < 1 ? undefined : unitsPerSessionToFinish(remaining, toRecurrence(d), d.startDate, d.finishBy);
+}
+
 function toInput(d: Draft): TrackInput {
-  const recurrence: Recurrence =
-    d.when === 'weekly' && d.daysOfWeek.length > 0
-      ? { type: 'weekly', daysOfWeek: [...d.daysOfWeek].sort((a, b) => a - b) }
-      : d.when === 'monthly' && d.daysOfMonth.length > 0
-        ? {
-            type: 'monthly',
-            daysOfMonth: [...d.daysOfMonth].filter((x) => d.monthCalendar === 'gregorian' || x <= 30).sort((a, b) => a - b),
-            calendar: d.monthCalendar,
-          }
-        : d.when === 'perWeek'
-          ? { type: 'flexible', times: int(d.times, 1, 7), per: 'week' }
-          : d.when === 'perMonth'
-            ? { type: 'flexible', times: int(d.times, 1, 31), per: 'month' }
-            : { type: 'daily' };
+  const recurrence = toRecurrence(d);
   const flexible = recurrence.type === 'flexible';
   const template = d.urlTemplate.trim();
   const hasBuiltin = d.material === 'cycle' || d.material === 'talmud' || d.material === 'mishnah';
@@ -205,7 +222,7 @@ function toInput(d: Draft): TrackInput {
       curriculum: curriculumOf(d.material),
       unitLabel: curriculum ? '' : d.unitLabel.trim(),
       startUnit: section ? section.start : int(d.startUnit, 1),
-      unitsPerSession: int(d.unitsPerSession, 1, 100),
+      unitsPerSession: int(String(finishPace(d) ?? d.unitsPerSession), 1, 100),
       ...(section
         ? d.onlySection
           ? { totalUnits: section.start + section.count - 1 }
@@ -281,6 +298,7 @@ export function TracksView() {
     if (p.daysOfWeek) d.daysOfWeek = p.daysOfWeek;
     if (p.unitLabel) d.unitLabel = p.unitLabel(t);
     if (p.totalUnits) d.totalUnits = String(p.totalUnits);
+    if (p.goal) d.goal = p.goal;
     if (p.urlTemplate) d.urlTemplate = p.urlTemplate;
     const curriculum = getCurriculum(curriculumOf(p.material));
     d.section = curriculum?.sections[0]?.name ?? d.section;
@@ -292,6 +310,7 @@ export function TracksView() {
   const save = async () => {
     if (!draft) return;
     try {
+      if (finishPace(draft) === null) return setError(t.errPace);
       const input = toInput(draft);
       if (!input.title) return setError(t.errTitleRequired);
       await repo.saveTrack(input);
@@ -500,6 +519,15 @@ export function TracksView() {
           </label>
         )}
 
+        {draft.material === 'units' && !draft.judaism && (
+          <div className="days" role="group" aria-label={t.unitSuggestions}>
+            {[t.unitPage, t.unitChapter, t.unitLesson, t.unitTopic, t.unitExercise, t.unitEpisode].map((name) => (
+              <button type="button" key={name} className="day-toggle" aria-pressed={draft.unitLabel === name} onClick={() => set({ unitLabel: name })}>
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         {draft.material === 'units' && (
           <div className="row">
             <label className="field">
@@ -530,6 +558,14 @@ export function TracksView() {
               <input type="number" min={1} value={draft.totalUnits} onChange={(e) => set({ totalUnits: e.target.value })} />
             </label>
           </div>
+        )}
+
+        {draft.material === 'units' && draft.totalUnits.trim() && (
+          <label className="field narrow">
+            <span>{draft.goal === 'exam' ? t.examDate : t.finishBy}</span>
+            <input type="date" min={draft.startDate} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
+            {typeof finishPace(draft) === 'number' && <small className="muted">{t.paceHint(finishPace(draft) ?? 0)}</small>}
+          </label>
         )}
 
         <label className="field">
