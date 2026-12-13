@@ -5,6 +5,7 @@ export * from './hlc';
 export * from './crdt';
 export * from './model';
 export * from './curricula';
+export * from './materials';
 export * from './schedule';
 export * from './links';
 export * from './reminders';

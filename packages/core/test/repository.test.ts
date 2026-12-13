@@ -97,6 +97,34 @@ describe('Repository.restoreTrack', () => {
   });
 });
 
+describe('Repository.saveTrack with a text only newer apps know', () => {
+  it.each(['yerushalmi', 'tanakh', 'rambam', 'shulchanArukh'] as const)('writes the tracks document at version 3 for %s', async (curriculum) => {
+    const r = await repo('a');
+
+    await r.saveTrack({
+      ...daf,
+      title: curriculum,
+      schedule: {
+        kind: 'sequential', startDate: '2026-12-01', curriculum, unitLabel: '', startUnit: 5, unitsPerSession: 1,
+        recurrence: { type: 'daily' }, advance: 'completion',
+      },
+    });
+
+    expect(r.exportAll().tracks?.schemaVersion).toBe(3);
+  });
+
+  it('leaves a Talmud track at the old version', async () => {
+    const r = await repo('a');
+
+    await r.saveTrack({
+      ...daf,
+      schedule: { kind: 'sequential', startDate: '2026-12-01', curriculum: 'talmud', unitLabel: '', startUnit: 1, unitsPerSession: 1, recurrence: { type: 'daily' }, advance: 'completion' },
+    });
+
+    expect(r.exportAll().tracks?.schemaVersion).toBe(1);
+  });
+});
+
 describe('Repository.saveTrack with a session length or a goal', () => {
   it.each([
     ['neither', {}, 1],
@@ -133,7 +161,8 @@ describe('parseDoc and the tracks document version', () => {
 
   it.each([
     ['tracks at 2', 'tracks', 2, true],
-    ['tracks at 3', 'tracks', 3, false],
+    ['tracks at 3', 'tracks', 3, true],
+    ['tracks at 4', 'tracks', 4, false],
     ['settings at 2', 'settings', 2, false],
     ['progress at 2', 'progress-2026', 2, false],
   ])('%s', (_label, name, version, accepted) => {

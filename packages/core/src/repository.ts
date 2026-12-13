@@ -7,6 +7,7 @@ import { HlcClock, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
+  TRACK_TEXT_SCHEMA_VERSION,
   docKind,
   parseDoc,
   progressDocName,
@@ -17,6 +18,7 @@ import {
   type ReminderRule,
   type StudyTrack,
   type StudyTrackInput,
+  LISTED_TEXTS,
 } from './model';
 import type { LocalStorePort } from './ports';
 import { safe } from './links';
@@ -166,7 +168,9 @@ export class Repository {
     const id = input.id ?? `t_${crypto.randomUUID()}`;
     const track = trackSchema.parse({ ...input, id, deleted: false, hlc: this.clock.tick() });
     const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
-    await this.put('tracks', id, track, needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION);
+    const needsTextVersion = track.schedule.kind === 'sequential' && LISTED_TEXTS.includes(track.schedule.curriculum);
+    const version = needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
+    await this.put('tracks', id, track, version);
     return track;
   }
 
