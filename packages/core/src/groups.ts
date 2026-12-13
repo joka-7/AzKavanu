@@ -617,7 +617,7 @@ export class GroupManager {
       // A limited group admits its members one by one, starting with the owner.
       const admitted = meta.maxMembers !== undefined ? { admitted: { [memberKey(memberId)]: pub } } : {};
       records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, ...admitted, pub });
-      records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId, id), pub });
+      records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId, id, undefined), pub });
     }
     const doc = parseGroupDoc({ schemaVersion: mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
@@ -655,7 +655,7 @@ export class GroupManager {
     const meta: GroupMeta = { kind: 'meta', id, name, meeting, mode: 'progress', ...(input.access ? { access: input.access.kind } : {}), hlc: this.repo.clock.tick() };
     const records: Record<string, GroupRecord> = {
       meta: await this.signRecord(id, 'meta', memberId, { ...meta, pub }),
-      [memberKey(memberId)]: await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, undefined, id), pub }),
+      [memberKey(memberId)]: await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, undefined, id, undefined), pub }),
     };
     const doc = parseGroupDoc({ schemaVersion: meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu meeting - ${name}`, doc);
@@ -716,6 +716,7 @@ export class GroupManager {
     await this.changeMeta(groupId, m, (meta) => {
       const option = meta.meeting?.options?.find((o) => o.id === optionId);
       if (!meta.meeting || !option) throw new Error('That is not one of the times');
+      if (meta.meeting.chosen !== undefined) throw new Error('A time has been chosen already');
       return { ...meta, meeting: { ...meta.meeting, startsAt: option.startsAt, chosen: option.id } };
     });
   }
@@ -859,7 +860,7 @@ export class GroupManager {
     }
 
     const displayName = this.repo.setting<string>('displayName', '') || 'Member';
-    let mine = this.projection(displayName, m.trackId, id);
+    let mine = this.projection(displayName, m.trackId, id, cachedMeeting(cached?.doc));
     const key = memberKey(m.memberId);
     if (cached && !isSchedule(cached.doc) && cached.version === version && sameContent(cached.doc.records[key], mine) && (await this.ownsSection(cached.doc, m.memberId))) {
       if (cached.error) await this.setCache(id, { doc: cached.doc, version });
@@ -911,7 +912,7 @@ export class GroupManager {
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
     // Projected again: the handover step may have settled my acceptance.
-    mine = this.projection(displayName, m.trackId, id);
+    mine = this.projection(displayName, m.trackId, id, cachedMeeting(doc));
     const existing = doc.records[key];
     const pub = signed ? await this.ownKey(id, doc, version, m.memberId) : undefined;
     if (!sameContent(existing, mine) || (signed && (existing?.kind === 'member' ? existing.pub : undefined) !== pub)) {
@@ -1153,9 +1154,11 @@ export class GroupManager {
     return { doc: { ...doc, records }, rejected };
   }
 
-  private projection(displayName: string, trackId: string | undefined, groupId: string): Omit<GroupMember, 'hlc'> & { hlc: string } {
+  private projection(displayName: string, trackId: string | undefined, groupId: string, meeting: Meeting | undefined): Omit<GroupMember, 'hlc'> & { hlc: string } {
     const recent: Record<string, true> = {};
     const today = this.today();
+    // Votes for times that are no longer options are dead weight in a shared file.
+    const votes = votesForOptions(this.votes.get(groupId), meeting);
     for (let i = GROUP_WINDOW_DAYS - 1; i >= 0; i--) {
       const date = addDays(today, -i);
       if (trackId && this.repo.isDone(trackId, date)) recent[date] = true;
@@ -1166,7 +1169,7 @@ export class GroupManager {
       recent,
       left: false,
       ...(this.rsvps.has(groupId) ? { rsvp: this.rsvps.get(groupId) } : {}),
-      ...(Object.keys(this.votes.get(groupId) ?? {}).length ? { votes: this.votes.get(groupId) } : {}),
+      ...(Object.keys(votes).length ? { votes } : {}),
       ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
       hlc: this.repo.clock.tick(),
     };
@@ -1190,4 +1193,9 @@ function pollFields(times: string[]): { startsAt: string; options: Meeting['opti
   if (new Set(times).size !== times.length) throw new Error('Each time can be listed once');
   const sorted = [...times].sort();
   return { startsAt: sorted[0] ?? '', options: sorted.map((startsAt, i) => ({ id: `o${i + 1}`, startsAt })) };
+}
+
+function cachedMeeting(doc: GroupDoc | undefined): Meeting | undefined {
+  const meta = doc?.records.meta;
+  return meta?.kind === 'meta' ? meta.meeting : undefined;
 }

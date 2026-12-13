@@ -206,6 +206,7 @@ export const fr: Strings = {
   pollOpen: "L'horaire n'est pas encore choisi",
   pollCounts: (yes: number, maybe: number, no: number) => `${yes} oui · ${maybe} peut-être · ${no} non`,
   pollChoose: 'Choisir cet horaire',
+  pollChooseConfirm: (when: string) => `Choisir ${when} ? Impossible d'annuler d'ici.`,
   pollVoted: (n: number, total: number) => `${n} sur ${total} ont voté`,
   pollDuplicate: 'Chaque horaire ne peut figurer qu\'une fois.',
   groupsNeedDrive: 'Les groupes d’étude sont partagés via Google Drive. Connectez Google Drive dans les réglages pour en créer un ou en rejoindre un.',

@@ -117,7 +117,10 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       </label>
       <label className="choice-row">
-        <input type="checkbox" checked={poll} onChange={(e) => setPoll(e.target.checked)} />
+        <input type="checkbox" checked={poll} onChange={(e) => {
+            setPoll(e.target.checked);
+            if (e.target.checked && date && slots[0]?.date === '') setSlots(slots.map((x, j) => (j === 0 ? { ...x, date, time } : x)));
+          }} />
         <span>{t.pollSuggest}</span>
       </label>
       {poll ? (
@@ -235,14 +238,14 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
     >
       {!polling && (
         <>
-        <label className="field narrow">
-          <span>{t.meetingDate}</span>
-          <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <label className="field narrow">
-          <span>{t.meetingTime}</span>
-          <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        </label>
+          <label className="field narrow">
+            <span>{t.meetingDate}</span>
+            <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field narrow">
+            <span>{t.meetingTime}</span>
+            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
         </>
       )}
       <label className="field narrow">
@@ -455,7 +458,9 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
                     </button>
                   ))}
                   {owner && (
-                    <button className="btn" disabled={busy} onClick={() => void run(() => groups.chooseTime(group.id, o.id))}>
+                    <button className="btn" disabled={busy} onClick={() => void run(async () => {
+                      if (confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
+                    })}>
                       {t.pollChoose}
                     </button>
                   )}

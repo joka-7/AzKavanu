@@ -327,6 +327,16 @@ describe('GroupManager.chooseTime', () => {
     expect(dana.groups.groups()[0]!.meeting!.chosen).toBeUndefined();
   });
 
+  it('refuses to choose again once a time is chosen', async () => {
+    const { dana, optionIds } = await pollWithEli();
+    const id = dana.groups.groups()[0]!.id;
+    await dana.groups.chooseTime(id, optionIds[0]!);
+
+    await expect(dana.groups.chooseTime(id, optionIds[1]!)).rejects.toThrow('already');
+
+    expect(dana.groups.groups()[0]!.meeting!.chosen).toBe(optionIds[0]);
+  });
+
   it('lets members answer yes, no or maybe to the chosen time as for any meeting', async () => {
     const { dana, eli, optionIds } = await pollWithEli();
     await dana.groups.chooseTime(dana.groups.groups()[0]!.id, optionIds[0]!);
@@ -336,6 +346,40 @@ describe('GroupManager.chooseTime', () => {
     await dana.groups.sync();
 
     expect(dana.groups.groups()[0]!.members.find((m) => m.displayName === 'Eli')?.rsvp).toBe('yes');
+  });
+});
+
+describe('GroupManager.updateMeeting on a poll', () => {
+  it('keeps the options and the choice when only the place changes', async () => {
+    const { dana, optionIds } = await pollWithEli();
+    const id = dana.groups.groups()[0]!.id;
+    await dana.groups.chooseTime(id, optionIds[1]!);
+
+    await dana.groups.updateMeeting(id, { startsAt: OPTIONS[1]!, where: 'Room 4' });
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ where: 'Room 4', chosen: optionIds[1], startsAt: OPTIONS[1] });
+    expect(dana.groups.groups()[0]!.meeting!.options).toHaveLength(3);
+  });
+
+  it('refuses to move a poll before a time is chosen', async () => {
+    const { dana } = await pollWithEli();
+
+    await expect(dana.groups.updateMeeting(dana.groups.groups()[0]!.id, { startsAt: '2026-12-01T10:00' })).rejects.toThrow('Choose a time');
+  });
+
+  it('turns a chosen poll into an ordinary meeting when it is moved, and stops publishing votes', async () => {
+    const { dana, eli, optionIds, files, fileId } = await pollWithEli();
+    const eliId = eli.groups.groups()[0]!.id;
+    await eli.groups.setVote(eliId, optionIds[0]!, 'yes');
+    await dana.groups.chooseTime(dana.groups.groups()[0]!.id, optionIds[0]!);
+
+    await dana.groups.updateMeeting(dana.groups.groups()[0]!.id, { startsAt: '2026-12-01T10:00' });
+    await eli.groups.sync();
+
+    expect(eli.groups.groups()[0]!.meeting).toMatchObject({ startsAt: '2026-12-01T10:00' });
+    expect(eli.groups.groups()[0]!.meeting!.options).toBeUndefined();
+    const file = (await files.download(fileId)) as { records: Record<string, { votes?: unknown; displayName?: string }> };
+    expect(Object.values(file.records).filter((r) => r.displayName === 'Eli' && r.votes !== undefined)).toHaveLength(0);
   });
 });
 

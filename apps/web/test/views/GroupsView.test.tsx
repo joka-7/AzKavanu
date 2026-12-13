@@ -415,13 +415,28 @@ describe('GroupsView meeting with several times', () => {
     await dana.groups.createMeeting(poll);
 
     await show(dana, undefined, 'meet');
+    vi.stubGlobal('confirm', vi.fn(() => true));
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[1]!);
     await settle();
+    vi.unstubAllGlobals();
 
     expect(dana.groups.groups()[0]!.meeting).toMatchObject({ startsAt: options[1], chosen: 'o2' });
     expect(screen.queryByText(/The time has not been chosen yet/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Choose this time' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Yes' })).toBeTruthy();
+  });
+
+  it('does not choose a time when the owner declines the confirmation', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(poll);
+    vi.stubGlobal('confirm', vi.fn(() => false));
+
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[0]!);
+    await settle();
+    vi.unstubAllGlobals();
+
+    expect(dana.groups.groups()[0]!.meeting!.chosen).toBeUndefined();
   });
 
   it('gives members no button to choose a time', async () => {
@@ -483,6 +498,15 @@ describe('GroupsView meeting link from LetsTalk', () => {
 
     expect(dana.groups.groups()[0]!.meeting).toMatchObject({ startsAt: '2026-11-20T21:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
     expect(onHandled).toHaveBeenCalledOnce();
+  });
+
+  it('puts the draft\'s time in the first row when the person suggests several times', async () => {
+    await showDraft();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Suggest several times and let everyone vote' }));
+
+    expect(screen.getByLabelText<HTMLInputElement>('Date, Time 1').value).toBe('2026-11-20');
+    expect(screen.getByLabelText<HTMLInputElement>('Starts at, Time 1').value).toBe('21:30');
   });
 
   it('lets the draft go, creating nothing, when the person cancels', async () => {
