@@ -46,20 +46,6 @@ describe('TracksView', () => {
       expect(s?.kind === 'sequential' && s.advance).toBe('completion');
     });
 
-    it('starts a classic book from a chapter, and keeps the form for things that are not Jewish study', async () => {
-      const { repo } = await search('pride and');
-      fireEvent.click(screen.getByRole('button', { name: /^Pride and Prejudice · Classic books/ }));
-
-      expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Material' }).value).toBe('books');
-      expect(screen.queryByRole('option', { name: 'An established cycle' })).toBeNull();
-      fireEvent.change(screen.getByRole('combobox', { name: 'Where are you up to?' }), { target: { value: '10' } });
-      await submit();
-
-      const s = repo.tracks()[0]?.schedule;
-      expect(s?.kind === 'sequential' && s.curriculum).toBe('books');
-      expect(s?.kind === 'sequential' && s.startUnit).toBe(10);
-    });
-
     it('finds a tractate whatever the spelling and lists it under the Talmud and the Mishnah', async () => {
       await search('bava metzia');
 
@@ -141,7 +127,7 @@ describe('TracksView', () => {
 
     const options = Array.from(screen.getByRole('combobox', { name: 'Material' }).querySelectorAll('option')).map((o) => o.textContent);
 
-    expect(options).toEqual(['Classic books, at my own pace', 'My own list (lessons, topics, exercises, levels)', 'Just count my sessions']);
+    expect(options).toEqual(['My own list (lessons, topics, exercises, levels)', 'Just count my sessions']);
   });
 
   it('offers the Talmud, the Mishnah and cycles for Jewish study', async () => {

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRICULA,
-  LISTED_TEXTS,
   MATERIAL_TEXTS,
-  TRACK_BOOKS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   getCurriculum,
   materialEntries,
@@ -27,32 +25,6 @@ describe('MATERIAL_TEXTS', () => {
 
   it('names every section in English and Hebrew', () => {
     for (const t of MATERIAL_TEXTS) for (const s of t.sections) expect([s.en, s.he, t.id].every((x) => x.length > 0)).toBe(true);
-  });
-});
-
-describe('classic books', () => {
-  const books = MATERIAL_TEXTS.find((x) => x.id === 'books');
-
-  it('lists books by their chapters, each named in English, Hebrew and French', () => {
-    expect(books?.sections.length).toBeGreaterThanOrEqual(25);
-    for (const b of books?.sections ?? []) expect([b.en, b.he, b.fr ?? ''].every((x) => x.length > 0) && b.count >= 1).toBe(true);
-    expect(new Set(books?.sections.map((b) => b.en)).size).toBe(books?.sections.length);
-  });
-
-  it('opens a book on Project Gutenberg from its chapters', () => {
-    const url = getCurriculum('books')?.units[0]?.url ?? '';
-    expect(url).toMatch(/^https:\/\/www\.gutenberg\.org\/ebooks\/search\/\?query=/);
-  });
-
-  it('is a text only newer apps can read, so tracks of it get the newer document version', () => {
-    expect(LISTED_TEXTS).toContain('books');
-  });
-
-  it('is found by the book\'s name in any language and starts that book', () => {
-    const entries = materialEntries();
-    expect(searchEntries('alice', entries).map((e) => e.value)).toContainEqual({ curriculum: 'books', section: "Alice's Adventures in Wonderland" });
-    expect(searchEntries('גאווה', entries)[0]?.value).toEqual({ curriculum: 'books', section: 'Pride and Prejudice' });
-    expect(searchEntries('orgueil', entries)[0]?.value).toEqual({ curriculum: 'books', section: 'Pride and Prejudice' });
   });
 });
 
@@ -143,7 +115,6 @@ describe('tracks document version for the new texts', () => {
   const doc = (version: number) => ({ name: 'tracks', schemaVersion: version, records: {} });
   it('is newer than the goal version, so an older app refuses it', () => {
     expect(TRACK_TEXT_SCHEMA_VERSION).toBe(3);
-    expect(() => parseDoc('tracks', doc(TRACK_TEXT_SCHEMA_VERSION))).not.toThrow();
-    expect(() => parseDoc('tracks', doc(TRACK_BOOKS_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseDoc('tracks', doc(TRACK_TEXT_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 });

@@ -7,7 +7,6 @@ import { HlcClock, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
-  TRACK_BOOKS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   docKind,
   parseDoc,
@@ -19,7 +18,6 @@ import {
   type ReminderRule,
   type StudyTrack,
   type StudyTrackInput,
-  followsBooks,
   followsListedText,
 } from './model';
 import type { LocalStorePort } from './ports';
@@ -171,13 +169,7 @@ export class Repository {
     const track = trackSchema.parse({ ...input, id, deleted: false, hlc: this.clock.tick() });
     const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
     const needsTextVersion = followsListedText(track.schedule);
-    const version = followsBooks(track.schedule)
-      ? TRACK_BOOKS_SCHEMA_VERSION
-      : needsTextVersion
-        ? TRACK_TEXT_SCHEMA_VERSION
-        : needsGoalVersion
-          ? TRACK_GOAL_SCHEMA_VERSION
-          : SCHEMA_VERSION;
+    const version = needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
     await this.put('tracks', id, track, version);
     return track;
   }

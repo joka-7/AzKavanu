@@ -466,7 +466,6 @@ AzKavanu/
 │       │   ├── index.ts                          # Public exports of @kavanu/core
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
 │       │   ├── locale.ts
-│       │   ├── materialTexts.ts
 │       │   ├── materials.ts
 │       │   ├── materialsData.ts
 │       │   ├── meeting.ts
@@ -475,7 +474,6 @@ AzKavanu/
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts
-│       │   ├── readingData.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress

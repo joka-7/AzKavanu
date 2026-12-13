@@ -3,7 +3,7 @@ import {
   GroupManager,
   MEETING_GROUP_SCHEMA_VERSION,
   MEETING_POLL_SCHEMA_VERSION,
-  BOOKS_GROUP_SCHEMA_VERSION,
+  TEXT_GROUP_SCHEMA_VERSION,
   MAX_MEETING_OPTIONS,
   MemoryGroupFiles,
   MemoryStore,
@@ -212,7 +212,7 @@ describe('meeting group files', () => {
   });
 
   it('refuses a file newer than the poll version', () => {
-    expect(() => parseGroupDoc(doc(BOOKS_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(TEXT_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
   });
 
   it.each([

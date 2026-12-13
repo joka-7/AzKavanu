@@ -323,7 +323,7 @@ export const fr: Strings = {
   whereUpTo: 'Où en êtes-vous ?',
   onlyBook: 'Ce livre seulement',
   onlyPart: 'Cette partie seulement',
-  sourcesNote: 'Les noms des textes juifs et le nombre de chapitres viennent de Sefaria. Un livre classique ouvre sa recherche sur le Projet Gutenberg.',
+  sourcesNote: 'Les noms des textes et le nombre de chapitres viennent de Sefaria.',
   orBrowse: 'Ou choisissez un domaine',
   cycle: 'Cycle',
   startAt: 'Commencer à',

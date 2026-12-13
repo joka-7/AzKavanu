@@ -114,7 +114,7 @@ function blankDraft(count: number): Draft {
 
 /** A track already made: Jewish study if it follows a cycle, the Talmud or the Mishnah, or numbered units read from Sefaria. */
 function isJudaism(d: Draft): boolean {
-  return (d.material !== 'units' && d.material !== 'none' && d.material !== 'books') || d.urlTemplate.includes('sefaria.org');
+  return (d.material !== 'units' && d.material !== 'none') || d.urlTemplate.includes('sefaria.org');
 }
 
 function toDraft(t: StudyTrack): Draft {
@@ -325,7 +325,7 @@ export function TracksView() {
 
   const startFromPick = (pick: Pick) => {
     const d = blankDraft(tracks.length);
-    d.judaism = pick.kind === 'cycle' || pick.ref.curriculum !== 'books';
+    d.judaism = true;
     if (pick.kind === 'cycle') {
       d.material = 'cycle';
       d.cycle = pick.cycle;
@@ -495,7 +495,6 @@ export function TracksView() {
           ['none', t.matNone],
         ]
       : [
-          ['books', t.matText(textName('books', locale, t))],
           ['units', t.matUnitsGeneral],
           ['none', t.matNone],
         ];
@@ -604,7 +603,7 @@ export function TracksView() {
         {curriculum && (
           <label className="choice">
             <input type="checkbox" checked={draft.onlySection} onChange={(e) => set({ onlySection: e.target.checked })} />{' '}
-            {draft.material === 'tanakh' || draft.material === 'books' ? t.onlyBook : draft.material === 'rambam' || draft.material === 'shulchanArukh' ? t.onlyPart : t.onlySection}
+            {draft.material === 'tanakh' ? t.onlyBook : draft.material === 'rambam' || draft.material === 'shulchanArukh' ? t.onlyPart : t.onlySection}
           </label>
         )}
 
