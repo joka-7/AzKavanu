@@ -441,6 +441,7 @@ AzKavanu/
 │   ├── ARCHITECTURE.md                           # Kavanu — Architecture Document
 │   ├── HLD.md                                    # High-level design
 │   ├── LLD.md                                    # Low-level design
+│   ├── NEW-TRACK-DESIGN.md                       # Plan: choosing what to study when making a track
 │   └── STRUCTURE.md                              # Repository structure
 ├── e2e/                                          # Playwright end-to-end tests of the critical paths, desktop and phone
 │   ├── critical-paths.spec.ts
