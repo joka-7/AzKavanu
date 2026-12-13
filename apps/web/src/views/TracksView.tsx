@@ -18,6 +18,7 @@ import { gematriya } from '@hebcal/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo } from '../context';
 import { describeSchedule, weekdayNames } from '../describe';
+import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
@@ -44,6 +45,8 @@ interface Draft {
   judaism: boolean;
   cycle: FixedCycle;
   section: string;
+  /** Where in the section the person is up to, counting from 1 (a daf, a chapter, a siman). */
+  unitInSection: string;
   onlySection: boolean;
   startDate: string;
   unitLabel: string;
@@ -81,6 +84,7 @@ function blankDraft(count: number): Draft {
     judaism: false,
     cycle: 'dafYomi',
     section: '',
+    unitInSection: '1',
     onlySection: false,
     startDate: toISODate(new Date()),
     unitLabel: '',
@@ -110,7 +114,7 @@ function blankDraft(count: number): Draft {
 
 /** A track already made: Jewish study if it follows a cycle, the Talmud or the Mishnah, or numbered units read from Sefaria. */
 function isJudaism(d: Draft): boolean {
-  return d.material === 'cycle' || d.material === 'talmud' || d.material === 'mishnah' || d.urlTemplate.includes('sefaria.org');
+  return (d.material !== 'units' && d.material !== 'none') || d.urlTemplate.includes('sefaria.org');
 }
 
 function toDraft(t: StudyTrack): Draft {
@@ -168,6 +172,7 @@ function toDraft(t: StudyTrack): Draft {
     d.material = s.curriculum;
     const section = curriculum.sections.find((x) => s.startUnit >= x.start && s.startUnit < x.start + x.count);
     d.section = section?.name ?? '';
+    d.unitInSection = section ? String(s.startUnit - section.start + 1) : '1';
     d.onlySection = !!section && s.totalUnits === section.start + section.count - 1;
   } else {
     d.material = 'units';
@@ -211,7 +216,7 @@ function toInput(d: Draft): TrackInput {
   const recurrence = toRecurrence(d);
   const flexible = recurrence.type === 'flexible';
   const template = d.urlTemplate.trim();
-  const hasBuiltin = d.material === 'cycle' || d.material === 'talmud' || d.material === 'mishnah';
+  const hasBuiltin = d.material === 'cycle' || curriculumOf(d.material) !== 'custom';
   const extra = d.extraLinks
     .map((l) => ({ label: l.label.trim(), urlTemplate: l.urlTemplate.trim() }))
     .filter((l) => l.label && l.urlTemplate);
@@ -229,7 +234,7 @@ function toInput(d: Draft): TrackInput {
       startDate: d.startDate,
       curriculum: curriculumOf(d.material),
       unitLabel: curriculum ? '' : d.unitLabel.trim(),
-      startUnit: section ? section.start : int(d.startUnit, 1),
+      startUnit: section ? section.start + int(d.unitInSection, 1, section.count) - 1 : int(d.startUnit, 1),
       unitsPerSession: int(String(finishPace(d) ?? d.unitsPerSession), 1, 100),
       ...(section
         ? d.onlySection
@@ -274,6 +279,7 @@ export function TracksView() {
   const { locale, t, cycles } = useLocale();
   const tracks = repo.tracks();
   const [picking, setPicking] = useState(false);
+  const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
   const [groupIndex, setGroupIndex] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -317,6 +323,33 @@ export function TracksView() {
     setCategory(null);
   };
 
+  const startFromPick = (pick: Pick) => {
+    const d = blankDraft(tracks.length);
+    d.judaism = true;
+    if (pick.kind === 'cycle') {
+      d.material = 'cycle';
+      d.cycle = pick.cycle;
+      d.defaultTitle = cycles[pick.cycle];
+    } else {
+      const { curriculum, section } = pick.ref;
+      d.material = curriculum;
+      d.section = section ?? getCurriculum(curriculum)?.sections[0]?.name ?? '';
+      d.defaultTitle = section === undefined ? textName(curriculum, locale, t) : sectionName(curriculum, section, locale);
+    }
+    setDraft(d);
+    setPicking(false);
+    setCategory(null);
+    setQuery('');
+  };
+
+  const startNamed = (name: string) => {
+    const d = blankDraft(tracks.length);
+    d.title = name;
+    setDraft(d);
+    setPicking(false);
+    setQuery('');
+  };
+
   const save = async () => {
     if (!draft) return;
     try {
@@ -347,6 +380,7 @@ export function TracksView() {
     const closePicker = () => {
       setPicking(false);
       setCategory(null);
+      setQuery('');
     };
     const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (
@@ -364,7 +398,32 @@ export function TracksView() {
             </button>
           </div>
         </div>
-        {!category ? (
+        {!category && (
+          <div className="search">
+            <label className="field">
+              <span>{t.searchLabel}</span>
+              <input type="search" value={query} maxLength={120} placeholder={t.searchHint} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            {query.trim() && (
+              <ul className="suggestions" aria-label={t.suggestions}>
+                {suggestionsFor(query, locale, t).map((s) => (
+                  <li key={s.pick.kind === 'cycle' ? s.pick.cycle : `${s.pick.ref.curriculum}/${s.pick.ref.section ?? ''}`}>
+                    <button type="button" className="preset" onClick={() => startFromPick(s.pick)}>
+                      {s.label} <small className="muted">{s.pick.kind === 'cycle' ? t.kindCycle : t.kindOwnPace}</small>
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button type="button" className="preset" onClick={() => startNamed(query.trim())}>
+                    {t.searchNoMatch(query.trim())}
+                  </button>
+                </li>
+              </ul>
+            )}
+            {!query.trim() && <p className="muted">{t.orBrowse}</p>}
+          </div>
+        )}
+        {!category && query.trim() ? null : !category ? (
           <div className="categories">
             {CATEGORIES.map((c) => (
               <button
@@ -417,14 +476,21 @@ export function TracksView() {
   if (draft) {
     const curriculum = getCurriculum(curriculumOf(draft.material));
     const flexible = draft.when === 'perWeek' || draft.when === 'perMonth';
-    const sequential = draft.material === 'talmud' || draft.material === 'mishnah' || draft.material === 'units';
+    const sequential = draft.material !== 'cycle' && draft.material !== 'none';
     const hasBuiltin = draft.material === 'cycle' || !!curriculum;
+    const chosenSection = curriculum?.sections.find((x) => x.name === draft.section) ?? curriculum?.sections[0];
+    const sectionStart = chosenSection?.start ?? 1;
+    const sectionCount = chosenSection?.count ?? 0;
     // The Talmud, the Mishnah and the cycles are Jewish study; anything else is numbered units or just counted.
     const materials: [Material, string][] = draft.judaism
       ? [
           ['cycle', t.matCycle],
           ['talmud', t.matTalmud],
           ['mishnah', t.matMishnah],
+          ['yerushalmi', t.matText(textName('yerushalmi', locale, t))],
+          ['tanakh', t.matText(textName('tanakh', locale, t))],
+          ['rambam', t.matText(textName('rambam', locale, t))],
+          ['shulchanArukh', t.matText(textName('shulchanArukh', locale, t))],
           ['units', t.matUnits],
           ['none', t.matNone],
         ]
@@ -470,7 +536,7 @@ export function TracksView() {
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are the keys of `materials`
               const material = e.target.value as Material;
               const c = getCurriculum(curriculumOf(material));
-              set({ material, section: c?.sections[0]?.name ?? '', onlySection: false });
+              set({ material, section: c?.sections[0]?.name ?? '', unitInSection: '1', onlySection: false });
             }}
           >
             {materials.map(([k, label]) => (
@@ -502,12 +568,24 @@ export function TracksView() {
           <div className="row">
             <label className="field">
               <span>{t.startAt}</span>
-              <select value={draft.section} onChange={(e) => set({ section: e.target.value })}>
+              <select value={draft.section} onChange={(e) => set({ section: e.target.value, unitInSection: '1' })}>
                 {curriculum.sections.map((x) => (
                   <option key={x.name} value={x.name}>
-                    {locale === 'he' ? x.nameHe : x.name}
+                    {sectionName(curriculumOf(draft.material), x.name, locale)}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t.whereUpTo}</span>
+              <select value={draft.unitInSection} onChange={(e) => set({ unitInSection: e.target.value })}>
+                {curriculum.units
+                  .slice(sectionStart - 1, sectionStart - 1 + sectionCount)
+                  .map((u, i) => (
+                    <option key={u.ref} value={String(i + 1)}>
+                      {locale === 'he' ? u.refHe : u.ref}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className="field">
@@ -525,7 +603,7 @@ export function TracksView() {
         {curriculum && (
           <label className="choice">
             <input type="checkbox" checked={draft.onlySection} onChange={(e) => set({ onlySection: e.target.checked })} />{' '}
-            {t.onlySection}
+            {draft.material === 'tanakh' ? t.onlyBook : draft.material === 'rambam' || draft.material === 'shulchanArukh' ? t.onlyPart : t.onlySection}
           </label>
         )}
 

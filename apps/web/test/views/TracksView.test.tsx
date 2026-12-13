@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { getCurriculum } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
 import { renderWith, testServices } from '../services';
@@ -18,6 +19,84 @@ describe('TracksView', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  describe('searching for what to study', () => {
+    async function search(text: string) {
+      const services = await testServices();
+      renderWith(services, <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+      fireEvent.change(screen.getByRole('searchbox', { name: 'What do you want to study?' }), { target: { value: text } });
+      return services;
+    }
+
+    it('starts a text from the middle: Psalms from chapter 23 saves where the person is up to', async () => {
+      const { repo } = await search('psalms');
+      fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
+
+      expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).placeholder).toBe('Psalms');
+      fireEvent.change(screen.getByRole('combobox', { name: 'Where are you up to?' }), { target: { value: '23' } });
+      await submit();
+
+      const track = repo.tracks()[0];
+      const s = track?.schedule;
+      expect(s?.kind === 'sequential' && s.curriculum).toBe('tanakh');
+      const psalmsStart = getCurriculum('tanakh')?.sections.find((x) => x.name === 'Psalms')?.start ?? 0;
+      expect(s?.kind === 'sequential' && s.startUnit).toBe(psalmsStart + 22);
+      expect(s?.kind === 'sequential' && s.advance).toBe('completion');
+    });
+
+    it('finds a tractate whatever the spelling and lists it under the Talmud and the Mishnah', async () => {
+      await search('bava metzia');
+
+      expect(screen.getByRole('button', { name: /^Baba Metzia · Talmud/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Bava Metzia · Mishnah/ })).toBeTruthy();
+    });
+
+    it('starts an established cycle with nothing more to ask', async () => {
+      const { repo } = await search('daf yomi');
+      fireEvent.click(screen.getByRole('button', { name: /^Daf Yomi daily, with everyone/ }));
+      await submit();
+
+      expect(repo.tracks()[0]?.schedule).toMatchObject({ kind: 'fixedCycle', cycle: 'dafYomi' });
+    });
+
+    it('offers a plain track with the typed name when nothing matches', async () => {
+      const { repo } = await search('Rabbi Cohen shiur');
+      fireEvent.click(screen.getByRole('button', { name: /^A track called “Rabbi Cohen shiur”/ }));
+      await submit();
+
+      expect(repo.tracks()[0]).toMatchObject({ title: 'Rabbi Cohen shiur', schedule: { kind: 'freeform' } });
+    });
+
+    it('forgets what was typed when the person cancels', async () => {
+      await search('psalms');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'What do you want to study?' }).value).toBe('');
+    });
+
+    it('keeps where the person is up to when the track is opened again and saved', async () => {
+      const { repo } = await search('psalms');
+      fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Where are you up to?' }), { target: { value: '23' } });
+      await submit();
+      const before = repo.tracks()[0]?.schedule;
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
+      await submit();
+
+      expect(repo.tracks()[0]?.schedule).toEqual(before);
+    });
+
+    it('shows no suggestions and keeps the field list while nothing is typed', async () => {
+      renderWith(await testServices(), <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+
+      expect(screen.queryByRole('list', { name: 'Suggestions' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Judaism' })).toBeTruthy();
+    });
   });
 
   it.each([
@@ -48,7 +127,7 @@ describe('TracksView', () => {
 
     const options = Array.from(screen.getByRole('combobox', { name: 'Material' }).querySelectorAll('option')).map((o) => o.textContent);
 
-    expect(options).toEqual(['Numbered units (lessons, topics, exercises, levels)', 'No fixed material (sessions are just counted)']);
+    expect(options).toEqual(['My own list (lessons, topics, exercises, levels)', 'Just count my sessions']);
   });
 
   it('offers the Talmud, the Mishnah and cycles for Jewish study', async () => {
@@ -63,14 +142,18 @@ describe('TracksView', () => {
       'An established cycle',
       'Talmud, daf by daf',
       'Mishnah, one by one',
-      'Numbered units (chapters, pages, lessons, simanim)',
-      'No fixed material (sessions are just counted)',
+      'Jerusalem Talmud, at my own pace',
+      'Tanakh, at my own pace',
+      'Mishneh Torah (Rambam), at my own pace',
+      'Shulchan Arukh, at my own pace',
+      'My own list (lessons, exercises, chapters you number yourself)',
+      'Just count my sessions',
     ]);
   });
 
   it.each([
     ['a Jewish-study track', true, 'Talmud, daf by daf'],
-    ['a track that is not Jewish study', false, 'Numbered units (lessons, topics, exercises, levels)'],
+    ['a track that is not Jewish study', false, 'My own list (lessons, topics, exercises, levels)'],
   ])('shows the options of its own kind when %s is edited', async (_name, judaism, expected) => {
     const services = await testServices();
     renderWith(services, <TracksView />);

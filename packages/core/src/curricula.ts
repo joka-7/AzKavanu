@@ -1,6 +1,7 @@
 import { HDate, gematriya } from '@hebcal/core';
 import { DafPage, DafYomi, DafYomiEvent, MishnaYomiEvent, MishnaYomiIndex, mishnaYomiStart } from '@hebcal/learning';
 import type { CurriculumId } from './model';
+import { MATERIAL_TEXTS } from './materialsData';
 
 export interface CurriculumUnit {
   section: string;
@@ -91,6 +92,24 @@ function buildMishnah(): Curriculum {
   return withSections(units);
 }
 
+/** Sefaria spells a title with underscores for spaces; commas stay. */
+function sefariaPath(title: string, chapter: number): string {
+  return `https://www.sefaria.org/${title.replace(/ /g, '_')}.${chapter}`;
+}
+
+/** One unit per chapter (or siman) of a text known by its structure; the section's own name is the unit's section. */
+function buildListedText(id: CurriculumId): Curriculum | null {
+  const text = MATERIAL_TEXTS.find((t) => t.id === id);
+  if (!text) return null;
+  const title = (sectionEn: string): string =>
+    id === 'yerushalmi' ? `Jerusalem Talmud ${sectionEn}` : id === 'rambam' ? `Mishneh Torah, ${sectionEn}` : id === 'shulchanArukh' ? `Shulchan Arukh, ${sectionEn}` : sectionEn;
+  const units: CurriculumUnit[] = [];
+  for (const s of text.sections)
+    for (let n = 1; n <= s.count; n++)
+      units.push({ section: s.en, sectionHe: s.he, ref: String(n), refHe: hebrewNumber(n), url: sefariaPath(title(s.en), n) });
+  return withSections(units);
+}
+
 const cache = new Map<CurriculumId, Curriculum>();
 
 /** Built lazily from the calendar library's own cycle tables, so no text lists are shipped. */
@@ -98,7 +117,9 @@ export function getCurriculum(id: CurriculumId): Curriculum | null {
   if (id === 'custom') return null;
   let c = cache.get(id);
   if (!c) {
-    c = id === 'talmud' ? buildTalmud() : buildMishnah();
+    const built = id === 'talmud' ? buildTalmud() : id === 'mishnah' ? buildMishnah() : buildListedText(id);
+    if (!built) return null;
+    c = built;
     cache.set(id, c);
   }
   return c;

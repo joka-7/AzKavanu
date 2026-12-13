@@ -3,7 +3,7 @@ import type { strings } from './i18n';
 
 type T = (typeof strings)['en'];
 
-export type Material = 'cycle' | 'talmud' | 'mishnah' | 'units' | 'none';
+export type Material = 'cycle' | Exclude<CurriculumId, 'custom'> | 'units' | 'none';
 export type When = 'daily' | 'weekly' | 'monthly' | 'perWeek' | 'perMonth';
 
 /** Starting values for the track form; everything stays editable afterwards. */
@@ -177,5 +177,5 @@ export const CATEGORIES: Category[] = [
 ];
 
 export function curriculumOf(material: Material): CurriculumId {
-  return material === 'talmud' || material === 'mishnah' ? material : 'custom';
+  return material === 'cycle' || material === 'units' || material === 'none' ? 'custom' : material;
 }

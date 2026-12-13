@@ -338,6 +338,7 @@ AzKavanu/
 │       │   ├── inviteLink.ts
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
+│       │   ├── materialSearch.ts
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
@@ -415,6 +416,8 @@ AzKavanu/
 │       │   ├── index.ts                          # Public exports of @kavanu/core
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
 │       │   ├── locale.ts
+│       │   ├── materials.ts
+│       │   ├── materialsData.ts
 │       │   ├── meeting.ts
 │       │   ├── meetingLink.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
@@ -432,6 +435,7 @@ AzKavanu/
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── locale.test.ts
+│       │   ├── materials.test.ts
 │       │   ├── meeting.test.ts
 │       │   ├── meetingLink.test.ts
 │       │   ├── meetings.test.ts
@@ -444,7 +448,8 @@ AzKavanu/
 │       └── tsconfig.json
 ├── scripts/
 │   ├── check-privacy-page.mjs                    # Build check: privacy page shipped, still describes what leaves the device,…
-│   └── gen-icons.py                              # Regenerate every app icon and splash screen from the two masters in…
+│   ├── gen-icons.py                              # Regenerate every app icon and splash screen from the two masters in…
+│   └── gen-materials.mjs
 ├── .ai                                           # Ogen-ai submodule: shared AI-assistant rules, skills and agents
 ├── .ai-sync-state.json                           # Hashes of the files ai-sync generated, so re-runs don't clobber edits
 ├── .gitignore
