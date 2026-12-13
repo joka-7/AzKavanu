@@ -31,6 +31,17 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
+  it('shows the link variables left to right, apart from the sentence that explains them', async () => {
+    await openNewTrackForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
+
+    const variables = screen.getByText('{date} {sessionIndex} {firstUnit} {lastUnit} {ref}');
+    expect(variables.closest('[dir]')?.getAttribute('dir')).toBe('ltr');
+    expect(variables.parentElement?.textContent).toContain('For example a recorded lesson or a second site.');
+    expect(variables.parentElement?.getAttribute('dir')).not.toBe('ltr');
+  });
+
   it('offers numbered units, not the Talmud, the Mishnah or cycles, for something that is not Jewish study', async () => {
     await openNewTrackForm();
 

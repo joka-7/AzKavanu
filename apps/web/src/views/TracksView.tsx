@@ -719,8 +719,8 @@ export function TracksView() {
               placeholder="https://example.org/lesson/{sessionIndex}"
               onChange={(e) => set({ urlTemplate: e.target.value })}
             />
-            <small className="muted" dir="ltr">
-              {t.linkTemplateHint}
+            <small className="muted">
+              {t.linkTemplateHint} <bdi dir="ltr">{'{date} {sessionIndex} {firstUnit} {lastUnit}'}</bdi>
             </small>
           </label>
         )}
@@ -756,7 +756,9 @@ export function TracksView() {
               {t.addLink}
             </button>
           )}
-          <small className="muted">{t.extraLinksHint}</small>
+          <small className="muted">
+            {t.extraLinksHint} <bdi dir="ltr">{'{date} {sessionIndex} {firstUnit} {lastUnit} {ref}'}</bdi>
+          </small>
         </fieldset>
 
         <label className="field">
