@@ -1,5 +1,5 @@
-import { RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
-import { useState } from 'react';
+import { MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { describeError } from '../errors';
@@ -49,6 +49,9 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
   const [date, setDate] = useState(() => (initial ? deviceDateAndTime(initial).date : ''));
   const [time, setTime] = useState(() => (initial ? deviceDateAndTime(initial).time : '19:00'));
+  const [poll, setPoll] = useState(false);
+  const nextSlotKey = useRef(2);
+  const [slots, setSlots] = useState<{ key: number; date: string; time: string }[]>([{ key: 0, date: '', time: '19:00' }, { key: 1, date: '', time: '19:00' }]);
   const [length, setLength] = useState(String(initial?.durationMinutes ?? 60));
   const [where, setWhere] = useState('');
   const [note, setNote] = useState('');
@@ -66,6 +69,8 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       if (emails.length === 0) return setError(t.emailsNeeded);
       if (invalid.length > 0) return setError(t.emailsInvalid(invalid.join(', ')));
     }
+    const times = slots.map((x) => `${x.date}T${x.time}`);
+    if (poll && new Set(times).size !== times.length) return setError(t.pollDuplicate);
     setBusy(true);
     try {
       await sync.renewed();
@@ -73,7 +78,8 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       await groups.createMeeting({
         name,
         displayName,
-        startsAt: `${date}T${time}`,
+        startsAt: poll ? (times[0] ?? '') : `${date}T${time}`,
+        ...(poll ? { options: times } : {}),
         timeZone: zone,
         durationMinutes: Math.floor(Number(length)),
         where,
@@ -110,14 +116,57 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.yourName}</span>
         <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       </label>
-      <label className="field narrow">
-        <span>{t.meetingDate}</span>
-        <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <label className="choice-row">
+        <input type="checkbox" checked={poll} onChange={(e) => {
+            setPoll(e.target.checked);
+            if (e.target.checked && date && slots[0]?.date === '') setSlots(slots.map((x, j) => (j === 0 ? { ...x, date, time } : x)));
+          }} />
+        <span>{t.pollSuggest}</span>
       </label>
-      <label className="field narrow">
-        <span>{t.meetingTime}</span>
-        <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-      </label>
+      {poll ? (
+        <fieldset className="field">
+          <legend>{t.pollTimesLegend}</legend>
+          {slots.map((slot, i) => (
+            <div key={slot.key} className="actions tight">
+              <input
+                required
+                type="date"
+                aria-label={`${t.meetingDate}, ${t.pollTimeN(i + 1)}`}
+                value={slot.date}
+                onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
+              />
+              <input
+                required
+                type="time"
+                aria-label={`${t.meetingTime}, ${t.pollTimeN(i + 1)}`}
+                value={slot.time}
+                onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
+              />
+              {slots.length > 2 && (
+                <button type="button" className="session-link" aria-label={t.pollRemoveTime(i + 1)} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+          {slots.length < MAX_MEETING_OPTIONS && (
+            <button type="button" className="session-link" onClick={() => setSlots([...slots, { key: nextSlotKey.current++, date: '', time: slots[slots.length - 1]?.time ?? '19:00' }])}>
+              {t.pollAddTime}
+            </button>
+          )}
+        </fieldset>
+      ) : (
+        <>
+          <label className="field narrow">
+            <span>{t.meetingDate}</span>
+            <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field narrow">
+            <span>{t.meetingTime}</span>
+            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
+        </>
+      )}
       <label className="field narrow">
         <span>{t.meetingLength}</span>
         <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
@@ -178,22 +227,27 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
   const [length, setLength] = useState(String(meeting.durationMinutes));
   const [where, setWhere] = useState(meeting.where ?? '');
   const [note, setNote] = useState(meeting.note ?? '');
+  const polling = meeting.options !== undefined && meeting.chosen === undefined;
   return (
     <form
       className="form"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ startsAt: `${date}T${time}`, durationMinutes: Math.floor(Number(length)), where, note });
+        onSave({ startsAt: polling ? meeting.startsAt : `${date}T${time}`, durationMinutes: Math.floor(Number(length)), where, note });
       }}
     >
-      <label className="field narrow">
-        <span>{t.meetingDate}</span>
-        <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className="field narrow">
-        <span>{t.meetingTime}</span>
-        <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-      </label>
+      {!polling && (
+        <>
+          <label className="field narrow">
+            <span>{t.meetingDate}</span>
+            <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field narrow">
+            <span>{t.meetingTime}</span>
+            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
+        </>
+      )}
       <label className="field narrow">
         <span>{t.meetingLength}</span>
         <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
@@ -241,6 +295,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     timeZone: meeting.timeZone,
     timeZoneName: 'short',
   }).format(new Date(meetingStart(meeting)));
+  const polling = meeting.options !== undefined && meeting.chosen === undefined;
   const count = (answer: RsvpAnswer) => group.members.filter((m) => m.rsvp === answer).length;
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
   const spec = calendarSpec(group);
@@ -272,7 +327,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       <div className="group-head">
         <h2>{group.name}</h2>
         <p>
-          {when} · {t.meetingMinutes(meeting.durationMinutes)}
+          {polling ? t.pollOpen : when} · {t.meetingMinutes(meeting.durationMinutes)}
         </p>
         {meeting.where && (
           <p className="muted small">
@@ -307,6 +362,10 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         )}
       </div>
 
+      {polling ? (
+        <PollSection group={group} busy={busy} owner={owner} run={run} />
+      ) : (
+        <>
       <div role="group" aria-label={t.rsvpTitle}>
         <h3 className="section-label">{t.rsvpTitle}</h3>
         <div className="actions tight">
@@ -330,15 +389,21 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </li>
         ))}
       </ul>
+        </>
+      )}
       <p className="muted small">{t.meetingPrivacy}</p>
 
       <div className="session-links">
-        <button className="session-link" onClick={() => downloadEvents([spec])}>
-          {t.meetingCalendar}
-        </button>
-        <a className="session-link" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
-          {t.meetingGoogleCalendar}
-        </a>
+        {!polling && (
+          <>
+            <button className="session-link" onClick={() => downloadEvents([spec])}>
+              {t.meetingCalendar}
+            </button>
+            <a className="session-link" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
+              {t.meetingGoogleCalendar}
+            </a>
+          </>
+        )}
         {owner && (
           <button
             className="session-link"
@@ -363,5 +428,49 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         </button>
       </div>
     </section>
+  );
+}
+
+function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: boolean; owner: boolean; run: (fn: () => Promise<void>) => Promise<void> }) {
+  const groups = useGroupManager();
+  const { locale, t } = useLocale();
+  const { meeting } = group;
+  const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
+  const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone, timeZoneName: 'short' });
+  const mine = group.members.find((m) => m.isMe)?.votes ?? {};
+  const voted = group.members.filter((m) => Object.keys(m.votes ?? {}).length > 0).length;
+  return (
+    <div>
+      <h3 className="section-label">{t.pollTitle}</h3>
+      <ul className="access-list">
+        {(meeting.options ?? []).map((o) => {
+          const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
+          const label = format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt })));
+          return (
+            <li key={o.id}>
+              <div role="group" aria-label={label}>
+                <p>{label}</p>
+                <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>
+                <div className="actions tight">
+                  {RSVP_ANSWERS.map((a) => (
+                    <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => void run(() => groups.setVote(group.id, o.id, a))}>
+                      {answerLabel[a]}
+                    </button>
+                  ))}
+                  {owner && (
+                    <button className="btn" disabled={busy} onClick={() => void run(async () => {
+                      if (confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
+                    })}>
+                      {t.pollChoose}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted small">{t.pollVoted(voted, group.members.length)}</p>
+    </div>
   );
 }

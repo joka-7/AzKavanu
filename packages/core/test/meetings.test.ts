@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   GroupManager,
   MEETING_GROUP_SCHEMA_VERSION,
+  MEETING_POLL_SCHEMA_VERSION,
+  MAX_MEETING_OPTIONS,
   MemoryGroupFiles,
   MemoryStore,
   Repository,
@@ -208,8 +210,8 @@ describe('meeting group files', () => {
     expect(parseGroupDoc(doc(MEETING_GROUP_SCHEMA_VERSION, valid)).records.meta).toMatchObject({ meeting: valid });
   });
 
-  it('refuses a file newer than the meeting version', () => {
-    expect(() => parseGroupDoc(doc(MEETING_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
+  it('refuses a file newer than the poll version', () => {
+    expect(() => parseGroupDoc(doc(MEETING_POLL_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
   });
 
   it.each([
@@ -219,5 +221,194 @@ describe('meeting group files', () => {
     { name: 'a place longer than allowed', meeting: { ...valid, where: 'x'.repeat(301) } },
   ])('rejects $name written by another member', ({ meeting }) => {
     expect(() => parseGroupDoc(doc(MEETING_GROUP_SCHEMA_VERSION, meeting))).toThrow();
+  });
+});
+
+const OPTIONS = ['2026-11-20T19:30', '2026-11-21T20:00', '2026-11-22T18:00'];
+const POLL = { ...MEETING, options: OPTIONS };
+
+async function pollWithEli() {
+  const files = new MemoryGroupFiles();
+  const dana = await user('Dana', files);
+  const groupId = await dana.groups.createMeeting(POLL);
+  const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+  const eli = await user('Eli', files);
+  await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+  await dana.groups.sync();
+  const optionIds = dana.groups.groups()[0]!.meeting!.options!.map((o) => o.id);
+  const votesOf = (who: { groups: GroupManager }, name: string) => who.groups.groups()[0]!.members.find((m) => m.displayName === name)?.votes;
+  return { files, dana, eli, groupId, fileId, optionIds, votesOf };
+}
+
+describe('GroupManager.createMeeting with several times', () => {
+  it('writes the options at the poll version and has no chosen time yet', async () => {
+    const { dana, fileId, files } = await pollWithEli();
+
+    const meeting = dana.groups.groups()[0]!.meeting!;
+    expect(meeting.options!.map((o) => o.startsAt)).toEqual(OPTIONS);
+    expect(meeting.chosen).toBeUndefined();
+    expect(meeting.startsAt).toBe(OPTIONS[0]);
+    expect(((await files.download(fileId)) as { schemaVersion: number }).schemaVersion).toBe(MEETING_POLL_SCHEMA_VERSION);
+  });
+
+  it.each([
+    { name: 'a single option', options: [OPTIONS[0]!] },
+    { name: 'more options than allowed', options: Array.from({ length: MAX_MEETING_OPTIONS + 1 }, (_, i) => `2026-11-${String(10 + i).padStart(2, '0')}T19:00`) },
+    { name: 'the same time twice', options: [OPTIONS[0]!, OPTIONS[0]!] },
+    { name: 'an option that is not a local date and time', options: [OPTIONS[0]!, 'tomorrow'] },
+  ])('refuses $name and writes nothing', async ({ options }) => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+
+    await expect(dana.groups.createMeeting({ ...MEETING, options })).rejects.toThrow();
+
+    expect(dana.groups.groups()).toHaveLength(0);
+  });
+});
+
+describe('GroupManager.setVote', () => {
+  it.each(['yes', 'maybe', 'no'] as const)('lets the others see a %s after they sync', async (answer) => {
+    const { dana, eli, optionIds, votesOf } = await pollWithEli();
+
+    await eli.groups.setVote(eli.groups.groups()[0]!.id, optionIds[1]!, answer);
+    await dana.groups.sync();
+
+    expect(votesOf(dana, 'Eli')).toEqual({ [optionIds[1]!]: answer });
+  });
+
+  it('keeps votes on other times when one is changed', async () => {
+    const { dana, eli, optionIds, votesOf } = await pollWithEli();
+    const id = eli.groups.groups()[0]!.id;
+
+    await eli.groups.setVote(id, optionIds[0]!, 'yes');
+    await eli.groups.setVote(id, optionIds[1]!, 'no');
+    await eli.groups.setVote(id, optionIds[0]!, 'maybe');
+    await dana.groups.sync();
+
+    expect(votesOf(dana, 'Eli')).toEqual({ [optionIds[0]!]: 'maybe', [optionIds[1]!]: 'no' });
+  });
+
+  it('refuses an unknown time, a bad answer and a meeting that is not a poll', async () => {
+    const { eli, optionIds } = await pollWithEli();
+    const id = eli.groups.groups()[0]!.id;
+    const plain = await withEli();
+
+    await expect(eli.groups.setVote(id, 'nope', 'yes')).rejects.toThrow();
+    await expect(eli.groups.setVote(id, optionIds[0]!, 'probably' as never)).rejects.toThrow();
+    await expect(plain.eli.groups.setVote(plain.eli.groups.groups()[0]!.id, optionIds[0]!, 'yes')).rejects.toThrow();
+  });
+
+  it('refuses a vote once a time is chosen', async () => {
+    const { dana, eli, optionIds } = await pollWithEli();
+    await dana.groups.chooseTime(dana.groups.groups()[0]!.id, optionIds[0]!);
+    await eli.groups.sync();
+
+    await expect(eli.groups.setVote(eli.groups.groups()[0]!.id, optionIds[0]!, 'yes')).rejects.toThrow();
+  });
+});
+
+describe('GroupManager.chooseTime', () => {
+  it('makes the chosen option the meeting time for everyone after they sync, and keeps the votes', async () => {
+    const { dana, eli, optionIds, votesOf } = await pollWithEli();
+    await eli.groups.setVote(eli.groups.groups()[0]!.id, optionIds[1]!, 'yes');
+
+    await dana.groups.chooseTime(dana.groups.groups()[0]!.id, optionIds[1]!);
+    await eli.groups.sync();
+
+    expect(eli.groups.groups()[0]!.meeting).toMatchObject({ chosen: optionIds[1], startsAt: OPTIONS[1] });
+    expect(votesOf(eli, 'Eli')).toEqual({ [optionIds[1]!]: 'yes' });
+  });
+
+  it('is for the owner only and only for a listed time', async () => {
+    const { dana, eli, optionIds } = await pollWithEli();
+
+    await expect(eli.groups.chooseTime(eli.groups.groups()[0]!.id, optionIds[0]!)).rejects.toThrow();
+    await expect(dana.groups.chooseTime(dana.groups.groups()[0]!.id, 'nope')).rejects.toThrow();
+    expect(dana.groups.groups()[0]!.meeting!.chosen).toBeUndefined();
+  });
+
+  it('refuses to choose again once a time is chosen', async () => {
+    const { dana, optionIds } = await pollWithEli();
+    const id = dana.groups.groups()[0]!.id;
+    await dana.groups.chooseTime(id, optionIds[0]!);
+
+    await expect(dana.groups.chooseTime(id, optionIds[1]!)).rejects.toThrow('already');
+
+    expect(dana.groups.groups()[0]!.meeting!.chosen).toBe(optionIds[0]);
+  });
+
+  it('lets members answer yes, no or maybe to the chosen time as for any meeting', async () => {
+    const { dana, eli, optionIds } = await pollWithEli();
+    await dana.groups.chooseTime(dana.groups.groups()[0]!.id, optionIds[0]!);
+    await eli.groups.sync();
+
+    await eli.groups.setRsvp(eli.groups.groups()[0]!.id, 'yes');
+    await dana.groups.sync();
+
+    expect(dana.groups.groups()[0]!.members.find((m) => m.displayName === 'Eli')?.rsvp).toBe('yes');
+  });
+});
+
+describe('GroupManager.updateMeeting on a poll', () => {
+  it('keeps the options and the choice when only the place changes', async () => {
+    const { dana, optionIds } = await pollWithEli();
+    const id = dana.groups.groups()[0]!.id;
+    await dana.groups.chooseTime(id, optionIds[1]!);
+
+    await dana.groups.updateMeeting(id, { startsAt: OPTIONS[1]!, where: 'Room 4' });
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ where: 'Room 4', chosen: optionIds[1], startsAt: OPTIONS[1] });
+    expect(dana.groups.groups()[0]!.meeting!.options).toHaveLength(3);
+  });
+
+  it('refuses to move a poll before a time is chosen', async () => {
+    const { dana } = await pollWithEli();
+
+    await expect(dana.groups.updateMeeting(dana.groups.groups()[0]!.id, { startsAt: '2026-12-01T10:00' })).rejects.toThrow('Choose a time');
+  });
+
+  it('turns a chosen poll into an ordinary meeting when it is moved, and stops publishing votes', async () => {
+    const { dana, eli, optionIds, files, fileId } = await pollWithEli();
+    const eliId = eli.groups.groups()[0]!.id;
+    await eli.groups.setVote(eliId, optionIds[0]!, 'yes');
+    await dana.groups.chooseTime(dana.groups.groups()[0]!.id, optionIds[0]!);
+
+    await dana.groups.updateMeeting(dana.groups.groups()[0]!.id, { startsAt: '2026-12-01T10:00' });
+    await eli.groups.sync();
+
+    expect(eli.groups.groups()[0]!.meeting).toMatchObject({ startsAt: '2026-12-01T10:00' });
+    expect(eli.groups.groups()[0]!.meeting!.options).toBeUndefined();
+    const file = (await files.download(fileId)) as { records: Record<string, { votes?: unknown; displayName?: string }> };
+    expect(Object.values(file.records).filter((r) => r.displayName === 'Eli' && r.votes !== undefined)).toHaveLength(0);
+  });
+});
+
+describe('poll meeting files', () => {
+  const meta = (meeting: Record<string, unknown>) => ({
+    schemaVersion: MEETING_POLL_SCHEMA_VERSION,
+    records: { meta: { kind: 'meta', id: 'g_1', name: 'Evening', mode: 'progress', meeting, hlc: formatHlc(1, 0, 'n') } },
+  });
+  const base = { startsAt: OPTIONS[0], timeZone: 'Asia/Jerusalem', durationMinutes: 60 };
+  const options = OPTIONS.map((startsAt, i) => ({ id: `o${i}`, startsAt }));
+
+  it('reads a poll at the poll version', () => {
+    expect(parseGroupDoc(meta({ ...base, options })).records.meta).toMatchObject({ meeting: { options } });
+  });
+
+  it.each([
+    { name: 'a chosen time that is not an option', meeting: { ...base, options, chosen: 'zzz' } },
+    { name: 'a chosen time whose start differs from the meeting start', meeting: { ...base, options, chosen: 'o1' } },
+    { name: 'two options with the same id', meeting: { ...base, options: [options[0], { ...options[1], id: 'o0' }] } },
+    { name: 'an option id with odd characters', meeting: { ...base, options: [options[0], { ...options[1], id: 'a b' }] } },
+    { name: 'a chosen time with no options', meeting: { ...base, chosen: 'o0' } },
+  ])('rejects $name written by another member', ({ meeting }) => {
+    expect(() => parseGroupDoc(meta(meeting))).toThrow();
+  });
+
+  it('rejects more than ten votes in one section', () => {
+    const votes = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`o${i}`, 'yes']));
+    const doc = meta({ ...base, options });
+    (doc.records as Record<string, unknown>)['member:m_1'] = { kind: 'member', displayName: 'Eli', recent: {}, left: false, votes, hlc: formatHlc(1, 0, 'n') };
+    expect(() => parseGroupDoc(doc)).toThrow();
   });
 });

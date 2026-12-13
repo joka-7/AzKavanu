@@ -374,6 +374,85 @@ describe('GroupsView meetings', () => {
   });
 });
 
+describe('GroupsView meeting with several times', () => {
+  afterEach(cleanup);
+  const options = ['2026-11-20T19:30', '2026-11-21T20:00'];
+  const poll = { name: 'Study evening', displayName: 'Dana', startsAt: options[0]!, timeZone: 'Asia/Jerusalem', durationMinutes: 90, options };
+
+  it('creates a poll from the form: the owner suggests two times and none is chosen yet', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Study evening' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Suggest several times and let everyone vote' }));
+    fireEvent.change(screen.getByLabelText('Date, Time 1'), { target: { value: '2026-11-20' } });
+    fireEvent.change(screen.getByLabelText('Date, Time 2'), { target: { value: '2026-11-21' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    const meeting = dana.groups.groups()[0]!.meeting!;
+    expect(meeting.options!.map((o) => o.startsAt)).toEqual(['2026-11-20T19:00', '2026-11-21T19:00']);
+    expect(meeting.chosen).toBeUndefined();
+    expect(screen.getByText(/The time has not been chosen yet/)).toBeTruthy();
+  });
+
+  it('records the vote a member taps on a time', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(poll);
+
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Maybe' })[1]!);
+    await settle();
+
+    const optionId = dana.groups.groups()[0]!.meeting!.options![1]!.id;
+    expect(dana.groups.groups()[0]!.members[0]!.votes).toEqual({ [optionId]: 'maybe' });
+    expect(screen.getAllByRole('button', { name: 'Maybe' })[1]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('lets the owner choose a time, after which the meeting asks for yes, no or maybe', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(poll);
+
+    await show(dana, undefined, 'meet');
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[1]!);
+    await settle();
+    vi.unstubAllGlobals();
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ startsAt: options[1], chosen: 'o2' });
+    expect(screen.queryByText(/The time has not been chosen yet/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Choose this time' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Yes' })).toBeTruthy();
+  });
+
+  it('does not choose a time when the owner declines the confirmation', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(poll);
+    vi.stubGlobal('confirm', vi.fn(() => false));
+
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[0]!);
+    await settle();
+    vi.unstubAllGlobals();
+
+    expect(dana.groups.groups()[0]!.meeting!.chosen).toBeUndefined();
+  });
+
+  it('gives members no button to choose a time', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting(poll);
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+
+    await show(eli, undefined, 'meet');
+
+    expect(screen.queryByRole('button', { name: 'Choose this time' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2);
+  });
+});
+
 describe('GroupsView meeting link from LetsTalk', () => {
   const zone = process.env.TZ;
   beforeAll(() => {
@@ -419,6 +498,15 @@ describe('GroupsView meeting link from LetsTalk', () => {
 
     expect(dana.groups.groups()[0]!.meeting).toMatchObject({ startsAt: '2026-11-20T21:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
     expect(onHandled).toHaveBeenCalledOnce();
+  });
+
+  it('puts the draft\'s time in the first row when the person suggests several times', async () => {
+    await showDraft();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Suggest several times and let everyone vote' }));
+
+    expect(screen.getByLabelText<HTMLInputElement>('Date, Time 1').value).toBe('2026-11-20');
+    expect(screen.getByLabelText<HTMLInputElement>('Starts at, Time 1').value).toBe('21:30');
   });
 
   it('lets the draft go, creating nothing, when the person cancels', async () => {

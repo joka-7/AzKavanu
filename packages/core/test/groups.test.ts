@@ -297,7 +297,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(7))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(8))).toThrow(SchemaTooNewError);
   });
 });
 

@@ -172,6 +172,16 @@ store under `rsvp:<groupId>` and republished on every sync. A meeting has no `Me
 and joining one creates no track. `meetingStart` turns the wall-clock time into a moment in the
 meeting's own zone, for the calendar event.
 
+A meeting may instead list 2 to `MAX_MEETING_OPTIONS` candidate times (`createMeeting({ options })`):
+`meeting.options` (`{ id, startsAt }`, ids `o1`…) and the file is written at
+`MEETING_POLL_SCHEMA_VERSION` = 7, so an older app refuses it (`SchemaTooNewError`) while plain meetings
+stay at 6. While no time is chosen `meeting.startsAt` is the earliest option. Each member's `votes`
+(option id → `yes`/`maybe`/`no`, at most 10) sits in their signed section, kept locally under
+`votes:<groupId>` (`setVote`); votes for ids that are no longer options are not shown or republished. The
+owner's `chooseTime` sets `meeting.chosen` and `startsAt` to that option; `parseGroupDoc` refuses a `chosen`
+that is not an option or whose start differs, and duplicate option ids. From then on it is an ordinary
+meeting answered with `rsvp`. Moving a poll before choosing is refused; moving a chosen one drops the options.
+
 LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
 `meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
