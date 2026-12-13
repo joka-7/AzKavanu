@@ -20,6 +20,10 @@ export const GROUP_SCHEMA_VERSION = 4;
 export const REMOVAL_GROUP_SCHEMA_VERSION = 5;
 /** 6 is a signed group made for one meeting: its group record has `meeting` instead of `track`, and members' sections may carry an answer. */
 export const MEETING_GROUP_SCHEMA_VERSION = 6;
+/** 7 is a meeting that lists several candidate times (`meeting.options`), with members' votes (`votes`) in their sections; written only for such a meeting. */
+export const MEETING_POLL_SCHEMA_VERSION = 7;
+/** Most candidate times a meeting can list. */
+export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
 export const SIGNED_GROUP_SCHEMA_VERSION = 3;
 /** The version a schedule-only group file is written at. */
@@ -186,17 +190,28 @@ function isTimeZone(name: string): boolean {
 }
 
 /** One meeting of a group: the start as a wall-clock time in `timeZone`, so it means the same hour wherever a member is. */
+const localDateTime = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/)
+  // The pattern lets 31 February through; a date that rolls over into another day is not one.
+  .refine((v) => new Date(`${v.slice(0, 10)}T00:00:00Z`).toISOString().startsWith(v.slice(0, 10)));
+
+/** One candidate time of a meeting that is still being decided. */
+export const meetingOptionSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), startsAt: localDateTime });
+export type MeetingOption = z.infer<typeof meetingOptionSchema>;
+
 export const meetingSchema = z.object({
-  startsAt: z
-    .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/)
-    // The pattern lets 31 February through; a date that rolls over into another day is not one.
-    .refine((v) => new Date(`${v.slice(0, 10)}T00:00:00Z`).toISOString().startsWith(v.slice(0, 10))),
+  /** While a poll is open, the earliest option; once a time is chosen, that option's start. */
+  startsAt: localDateTime,
   timeZone: z.string().min(1).max(64).refine(isTimeZone),
   durationMinutes: z.number().int().min(1).max(1440),
   /** A place, or a link to a call. */
   where: z.string().min(1).max(300).optional(),
   note: z.string().min(1).max(GROUP_NOTE_MAX).optional(),
+  /** Candidate times members vote on; absent for a meeting with one time. */
+  options: z.array(meetingOptionSchema).min(2).max(MAX_MEETING_OPTIONS).optional(),
+  /** The id of the option the owner picked, which makes it an ordinary meeting at that time. */
+  chosen: z.string().optional(),
 });
 export type Meeting = z.infer<typeof meetingSchema>;
 
@@ -250,6 +265,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     left: z.boolean(),
     /** A meeting group: this member's answer, signed with the rest of their section. */
     rsvp: z.enum(RSVP_ANSWERS).optional(),
+    /** A meeting with candidate times: this member's answer per option id, signed with the rest of their section. */
+    votes: z.record(z.string().max(40), z.enum(RSVP_ANSWERS)).refine((v) => Object.keys(v).length <= MAX_MEETING_OPTIONS).optional(),
     /** This member accepts the owner's offer of the group made at this stamp (`successor.at`). */
     takeOver: hlc.optional(),
     /** Signed groups: the member's public key and the signature over this record. */
@@ -269,12 +286,20 @@ const groupDocSchema = z.object({
 }).refine(({ records }) => {
   const meta = records.meta;
   return meta?.kind !== 'meta' || (meta.track === undefined) !== (meta.meeting === undefined);
-}, 'A group record has a track or a meeting, not both and not neither');
+}, 'A group record has a track or a meeting, not both and not neither').refine(({ records }) => {
+  const meta = records.meta;
+  const meeting = meta?.kind === 'meta' ? meta.meeting : undefined;
+  if (!meeting) return true;
+  const options = meeting.options ?? [];
+  if (new Set(options.map((o) => o.id)).size !== options.length) return false;
+  if (meeting.chosen === undefined) return true;
+  return options.find((o) => o.id === meeting.chosen)?.startsAt === meeting.startsAt;
+}, 'A meeting\'s chosen time is one of its options, and is its start');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > MEETING_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, MEETING_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > MEETING_POLL_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, MEETING_POLL_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 

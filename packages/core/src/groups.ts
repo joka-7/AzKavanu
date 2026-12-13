@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { mergeDocs, type RecordDoc } from './crdt';
 import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
@@ -5,6 +6,7 @@ import {
   GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
   MEETING_GROUP_SCHEMA_VERSION,
+  MEETING_POLL_SCHEMA_VERSION,
   RSVP_ANSWERS,
   REMOVAL_GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
@@ -37,6 +39,7 @@ const PLAN_KEPT_PREFIX = 'plan-kept:';
 const TAKEOVER_PREFIX = 'takeover:';
 /** A device-local copy of my answer to a meeting, published in my section. */
 const RSVP_PREFIX = 'rsvp:';
+const VOTES_PREFIX = 'votes:';
 /** The schema's limit on the chain of owners. */
 const MAX_OWNERS = 20;
 
@@ -97,6 +100,8 @@ export interface MemberView {
   streak: number;
   /** A meeting group: what this member answered, if they did. */
   rsvp?: RsvpAnswer;
+  /** A meeting with candidate times: this member's answer per option id, for options that still exist. */
+  votes?: Readonly<Record<string, RsvpAnswer>>;
 }
 
 export interface GroupView {
@@ -142,7 +147,15 @@ function isSchedule(doc: GroupDoc): boolean {
 }
 
 /** A meeting from untrusted input, with blank place and note left out; throws when it is not a valid one. */
-function parseMeeting(input: { startsAt: string; timeZone: string; durationMinutes: number; where?: string | undefined; note?: string | undefined }): Meeting {
+function parseMeeting(input: {
+  startsAt: string;
+  timeZone: string;
+  durationMinutes: number;
+  where?: string | undefined;
+  note?: string | undefined;
+  options?: Meeting['options'];
+  chosen?: string | undefined;
+}): Meeting {
   const where = input.where?.trim();
   const note = input.note?.trim();
   return meetingSchema.parse({
@@ -151,7 +164,15 @@ function parseMeeting(input: { startsAt: string; timeZone: string; durationMinut
     durationMinutes: input.durationMinutes,
     ...(where ? { where } : {}),
     ...(note ? { note } : {}),
+    ...(input.options ? { options: input.options } : {}),
+    ...(input.chosen !== undefined ? { chosen: input.chosen } : {}),
   });
+}
+
+/** The votes in `votes` that name one of the meeting's options. */
+function votesForOptions(votes: Readonly<Record<string, RsvpAnswer>> | undefined, meeting: Meeting | undefined): Record<string, RsvpAnswer> {
+  const ids = new Set(meeting?.options?.map((o) => o.id));
+  return Object.fromEntries(Object.entries(votes ?? {}).filter(([id]) => ids.has(id)));
 }
 
 function memberKey(memberId: string): string {
@@ -213,7 +234,7 @@ function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): b
   if (!a || a.kind !== 'member') return false;
   const { hlc: _hlc, ...rest } = a;
   const norm = (m: Omit<GroupMember, 'hlc'>) =>
-    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null]);
+    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null, Object.entries(m.votes ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))]);
   return norm(rest) === norm(b);
 }
 
@@ -304,6 +325,7 @@ export class GroupManager {
   /** Groups whose owner's offer I accepted on this device, with the offer's stamp, until the handover completes. */
   private takeovers = new Map<string, string>();
   private rsvps = new Map<string, RsvpAnswer>();
+  private votes = new Map<string, Record<string, RsvpAnswer>>();
   private listeners = new Set<() => void>();
   private revision = 0;
   private inFlight: Promise<void> | null = null;
@@ -326,6 +348,11 @@ export class GroupManager {
         const answer = await this.store.get<unknown>(key);
         const known = RSVP_ANSWERS.find((x) => x === answer);
         if (known) this.rsvps.set(key.slice(RSVP_PREFIX.length), known);
+      }
+      if (key.startsWith(VOTES_PREFIX)) {
+        const raw = await this.store.get<unknown>(key);
+        const parsed = z.record(z.string(), z.enum(RSVP_ANSWERS)).safeParse(raw);
+        if (parsed.success) this.votes.set(key.slice(VOTES_PREFIX.length), parsed.data);
       }
       if (key.startsWith(TAKEOVER_PREFIX)) {
         const at = await this.store.get<unknown>(key);
@@ -383,6 +410,7 @@ export class GroupManager {
           isMe: memberId === m.memberId,
           ...(meta.track ? memberStats(meta.track, rec, today) : { lastDays: [], doneLast30: 0, streak: 0 }),
           ...(rec.rsvp ? { rsvp: rec.rsvp } : {}),
+          ...(meta.meeting?.options && rec.votes ? { votes: votesForOptions(rec.votes, meta.meeting) } : {}),
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
@@ -540,6 +568,7 @@ export class GroupManager {
   }
 
   private async forgetRsvp(groupId: string): Promise<void> {
+    if (this.votes.delete(groupId)) await this.store.delete(VOTES_PREFIX + groupId);
     if (!this.rsvps.delete(groupId)) return;
     await this.store.delete(RSVP_PREFIX + groupId);
   }
@@ -611,12 +640,15 @@ export class GroupManager {
     durationMinutes: number;
     where?: string;
     note?: string;
+    /** Several candidate times (2 to `MAX_MEETING_OPTIONS`) for members to vote on; `startsAt` is then replaced by the earliest. */
+    options?: string[];
     access?: GroupAccess;
     inviteMessage?: (fileId: string, ownerKey?: string) => string;
   }): Promise<string> {
     const name = input.name.trim();
     if (name.length < 1 || name.length > 80) throw new Error('A meeting name is 1 to 80 characters');
-    const meeting = parseMeeting(input);
+    const { options: times, ...single } = input;
+    const meeting = parseMeeting({ ...single, ...(times ? pollFields(times) : {}) });
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
     const pub = await this.signer.publicKey(memberId);
@@ -625,7 +657,7 @@ export class GroupManager {
       meta: await this.signRecord(id, 'meta', memberId, { ...meta, pub }),
       [memberKey(memberId)]: await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, undefined, id), pub }),
     };
-    const doc = parseGroupDoc({ schemaVersion: MEETING_GROUP_SCHEMA_VERSION, records });
+    const doc = parseGroupDoc({ schemaVersion: meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu meeting - ${name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', left: false, ownerKey: pub });
     await this.setCache(id, { doc, version: file.version });
@@ -638,11 +670,15 @@ export class GroupManager {
     const m = this.owner(groupId, 'meeting');
     await this.changeMeta(groupId, m, (meta) => {
       if (!meta.meeting) throw new Error('This group has no meeting');
-      const { where: _where, note: _note, ...rest } = meta.meeting;
+      const { where: _where, note: _note, options, chosen, ...rest } = meta.meeting;
+      const moved = patch.startsAt !== undefined && patch.startsAt !== meta.meeting.startsAt;
+      if (moved && options && chosen === undefined) throw new Error('Choose a time before moving the meeting');
+      // Moving a meeting whose time was chosen makes it an ordinary meeting at the new time.
+      const poll = !moved ? { ...(options ? { options } : {}), ...(chosen !== undefined ? { chosen } : {}) } : {};
       const where = patch.where === undefined ? meta.meeting.where : patch.where.trim();
       const note = patch.note === undefined ? meta.meeting.note : patch.note.trim();
       const { where: _w, note: _n, ...fields } = { ...rest, ...patch };
-      return { ...meta, meeting: parseMeeting({ ...fields, ...(where ? { where } : {}), ...(note ? { note } : {}) }) };
+      return { ...meta, meeting: parseMeeting({ ...fields, ...(where ? { where } : {}), ...(note ? { note } : {}), ...poll }) };
     });
   }
 
@@ -656,6 +692,32 @@ export class GroupManager {
     this.rsvps.set(groupId, answer);
     await this.store.set(RSVP_PREFIX + groupId, answer);
     await this.syncGroup(groupId, m);
+  }
+
+  /** Answer whether a candidate time suits me. Like an RSVP it is part of my signed section. */
+  async setVote(groupId: string, optionId: string, answer: RsvpAnswer): Promise<void> {
+    if (!RSVP_ANSWERS.includes(answer)) throw new Error('An answer is yes, no or maybe');
+    const m = this.repo.memberships()[groupId];
+    if (!m || m.left) throw new Error('Not a member of this group');
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    const meeting = meta?.kind === 'meta' ? meta.meeting : undefined;
+    if (!meeting?.options) throw new Error('This meeting has no times to vote on');
+    if (meeting.chosen !== undefined) throw new Error('A time has been chosen already');
+    if (!meeting.options.some((o) => o.id === optionId)) throw new Error('That is not one of the times');
+    const next = { ...votesForOptions(this.votes.get(groupId), meeting), [optionId]: answer };
+    this.votes.set(groupId, next);
+    await this.store.set(VOTES_PREFIX + groupId, next);
+    await this.syncGroup(groupId, m);
+  }
+
+  /** Owner: pick the time the meeting happens at. From then on it is an ordinary meeting that members answer yes, no or maybe to. */
+  async chooseTime(groupId: string, optionId: string): Promise<void> {
+    const m = this.owner(groupId, 'meeting');
+    await this.changeMeta(groupId, m, (meta) => {
+      const option = meta.meeting?.options?.find((o) => o.id === optionId);
+      if (!meta.meeting || !option) throw new Error('That is not one of the times');
+      return { ...meta, meeting: { ...meta.meeting, startsAt: option.startsAt, chosen: option.id } };
+    });
   }
 
   private async applyAccess(fileId: string, access: GroupAccess, role: GroupRole, message: string): Promise<void> {
@@ -1104,6 +1166,7 @@ export class GroupManager {
       recent,
       left: false,
       ...(this.rsvps.has(groupId) ? { rsvp: this.rsvps.get(groupId) } : {}),
+      ...(Object.keys(this.votes.get(groupId) ?? {}).length ? { votes: this.votes.get(groupId) } : {}),
       ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
       hlc: this.repo.clock.tick(),
     };
@@ -1120,4 +1183,11 @@ export class GroupManager {
     this.revision++;
     for (const l of this.listeners) l();
   }
+}
+
+/** The meeting fields a list of candidate times stands for: ids by order, times by date, and the earliest as the start. */
+function pollFields(times: string[]): { startsAt: string; options: Meeting['options'] } {
+  if (new Set(times).size !== times.length) throw new Error('Each time can be listed once');
+  const sorted = [...times].sort();
+  return { startsAt: sorted[0] ?? '', options: sorted.map((startsAt, i) => ({ id: `o${i + 1}`, startsAt })) };
 }
