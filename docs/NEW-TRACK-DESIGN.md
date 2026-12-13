@@ -48,15 +48,28 @@ and shows at most 8 results grouped by kind. No dependency: a small function in 
 | Daily cycles | `FIXED_CYCLES` in `model.ts` | none |
 | Yerushalmi, Rambam, Shulchan Aruch / Mishnah Berurah, Tanakh books and chapters, Tehillim | only as fixed cycles or unit counts (`totalUnits`) | needs a table of sections and unit counts per text |
 
-The tables for the gap row are small static data (names in three languages and a count of units per
-section). Two ways to get them, **for the owner to choose**:
+The tables for the gap row are small static data: names in Hebrew, English and (where the source has
+them) French, and a count of units per section. **Decided: take only the structure from the owner's other
+apps, never their texts.** The three apps (Shas Radar, Ot va-Ot, Helech va-Ruach) already hold the
+structure of these texts in their `data/` folders, all exported from Sefaria:
 
-- **A.** Write them in `packages/core` from published tables, with a test that checks the counts
-  against `@hebcal/learning` where it covers the text.
-- **B.** Take them from the owner's other apps (Shas Radar, Ot va-Ot, Helech va-Ruach), which already
-  carry the structure of these texts. This session can read only the Az Kavanu and LetsTalk repos, so
-  B needs those repos to be added to the session, and the license or ownership of the data to be the
-  owner's to give.
+| Material | Found in | What the structure gives |
+| --- | --- | --- |
+| Talmud Bavli, 37 tractates | Shas Radar `data/shas.json.gz` | Hebrew and English names, the seder, the dafim |
+| Mishnah | Shas Radar `data/mishnah.json.gz`, `mishnayomi.json` | tractates, chapters |
+| Yerushalmi, 39 tractates | Shas Radar `data/yerushalmi.json.gz` | names, seder, chapters and halakhot |
+| Tanakh, 39 books | Ot va-Ot `data/tanakh.json.gz` | Hebrew, English and French names, chapters, the section (Torah, Prophets, Writings) |
+| Mishneh Torah, 88 units | Helech va-Ruach `data/mishneh-torah.json.gz` | the laws and their chapters |
+| Shulchan Arukh (7 units), Kitzur, Mishnah Berurah | Helech va-Ruach `data/shulchan-arukh.json.gz` and the others | parts and simanim |
+
+Those files are 300 MB together because they hold the whole texts; Az Kavanu needs none of that. A
+generator script in `scripts/` reads them and writes one small file (names and unit counts only, a few
+hundred kilobytes at most) into `packages/core`, with Sefaria credited as the source. A test compares the
+file's counts with `@hebcal/learning` wherever it covers the same text, and the generator can be run again
+when the sources change. Nothing from the texts themselves is copied, so the texts' licenses (the Gemara's
+is CC-BY-NC, the Tanakh, Mishneh Torah and Shulchan Arukh are public domain) do not apply to what is
+stored; the source is named in the file and on the privacy page's sources line only if the owner wants it
+there. The generator needs the three repos checked out beside this one and is run by hand, not in CI.
 
 **Links.** Each text keeps the link it has now: the built-in link, or a Sefaria template, or the
 author's own apps (`packages/core/src/apps.ts`). A new text starts with a Sefaria template if it has one.
@@ -89,7 +102,9 @@ for a specific passage, and importing a list from the other apps.
 
 ## Questions for the owner
 
-1. Data for the gap row: **A** (write it here) or **B** (from your other apps, which needs access to those repos)?
+1. ~~Where the data comes from~~: decided, the structure from the three apps as above.
 2. Is the order of the three kinds right, and is "Just count my sessions" worth keeping?
 3. Should the search box also offer "a track called <what I typed>" when nothing matches, as an easy way to
    make a plain track by its name?
+4. Should Sefaria be named in the app (for example in the settings, next to the other apps) or only in the
+   data file?
