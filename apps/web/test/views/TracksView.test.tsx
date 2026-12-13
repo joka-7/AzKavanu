@@ -37,7 +37,7 @@ describe('TracksView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
     const address = screen.getByLabelText('Address');
     fireEvent.change(address, { target: { value: 'https://example.org/lesson/' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Session number' })[1]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Session number' })[0]!);
 
     expect((address as HTMLInputElement).value).toBe('https://example.org/lesson/{sessionIndex}');
     expect(document.body.textContent).not.toContain('{date}');
