@@ -6,4 +6,4 @@ export interface Slide {
   readonly icon?: string;
 }
 
-export const TOURS: Readonly<Record<string, { readonly folder: string; readonly slides: readonly Slide[] }>>;
+export const TOURS: Readonly<Record<string, { readonly folder: string; readonly languages: readonly string[]; readonly slides: readonly Slide[] }>>;

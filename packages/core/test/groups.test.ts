@@ -10,6 +10,7 @@ import {
   Repository,
   SchemaTooNewError,
   TEXT_GROUP_SCHEMA_VERSION,
+  BOOKS_GROUP_SCHEMA_VERSION,
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
@@ -205,6 +206,16 @@ describe('groups that follow a text only newer apps know', () => {
     expect(written.schemaVersion).toBe(TEXT_GROUP_SCHEMA_VERSION);
   });
 
+  it('writes a group that follows the classic books at the version builds that know the other texts still refuse', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack({ ...daf, schedule: { ...tanakhPlan, curriculum: 'books' } });
+    const groupId = await dana.groups.createGroup({ name: 'Read', displayName: 'Dana', trackId: track.id });
+
+    const written = files.files.get(dana.repo.memberships()[groupId]!.driveFileId)!.content as { schemaVersion: number };
+    expect(written.schemaVersion).toBe(BOOKS_GROUP_SCHEMA_VERSION);
+  });
+
   it('keeps a Talmud group at the old version', async () => {
     const { files, fileId } = await setup();
     expect((files.files.get(fileId)!.content as { schemaVersion: number }).schemaVersion).toBe(4);
@@ -336,7 +347,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(9))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(10))).toThrow(SchemaTooNewError);
   });
 });
 

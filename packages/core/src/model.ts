@@ -15,6 +15,11 @@ export const TRACK_GOAL_SCHEMA_VERSION = 2;
  */
 export const TRACK_TEXT_SCHEMA_VERSION = 3;
 /**
+ * 4 is a tracks document that holds a track walking the classic books (`curriculum: 'books'`). It is a version of its own
+ * because builds that already read version 3 do not know that value.
+ */
+export const TRACK_BOOKS_SCHEMA_VERSION = 4;
+/**
  * Group files have their own version so that an app which predates a kind of group refuses it
  * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
  * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
@@ -30,6 +35,8 @@ export const MEETING_GROUP_SCHEMA_VERSION = 6;
 export const MEETING_POLL_SCHEMA_VERSION = 7;
 /** 8 is a group whose plan follows a text in `LISTED_TEXTS`; an older app cannot read that curriculum, so it must refuse the file. */
 export const TEXT_GROUP_SCHEMA_VERSION = 8;
+/** 9 is a group whose plan follows the classic books; builds that already read version 8 do not know that curriculum. */
+export const BOOKS_GROUP_SCHEMA_VERSION = 9;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -93,9 +100,13 @@ export type CurriculumId = (typeof CURRICULA)[number];
 /** The curricula that need a tracks document at `TRACK_TEXT_SCHEMA_VERSION`: every one except custom, Talmud and Mishnah. */
 export const LISTED_TEXTS: readonly CurriculumId[] = CURRICULA.filter((c) => c !== 'custom' && c !== 'talmud' && c !== 'mishnah');
 
-/** Whether a plan walks a text that only apps from the version of `TRACK_TEXT_SCHEMA_VERSION` can read. */
+/** Whether a plan walks a text that only apps from the version of `TRACK_TEXT_SCHEMA_VERSION` can read (the classic books need `TRACK_BOOKS_SCHEMA_VERSION`). */
 export function followsListedText(schedule: Schedule): boolean {
   return schedule.kind === 'sequential' && LISTED_TEXTS.includes(schedule.curriculum);
+}
+
+export function followsBooks(schedule: Schedule): boolean {
+  return schedule.kind === 'sequential' && schedule.curriculum === 'books';
 }
 
 export const scheduleSchema = z.discriminatedUnion('kind', [
@@ -314,7 +325,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > TEXT_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, TEXT_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > BOOKS_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, BOOKS_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
@@ -368,7 +379,7 @@ export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = schemaVersionOf(raw);
-  const supported = kind === 'tracks' ? TRACK_TEXT_SCHEMA_VERSION : SCHEMA_VERSION;
+  const supported = kind === 'tracks' ? TRACK_BOOKS_SCHEMA_VERSION : SCHEMA_VERSION;
   if (typeof version === 'number' && version > supported) throw new SchemaTooNewError(name, version, supported);
   return schemas[kind].parse(raw);
 }

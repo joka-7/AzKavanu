@@ -3,6 +3,7 @@ import {
   CURRICULA,
   LISTED_TEXTS,
   MATERIAL_TEXTS,
+  TRACK_BOOKS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   getCurriculum,
   materialEntries,
@@ -142,6 +143,7 @@ describe('tracks document version for the new texts', () => {
   const doc = (version: number) => ({ name: 'tracks', schemaVersion: version, records: {} });
   it('is newer than the goal version, so an older app refuses it', () => {
     expect(TRACK_TEXT_SCHEMA_VERSION).toBe(3);
-    expect(() => parseDoc('tracks', doc(TRACK_TEXT_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseDoc('tracks', doc(TRACK_TEXT_SCHEMA_VERSION))).not.toThrow();
+    expect(() => parseDoc('tracks', doc(TRACK_BOOKS_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 });

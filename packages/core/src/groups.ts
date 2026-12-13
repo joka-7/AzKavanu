@@ -13,6 +13,8 @@ import {
   SCHEMA_VERSION,
   SIGNED_GROUP_SCHEMA_VERSION,
   TEXT_GROUP_SCHEMA_VERSION,
+  BOOKS_GROUP_SCHEMA_VERSION,
+  followsBooks,
   followsListedText,
   meetingSchema,
   parseGroupDoc,
@@ -141,6 +143,12 @@ export interface GroupView {
   errorCode?: GroupErrorCode;
   /** The error behind `error`, from this session's last sync; absent after a restart. */
   failure?: unknown;
+}
+
+/** The file version a plan needs because of the text it follows, or undefined when any version will do. */
+function textGroupVersion(schedule: Schedule): number | undefined {
+  if (followsBooks(schedule)) return BOOKS_GROUP_SCHEMA_VERSION;
+  return followsListedText(schedule) ? TEXT_GROUP_SCHEMA_VERSION : undefined;
 }
 
 function isSchedule(doc: GroupDoc): boolean {
@@ -622,7 +630,7 @@ export class GroupManager {
       records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId, id, undefined), pub });
     }
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
-    const doc = parseGroupDoc({ schemaVersion: followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base, records });
+    const doc = parseGroupDoc({ schemaVersion: textGroupVersion(track.schedule) ?? base, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
@@ -1029,7 +1037,7 @@ export class GroupManager {
     if (unsigned.pub !== (await this.signer.existingPublicKey(m.memberId))) throw new Error('Only the owner can do this');
     const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.repo.clock.tick() });
     // Validated before upload: a file this app cannot read back would lock every member out.
-    const written = next.track && followsListedText(next.track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
+    const written = (next.track && textGroupVersion(next.track.schedule)) ?? (next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION);
     const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written), records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });

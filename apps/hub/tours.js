@@ -1,9 +1,11 @@
 // The screens shown for each app on the page of the apps: a screenshot and a line on what it shows.
-// A screenshot is tour/<folder>/<n>.webp, taken from the app itself at phone width.
+// A screenshot is tour/<folder>/<language>/<n>.webp for each language in `languages`, or tour/<folder>/<n>.webp (in Hebrew)
+// when the app has none per language; taken from the app itself at phone width.
 
 export const TOURS = {
   shasRadar: {
     folder: 'shas-radar',
+    languages: ['he', 'en', 'fr'],
     slides: [
       {
         he: 'חיפוש בגמרא ובמשנה: מילים ברצף או מופרדות. כל תוצאה מראה את מקומה ומה מסביבה, עם קישור לספריא.',
@@ -34,6 +36,7 @@ export const TOURS = {
   },
   otVaOt: {
     folder: 'ot-va-ot',
+    languages: ['he', 'en', 'fr'],
     slides: [
       {
         he: 'חיפוש שמות ואותיות: הקלידו שם או כמה שמות, ומצאו את הפסוקים שבהם הם מופיעים יחד. האות הראשונה והאחרונה של כל שם מסומנות בצבע.',
@@ -64,6 +67,7 @@ export const TOURS = {
   },
   helechVaRuach: {
     folder: 'helech-va-ruach',
+    languages: ['he', 'en', 'fr'],
     slides: [
       {
         he: 'חיפוש בספרי הלכה, מוסר, מחשבה וחסידות: מילים בקרבה זו לזו, עם ההקשר ומקור הספר.',
@@ -94,6 +98,7 @@ export const TOURS = {
   },
   azKavanu: {
     folder: 'az-kavanu',
+    languages: ['he', 'en', 'fr'],
     slides: [
       {
         he: 'לוח: מה ללמוד היום ומה נקבע לכל יום, לפי תאריך עברי ולועזי, עם סימון מה שנלמד.',
@@ -125,6 +130,7 @@ export const TOURS = {
   },
   kachMispar: {
     folder: 'kach-mispar',
+    languages: [],
     slides: [
       {
         he: 'מספרים על ישראל לפי יישוב: בחירות, מפקד 2022, אוכלוסייה, שמות וכלכלה. בוחרים נושא או מתחילים משאלה, ובכפתור ⓘ אפשר לפתוח שוב את המבוא.',

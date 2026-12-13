@@ -113,6 +113,17 @@ describe('Repository.saveTrack with a text only newer apps know', () => {
     expect(r.exportAll().tracks?.schemaVersion).toBe(3);
   });
 
+  it('writes the classic books at version 4, which builds that know the other texts refuse', async () => {
+    const r = await repo('a');
+
+    await r.saveTrack({
+      ...daf,
+      schedule: { kind: 'sequential', startDate: '2026-12-01', curriculum: 'books', unitLabel: '', startUnit: 1, unitsPerSession: 1, recurrence: { type: 'daily' }, advance: 'completion' },
+    });
+
+    expect(r.exportAll().tracks?.schemaVersion).toBe(4);
+  });
+
   it('leaves a Talmud track at the old version', async () => {
     const r = await repo('a');
 
@@ -162,7 +173,8 @@ describe('parseDoc and the tracks document version', () => {
   it.each([
     ['tracks at 2', 'tracks', 2, true],
     ['tracks at 3', 'tracks', 3, true],
-    ['tracks at 4', 'tracks', 4, false],
+    ['tracks at 4', 'tracks', 4, true],
+    ['tracks at 5', 'tracks', 5, false],
     ['settings at 2', 'settings', 2, false],
     ['progress at 2', 'progress-2026', 2, false],
   ])('%s', (_label, name, version, accepted) => {
