@@ -28,14 +28,23 @@ describe('the page of the author’s apps (apps/hub)', () => {
 
 describe('the screens shown for each app on the page of the apps', async () => {
   const { TOURS } = await import('../../hub/tours.js');
-  const images = import.meta.glob('../../hub/tour/*/*.webp');
+  const images = import.meta.glob('../../hub/tour/**/*.webp');
 
   it.each(Object.entries(TOURS))('%s has a screenshot and a line in all three languages for each screen', (_app, tour) => {
     expect(tour.slides.length).toBeGreaterThan(0);
     tour.slides.forEach((slide, index) => {
-      if (!slide.icon) expect(Object.keys(images)).toContain(`../../hub/tour/${tour.folder}/${index + 1}.webp`);
+      if (slide.icon) return;
+      const have = (path: string) => Object.keys(images).includes(`../../hub/tour/${tour.folder}/${path}`);
+      // One screenshot in each language, or the one in Hebrew that the page falls back to.
+      const inEveryLanguage = ['he', 'en', 'fr'].every((l) => have(`${l}/${index + 1}.webp`));
+      expect(inEveryLanguage || have(`${index + 1}.webp`)).toBe(true);
       for (const locale of ['he', 'en', 'fr'] as const) expect(slide[locale].trim()).not.toBe('');
     });
+  });
+
+  it('shows Az Kavanu’s own screens in each language, not only in Hebrew', () => {
+    for (const l of ['he', 'en', 'fr']) for (const n of [1, 2, 3, 4]) expect(Object.keys(images)).toContain(`../../hub/tour/az-kavanu/${l}/${n}.webp`);
+    expect(hub).toContain('tour/${folder}/${locale}/');
   });
 
   it('is offered for every app that has one, by a button that opens the dialog', () => {

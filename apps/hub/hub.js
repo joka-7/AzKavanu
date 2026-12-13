@@ -150,7 +150,15 @@ function showSlide(locale) {
   image.hidden = Boolean(slide.icon);
   icon.toggleAttribute('hidden', !slide.icon);
   if (slide.icon) document.getElementById('tour-icon-path').setAttribute('d', slide.icon);
-  else image.src = `tour/${folder}/${shown.index + 1}.webp`;
+  else {
+    // A screenshot in the page's language where there is one; otherwise the one taken in Hebrew.
+    const plain = `tour/${folder}/${shown.index + 1}.webp`;
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = plain;
+    };
+    image.src = `tour/${folder}/${locale}/${shown.index + 1}.webp`;
+  }
   document.getElementById('tour-caption').textContent = slide[locale];
   document.getElementById('tour-step').textContent = text.tourStep(shown.index + 1, slides.length);
   document.getElementById('tour-prev').disabled = shown.index === 0;
