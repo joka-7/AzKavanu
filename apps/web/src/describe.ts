@@ -1,5 +1,6 @@
 import { gematriya } from '@hebcal/core';
-import { MATERIAL_TEXTS, getCurriculum, recurrenceOf, type Schedule } from '@kavanu/core';
+import { getCurriculum, recurrenceOf, type Schedule } from '@kavanu/core';
+import { textName } from './materialSearch';
 import { intlFor, type cycleNames, type strings } from './i18n';
 
 type T = (typeof strings)['en'];
@@ -39,8 +40,7 @@ export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)[
     const c = getCurriculum(s.curriculum);
     if (c) {
       const section = c.sections.find((x) => s.startUnit >= x.start && s.startUnit < x.start + x.count);
-      const listed = MATERIAL_TEXTS.find((x) => x.id === s.curriculum);
-      const name = listed ? (locale === 'he' ? listed.he : locale === 'fr' ? listed.fr : listed.en) : s.curriculum === 'talmud' ? t.catTalmud : t.catMishnah;
+      const name = textName(s.curriculum, locale, t);
       what = `${name}${section ? ` (${locale === 'he' ? section.nameHe : section.name})` : ''} × ${s.unitsPerSession}`;
     } else {
       what = `${s.unitsPerSession} × ${s.unitLabel || '#'}`;

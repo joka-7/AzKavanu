@@ -24,7 +24,7 @@ export interface MaterialText {
 
 /** What a search result starts: a whole text, or a text from one of its sections. */
 export interface MaterialRef {
-  curriculum: CurriculumId;
+  curriculum: Exclude<CurriculumId, 'custom'>;
   /** Section name as `getCurriculum` lists it (English). */
   section?: string;
 }
@@ -88,7 +88,7 @@ export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>
 /** Every text, and every section of every text, that a person can start from. */
 export function materialEntries(): SearchEntry<MaterialRef>[] {
   const entries: SearchEntry<MaterialRef>[] = [];
-  const add = (curriculum: CurriculumId, names: readonly (string | undefined)[], section?: string) =>
+  const add = (curriculum: MaterialRef['curriculum'], names: readonly (string | undefined)[], section?: string) =>
     entries.push({ value: section === undefined ? { curriculum } : { curriculum, section }, names: names.filter((n): n is string => !!n) });
 
   for (const id of ['talmud', 'mishnah'] as const) {

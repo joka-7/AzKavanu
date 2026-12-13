@@ -269,6 +269,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       <section className="card">
         <h2 className="section-label">{t.aboutTitle}</h2>
         <p>{t.aboutText}</p>
+        <p className="muted">{t.sourcesNote}</p>
       </section>
 
       <section className="card">

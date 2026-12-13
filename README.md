@@ -395,6 +395,7 @@ AzKavanu/
 │       │   ├── inviteLink.ts
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
+│       │   ├── materialSearch.ts
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
