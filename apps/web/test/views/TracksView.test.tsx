@@ -69,6 +69,27 @@ describe('TracksView', () => {
       expect(repo.tracks()[0]).toMatchObject({ title: 'Rabbi Cohen shiur', schedule: { kind: 'freeform' } });
     });
 
+    it('forgets what was typed when the person cancels', async () => {
+      await search('psalms');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'What do you want to study?' }).value).toBe('');
+    });
+
+    it('keeps where the person is up to when the track is opened again and saved', async () => {
+      const { repo } = await search('psalms');
+      fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Where are you up to?' }), { target: { value: '23' } });
+      await submit();
+      const before = repo.tracks()[0]?.schedule;
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
+      await submit();
+
+      expect(repo.tracks()[0]?.schedule).toEqual(before);
+    });
+
     it('shows no suggestions and keeps the field list while nothing is typed', async () => {
       renderWith(await testServices(), <TracksView />);
       fireEvent.click(screen.getByRole('button', { name: 'New track' }));

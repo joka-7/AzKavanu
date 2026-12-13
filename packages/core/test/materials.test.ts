@@ -82,6 +82,11 @@ describe('searchEntries', () => {
     expect(searchEntries('עלים', [{ value: 1, names: ['עלים'] }, { value: 2, names: ['עֵלִים'] }])).toHaveLength(2);
   });
 
+  it('keeps letters of other alphabets, so a Cyrillic or Greek query still matches', () => {
+    expect(searchEntries('Москва', [{ value: 1, names: ['Москва'] }])).toHaveLength(1);
+    expect(searchEntries('αθηνα', [{ value: 1, names: ['Αθηνα'] }])).toHaveLength(1);
+  });
+
   it('returns at most the limit, best match first', () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ value: i, names: [`Book ${i}`] }));
     expect(searchEntries('book', many, 8)).toHaveLength(8);

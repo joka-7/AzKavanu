@@ -58,6 +58,7 @@ The `tracks` document is written at version 1, 2 (`TRACK_GOAL_SCHEMA_VERSION`: a
 length or goal) or 3 (`TRACK_TEXT_SCHEMA_VERSION`: a track walking Yerushalmi, Tanakh, Mishneh Torah or
 Shulchan Arukh, the `LISTED_TEXTS`). The version only rises, so an older app refuses such a document
 and keeps syncing instead of dropping the track.
+A shared group file whose plan follows such a text is written at group version 8 (`TEXT_GROUP_SCHEMA_VERSION`) for the same reason. Once raised, a version is never lowered, even if the track is later deleted.
 
 ### Choosing what to study (`materials.ts`, `materialsData.ts`, `apps/web/src/materialSearch.ts`)
 

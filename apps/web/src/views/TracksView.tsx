@@ -380,6 +380,7 @@ export function TracksView() {
     const closePicker = () => {
       setPicking(false);
       setCategory(null);
+      setQuery('');
     };
     const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (

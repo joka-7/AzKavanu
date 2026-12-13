@@ -9,6 +9,7 @@ import {
   MemoryStore,
   Repository,
   SchemaTooNewError,
+  TEXT_GROUP_SCHEMA_VERSION,
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
@@ -172,6 +173,44 @@ describe('group options', () => {
   });
 });
 
+describe('groups that follow a text only newer apps know', () => {
+  const tanakhPlan = {
+    kind: 'sequential' as const, startDate: '2026-12-01', curriculum: 'tanakh' as const, unitLabel: '', startUnit: 1,
+    unitsPerSession: 1, recurrence: { type: 'daily' as const }, advance: 'completion' as const,
+  };
+
+  it.each([
+    ['a shared-progress group', 'progress' as const],
+    ['a schedule-only group', 'schedule' as const],
+  ])('writes %s at a version old apps refuse', async (_name, mode) => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack({ ...daf, schedule: tanakhPlan });
+    const groupId = await dana.groups.createGroup({ name: 'Nach', displayName: 'Dana', trackId: track.id, mode });
+
+    const written = files.files.get(dana.repo.memberships()[groupId]!.driveFileId)!.content as { schemaVersion: number };
+    expect(written.schemaVersion).toBe(TEXT_GROUP_SCHEMA_VERSION);
+  });
+
+  it('raises a group made from another plan when the owner moves it to such a text', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    const groupId = await dana.groups.createGroup({ name: 'Daf', displayName: 'Dana', trackId: track.id });
+    await dana.repo.saveTrack({ ...daf, id: track.id, schedule: tanakhPlan });
+
+    await dana.groups.updatePlan(groupId);
+
+    const written = files.files.get(dana.repo.memberships()[groupId]!.driveFileId)!.content as { schemaVersion: number };
+    expect(written.schemaVersion).toBe(TEXT_GROUP_SCHEMA_VERSION);
+  });
+
+  it('keeps a Talmud group at the old version', async () => {
+    const { files, fileId } = await setup();
+    expect((files.files.get(fileId)!.content as { schemaVersion: number }).schemaVersion).toBe(4);
+  });
+});
+
 describe('schedule-only groups', () => {
   async function scheduleGroup(extra: Partial<Parameters<GroupManager['createGroup']>[0]> = {}) {
     const files = new MemoryGroupFiles();
@@ -297,7 +336,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(8))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(9))).toThrow(SchemaTooNewError);
   });
 });
 

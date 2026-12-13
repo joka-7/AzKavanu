@@ -49,7 +49,7 @@ const FINAL = new Map([['ך', 'כ'], ['ם', 'מ'], ['ן', 'נ'], ['ף', 'פ'], [
 function normalize(s: string): string {
   return s
     .normalize('NFD')
-    .replace(/[̀-֑ͯ-ׇ]/g, '')
+    .replace(/[\u0300-\u036f\u0591-\u05c7]/g, '')
     .toLowerCase()
     .replace(/[ךםןףץ]/g, (c) => FINAL.get(c) ?? c)
     .replace(/['"’׳״]/g, '')
@@ -66,7 +66,7 @@ function normalize(s: string): string {
  * Entries whose names contain every typed word as the start of one of their words, best first: a name
  * that begins with what was typed ranks above one that only contains it. Order among equals is kept.
  */
-export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>[], limit = 8): SearchEntry<T>[] {
+export function searchEntries<T>(query: string, entries: readonly SearchEntry<T>[], limit = 12): SearchEntry<T>[] {
   const q = normalize(query);
   if (!q) return [];
   const words = q.split(' ');

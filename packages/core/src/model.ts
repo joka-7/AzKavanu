@@ -28,6 +28,8 @@ export const REMOVAL_GROUP_SCHEMA_VERSION = 5;
 export const MEETING_GROUP_SCHEMA_VERSION = 6;
 /** 7 is a meeting that lists several candidate times (`meeting.options`), with members' votes (`votes`) in their sections; written only for such a meeting. */
 export const MEETING_POLL_SCHEMA_VERSION = 7;
+/** 8 is a group whose plan follows a text in `LISTED_TEXTS`; an older app cannot read that curriculum, so it must refuse the file. */
+export const TEXT_GROUP_SCHEMA_VERSION = 8;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -89,7 +91,12 @@ export type FixedCycle = (typeof FIXED_CYCLES)[number];
 export const CURRICULA = ['custom', 'talmud', 'mishnah', 'yerushalmi', 'tanakh', 'rambam', 'shulchanArukh'] as const;
 export type CurriculumId = (typeof CURRICULA)[number];
 /** The curricula that need a tracks document at `TRACK_TEXT_SCHEMA_VERSION`: every one except custom, Talmud and Mishnah. */
-export const LISTED_TEXTS: readonly CurriculumId[] = ['yerushalmi', 'tanakh', 'rambam', 'shulchanArukh'];
+export const LISTED_TEXTS: readonly CurriculumId[] = CURRICULA.filter((c) => c !== 'custom' && c !== 'talmud' && c !== 'mishnah');
+
+/** Whether a plan walks a text that only apps from the version of `TRACK_TEXT_SCHEMA_VERSION` can read. */
+export function followsListedText(schedule: Schedule): boolean {
+  return schedule.kind === 'sequential' && LISTED_TEXTS.includes(schedule.curriculum);
+}
 
 export const scheduleSchema = z.discriminatedUnion('kind', [
   /** The unit for a date is a pure function of the date; recurrence only chooses which days to show it. */
@@ -307,7 +314,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > MEETING_POLL_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, MEETING_POLL_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > TEXT_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, TEXT_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
