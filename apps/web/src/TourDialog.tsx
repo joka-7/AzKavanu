@@ -41,7 +41,7 @@ export function TourDialog({ onClose }: { onClose: () => void }) {
       </div>
       <figure className="tour-slide">
         {index < TOUR_SCREENSHOTS ? (
-          <img src={`./tour/${index + 1}.webp`} alt="" width="390" height="780" />
+          <img src={`./tour/${locale}/${index + 1}.webp`} alt="" width="390" height="780" />
         ) : (
           <svg className="tour-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d={GROUPS_ICON} />
