@@ -88,7 +88,7 @@ export const FIXED_CYCLES = [
 export type FixedCycle = (typeof FIXED_CYCLES)[number];
 
 /** Ordered texts a learner can walk through at their own pace. `custom` is plain numbered units. */
-export const CURRICULA = ['custom', 'talmud', 'mishnah', 'yerushalmi', 'tanakh', 'rambam', 'shulchanArukh'] as const;
+export const CURRICULA = ['custom', 'talmud', 'mishnah', 'yerushalmi', 'tanakh', 'rambam', 'shulchanArukh', 'books'] as const;
 export type CurriculumId = (typeof CURRICULA)[number];
 /** The curricula that need a tracks document at `TRACK_TEXT_SCHEMA_VERSION`: every one except custom, Talmud and Mishnah. */
 export const LISTED_TEXTS: readonly CurriculumId[] = CURRICULA.filter((c) => c !== 'custom' && c !== 'talmud' && c !== 'mishnah');

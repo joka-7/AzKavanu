@@ -1,7 +1,7 @@
 import { HDate, gematriya } from '@hebcal/core';
 import { DafPage, DafYomi, DafYomiEvent, MishnaYomiEvent, MishnaYomiIndex, mishnaYomiStart } from '@hebcal/learning';
 import type { CurriculumId } from './model';
-import { MATERIAL_TEXTS } from './materialsData';
+import { MATERIAL_TEXTS } from './materialTexts';
 
 export interface CurriculumUnit {
   section: string;
@@ -97,6 +97,11 @@ function sefariaPath(title: string, chapter: number): string {
   return `https://www.sefaria.org/${title.replace(/ /g, '_')}.${chapter}`;
 }
 
+/** Project Gutenberg's own search for a book's title, which lists its free editions. */
+function gutenbergSearch(title: string): string {
+  return `https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(title)}`;
+}
+
 /** One unit per chapter (or siman) of a text known by its structure; the section's own name is the unit's section. */
 function buildListedText(id: CurriculumId): Curriculum | null {
   const text = MATERIAL_TEXTS.find((t) => t.id === id);
@@ -106,7 +111,7 @@ function buildListedText(id: CurriculumId): Curriculum | null {
   const units: CurriculumUnit[] = [];
   for (const s of text.sections)
     for (let n = 1; n <= s.count; n++)
-      units.push({ section: s.en, sectionHe: s.he, ref: String(n), refHe: hebrewNumber(n), url: sefariaPath(title(s.en), n) });
+      units.push({ section: s.en, sectionHe: s.he, ref: String(n), refHe: hebrewNumber(n), url: id === 'books' ? gutenbergSearch(s.en) : sefariaPath(title(s.en), n) });
   return withSections(units);
 }
 

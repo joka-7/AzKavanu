@@ -1,6 +1,6 @@
 import { getCurriculum } from './curricula';
 import type { CurriculumId } from './model';
-import { MATERIAL_TEXTS } from './materialsData';
+import { MATERIAL_TEXTS } from './materialTexts';
 
 export { MATERIAL_TEXTS };
 
@@ -40,6 +40,7 @@ const ALIASES: Record<string, readonly string[]> = {
   yerushalmi: ['Talmud Yerushalmi', 'Jerusalem Talmud', 'Yerushalmi', 'ירושלמי', 'תלמוד ירושלמי'],
   tanakh: ['Tanakh', 'Bible', 'תנך', 'תנ״ך', 'מקרא', 'Torah', 'Prophets', 'Writings'],
   rambam: ['Rambam', 'Maimonides', 'Mishneh Torah', 'רמב״ם', 'משנה תורה', 'הלכות', 'Halacha', 'Halakhot'],
+  books: ['Books', 'Novels', 'Reading', 'Literature', 'ספרים', 'ספרות', 'קריאה', 'רומנים', 'Livres', 'Romans', 'Lecture'],
   shulchanArukh: ['Shulchan Aruch', 'Shulchan Arukh', 'שולחן ערוך', 'שלחן ערוך', 'שו״ע', 'Halacha'],
 };
 
