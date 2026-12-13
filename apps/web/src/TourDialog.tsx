@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { useLocale } from './context';
+import { useLocale, useRepo } from './context';
+import type { Locale } from './i18n';
 
 export const TOUR_SLIDES = 5;
 /** The screens that have a screenshot; the last, the groups, needs a Google sign-in, so an icon stands for it. */
@@ -12,6 +13,7 @@ const GROUPS_ICON = 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5
  */
 export function TourDialog({ onClose }: { onClose: () => void }) {
   const { locale, t } = useLocale();
+  const repo = useRepo();
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(0);
 
@@ -38,6 +40,14 @@ export function TourDialog({ onClose }: { onClose: () => void }) {
         <button className="btn" onClick={() => dialog.current?.close()}>
           {t.tourClose}
         </button>
+      </div>
+      {/* The first visit follows the device's language, so the person can change it here, before anything else. */}
+      <div className="segmented wide" role="group" aria-label={t.language}>
+        {(['en', 'he', 'fr'] as Locale[]).map((l) => (
+          <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void repo.setSetting('locale', l)}>
+            {l === 'en' ? 'English' : l === 'he' ? 'עברית' : 'Français'}
+          </button>
+        ))}
       </div>
       <figure className="tour-slide">
         {index < TOUR_SCREENSHOTS ? (

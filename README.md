@@ -467,6 +467,7 @@ AzKavanu/
 │       │   ├── InstallBanner.test.tsx
 │       │   ├── StartupError.test.tsx
 │       │   ├── TourDialog.test.ts
+│       │   ├── TourDialogLanguage.test.tsx
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── i18n.test.ts
