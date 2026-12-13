@@ -31,15 +31,16 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
-  it('shows the link variables left to right, apart from the sentence that explains them', async () => {
+  it('lets the person add the date or session number to a link with a button, without typing braces', async () => {
     await openNewTrackForm();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
+    const address = screen.getByLabelText('Address');
+    fireEvent.change(address, { target: { value: 'https://example.org/lesson/' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Session number' })[1]!);
 
-    const variables = screen.getByText('{date} {sessionIndex} {firstUnit} {lastUnit} {ref}');
-    expect(variables.closest('[dir]')?.getAttribute('dir')).toBe('ltr');
-    expect(variables.parentElement?.textContent).toContain('For example a recorded lesson or a second site.');
-    expect(variables.parentElement?.getAttribute('dir')).not.toBe('ltr');
+    expect((address as HTMLInputElement).value).toBe('https://example.org/lesson/{sessionIndex}');
+    expect(document.body.textContent).not.toContain('{date}');
   });
 
   it('offers numbered units, not the Talmud, the Mishnah or cycles, for something that is not Jewish study', async () => {
