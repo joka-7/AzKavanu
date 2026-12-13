@@ -452,6 +452,7 @@ AzKavanu/
 │   ├── ARCHITECTURE.md                           # Kavanu — Architecture Document
 │   ├── HLD.md                                    # High-level design
 │   ├── LLD.md                                    # Low-level design
+│   ├── PRIVATE-MEMBERS-DESIGN.md                 # Design: a group mode where only the organizer sees members' data
 │   └── STRUCTURE.md                              # Repository structure
 ├── e2e/                                          # Playwright end-to-end tests of the critical paths, desktop and phone
 │   ├── critical-paths.spec.ts
