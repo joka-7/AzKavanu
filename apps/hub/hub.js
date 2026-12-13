@@ -150,7 +150,11 @@ function showSlide(locale) {
   image.hidden = Boolean(slide.icon);
   icon.toggleAttribute('hidden', !slide.icon);
   if (slide.icon) document.getElementById('tour-icon-path').setAttribute('d', slide.icon);
-  else image.src = `tour/${folder}/${shown.index + 1}.webp`;
+  else {
+    // A screenshot in the page's language where the app has them; otherwise the one taken in Hebrew.
+    const { languages } = TOURS[shown.app.id];
+    image.src = languages.includes(locale) ? `tour/${folder}/${locale}/${shown.index + 1}.webp` : `tour/${folder}/${shown.index + 1}.webp`;
+  }
   document.getElementById('tour-caption').textContent = slide[locale];
   document.getElementById('tour-step').textContent = text.tourStep(shown.index + 1, slides.length);
   document.getElementById('tour-prev').disabled = shown.index === 0;

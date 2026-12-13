@@ -194,33 +194,83 @@ AzKavanu/
 │   │   │   └── shas-radar.png
 │   │   ├── tour/
 │   │   │   ├── az-kavanu/
-│   │   │   │   ├── 1.webp
-│   │   │   │   ├── 2.webp
-│   │   │   │   ├── 3.webp
-│   │   │   │   └── 4.webp
+│   │   │   │   ├── en/
+│   │   │   │   │   ├── 1.webp
+│   │   │   │   │   ├── 2.webp
+│   │   │   │   │   ├── 3.webp
+│   │   │   │   │   └── 4.webp
+│   │   │   │   ├── fr/
+│   │   │   │   │   ├── 1.webp
+│   │   │   │   │   ├── 2.webp
+│   │   │   │   │   ├── 3.webp
+│   │   │   │   │   └── 4.webp
+│   │   │   │   └── he/
+│   │   │   │       ├── 1.webp
+│   │   │   │       ├── 2.webp
+│   │   │   │       ├── 3.webp
+│   │   │   │       └── 4.webp
 │   │   │   ├── helech-va-ruach/
-│   │   │   │   ├── 1.webp
-│   │   │   │   ├── 2.webp
-│   │   │   │   ├── 3.webp
-│   │   │   │   ├── 4.webp
-│   │   │   │   └── 5.webp
+│   │   │   │   ├── en/
+│   │   │   │   │   ├── 1.webp
+│   │   │   │   │   ├── 2.webp
+│   │   │   │   │   ├── 3.webp
+│   │   │   │   │   ├── 4.webp
+│   │   │   │   │   └── 5.webp
+│   │   │   │   ├── fr/
+│   │   │   │   │   ├── 1.webp
+│   │   │   │   │   ├── 2.webp
+│   │   │   │   │   ├── 3.webp
+│   │   │   │   │   ├── 4.webp
+│   │   │   │   │   └── 5.webp
+│   │   │   │   └── he/
+│   │   │   │       ├── 1.webp
+│   │   │   │       ├── 2.webp
+│   │   │   │       ├── 3.webp
+│   │   │   │       ├── 4.webp
+│   │   │   │       └── 5.webp
 │   │   │   ├── kach-mispar/
 │   │   │   │   ├── 1.webp
 │   │   │   │   ├── 2.webp
 │   │   │   │   ├── 3.webp
 │   │   │   │   └── 4.webp
 │   │   │   ├── ot-va-ot/
-│   │   │   │   ├── 1.webp
-│   │   │   │   ├── 2.webp
-│   │   │   │   ├── 3.webp
-│   │   │   │   ├── 4.webp
-│   │   │   │   └── 5.webp
+│   │   │   │   ├── en/
+│   │   │   │   │   ├── 1.webp
+│   │   │   │   │   ├── 2.webp
+│   │   │   │   │   ├── 3.webp
+│   │   │   │   │   ├── 4.webp
+│   │   │   │   │   └── 5.webp
+│   │   │   │   ├── fr/
+│   │   │   │   │   ├── 1.webp
+│   │   │   │   │   ├── 2.webp
+│   │   │   │   │   ├── 3.webp
+│   │   │   │   │   ├── 4.webp
+│   │   │   │   │   └── 5.webp
+│   │   │   │   └── he/
+│   │   │   │       ├── 1.webp
+│   │   │   │       ├── 2.webp
+│   │   │   │       ├── 3.webp
+│   │   │   │       ├── 4.webp
+│   │   │   │       └── 5.webp
 │   │   │   └── shas-radar/
-│   │   │       ├── 1.webp
-│   │   │       ├── 2.webp
-│   │   │       ├── 3.webp
-│   │   │       ├── 4.webp
-│   │   │       └── 5.webp
+│   │   │       ├── en/
+│   │   │       │   ├── 1.webp
+│   │   │       │   ├── 2.webp
+│   │   │       │   ├── 3.webp
+│   │   │       │   ├── 4.webp
+│   │   │       │   └── 5.webp
+│   │   │       ├── fr/
+│   │   │       │   ├── 1.webp
+│   │   │       │   ├── 2.webp
+│   │   │       │   ├── 3.webp
+│   │   │       │   ├── 4.webp
+│   │   │       │   └── 5.webp
+│   │   │       └── he/
+│   │   │           ├── 1.webp
+│   │   │           ├── 2.webp
+│   │   │           ├── 3.webp
+│   │   │           ├── 4.webp
+│   │   │           └── 5.webp
 │   │   ├── hub.css                               # Styles of the apps page, light and dark
 │   │   ├── hub.js                                # The app list, its texts in Hebrew, English and French, and the language switch
 │   │   ├── index.html                            # The page of the author's study apps: what each is and a link to it, in three…
@@ -417,6 +467,7 @@ AzKavanu/
 │       │   ├── InstallBanner.test.tsx
 │       │   ├── StartupError.test.tsx
 │       │   ├── TourDialog.test.ts
+│       │   ├── TourDialogLanguage.test.tsx
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── i18n.test.ts
