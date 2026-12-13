@@ -1,4 +1,4 @@
-import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
+import { defaultsForLanguage, resolveLocale, type FixedCycle, type Repository } from '@kavanu/core';
 import { fr, frCycleNames } from './i18n.fr';
 
 export type Locale = 'en' | 'he' | 'fr';
@@ -1170,4 +1170,10 @@ export const cycleNames: Record<Locale, Record<FixedCycle, string>> = {
 
 export function defaultLocale(): Locale {
   return defaultsForLanguage(navigator.language).locale;
+}
+
+/** The language to show: the person's stored choice, else what the device language and past use imply. */
+export function localeOf(repo: Pick<Repository, 'setting'>): Locale {
+  const usedBefore = repo.setting<boolean | null>('israel', null) !== null;
+  return resolveLocale(repo.setting<string | null>('locale', null), usedBefore, navigator.language);
 }

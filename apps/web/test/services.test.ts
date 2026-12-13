@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { GroupManager, MemoryDrive, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner } from '@kavanu/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthRequiredError, type AccessTokenSource } from '../src/platform/googleAuth';
 import { GoogleGroupFiles } from '../src/platform/googleGroupFiles';
-import { SyncController, keepEarlierLanguage } from '../src/services';
+import { SyncController, createServices } from '../src/services';
 
 /** A sign-in that records each interactive request and answers from a script. */
 class FakeAuth implements AccessTokenSource {
@@ -212,24 +212,14 @@ describe('SyncController.renewOnGesture', () => {
   });
 });
 
-describe('keepEarlierLanguage', () => {
-  async function replica(settings: Record<string, unknown>) {
-    const repo = new Repository(new MemoryStore(), 'test');
-    await repo.load();
-    for (const [key, value] of Object.entries(settings)) await repo.setSetting(key, value);
-    return repo;
-  }
+describe('createServices on a device opened for the first time', () => {
+  it.each(['en-US', 'fr-FR', 'he-IL'])('writes no setting for a %s device, so it cannot overwrite what Drive holds', async (language) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
 
-  it.each([
-    ['a French device that has used the app and never chose a language', { israel: true }, 'fr-FR', 'he'],
-    ['an English device that has used the app and never chose a language', { israel: false }, 'en-US', 'en'],
-    ['a device whose person chose French', { israel: true, locale: 'fr' }, 'he-IL', 'fr'],
-    ['a device opened for the first time', {}, 'fr-FR', 'none'],
-  ])('for %s', async (_name, settings, language, expected) => {
-    const repo = await replica(settings);
+    const { repo } = await createServices();
 
-    await keepEarlierLanguage(repo, language);
-
-    expect(repo.setting('locale', 'none')).toBe(expected);
+    expect(repo.setting('locale', null)).toBeNull();
+    expect(repo.setting('israel', null)).toBeNull();
+    vi.restoreAllMocks();
   });
 });

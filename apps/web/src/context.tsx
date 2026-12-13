@@ -1,5 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { cycleNames, defaultLocale, strings, type Locale } from './i18n';
+import { cycleNames, localeOf, strings, type Locale } from './i18n';
 import type { Services, SyncStatus } from './services';
 
 export const ServicesContext = createContext<Services | null>(null);
@@ -24,8 +24,7 @@ export function useSyncStatus(): SyncStatus {
 
 export function useLocale(): { locale: Locale; t: (typeof strings)['en']; cycles: (typeof cycleNames)['en'] } {
   const repo = useRepo();
-  const locale = repo.setting<Locale>('locale', defaultLocale());
-  const l = strings[locale] ? locale : 'en';
+  const l = localeOf(repo);
   return { locale: l, t: strings[l], cycles: cycleNames[l] };
 }
 

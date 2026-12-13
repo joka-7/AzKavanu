@@ -39,6 +39,12 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
   const { sync, notifier, replanReminders } = useServices();
   const status = useSyncStatus();
   const { locale, t } = useLocale();
+  // Having an Israel setting marks someone who used the app before French existed, whose language then stays Hebrew unless they chose one;
+  // so the language on screen is kept as a choice first, or touching this setting could switch a new person's language.
+  const chooseIsrael = async (israel: boolean) => {
+    if (repo.setting<string | null>('locale', null) === null) await repo.setSetting('locale', locale);
+    await repo.setSetting('israel', israel);
+  };
   const installState = useInstallState();
   const [permission, setPermission] = useState<NotifPermission>('default');
   useEffect(() => {
@@ -203,7 +209,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
                 type="radio"
                 name="israel"
                 checked={repo.setting('israel', defaultsForLanguage(navigator.language).israel) === il}
-                onChange={() => void repo.setSetting('israel', il)}
+                onChange={() => void chooseIsrael(il)}
               />
               <span>{il ? t.israel : t.diaspora}</span>
             </label>

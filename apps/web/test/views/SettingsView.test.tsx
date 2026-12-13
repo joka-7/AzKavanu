@@ -30,6 +30,26 @@ async function chooseFile(text: string) {
 describe('SettingsView', () => {
   afterEach(cleanup);
 
+  it('keeps the language on screen as a choice when Outside Israel is picked and no language was chosen', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+
+    await act(async () => void fireEvent.click(screen.getByRole('radio', { name: 'Outside Israel' })));
+
+    expect(services.repo.setting('israel', null)).toBe(false);
+    expect(services.repo.setting('locale', null)).not.toBeNull();
+  });
+
+  it('does not touch a language that was already chosen when the Israel setting changes', async () => {
+    const services = await testServices();
+    await services.repo.setSetting('locale', 'he');
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+
+    await act(async () => void fireEvent.click(screen.getByRole('radio', { name: 'חוץ לארץ' })));
+
+    expect(services.repo.setting('locale', null)).toBe('he');
+  });
+
   it.each([
     ['English', 'en'],
     ['עברית', 'he'],
