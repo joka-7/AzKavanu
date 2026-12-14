@@ -3,7 +3,7 @@
    views below (tracks, progress, settings, memberships) only name what the schema already guaranteed. */
 import { emptyDoc, mergeDocs, type RecordDoc, type Stamped } from './crdt';
 import { yearOf, type ISODate } from './dates';
-import { HlcClock, parseHlc } from './hlc';
+import { HlcClock, formatHlc, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
@@ -270,6 +270,16 @@ export class Repository {
 
   async setSetting(key: string, value: unknown): Promise<void> {
     await this.put('settings', key, { value, hlc: this.clock.tick() });
+  }
+
+  /**
+   * Store a first-run default where nothing is stored. It is stamped with the oldest possible time, so a
+   * value another device already holds (or later gets) always wins when the two sync: a new device
+   * must not undo a language or setting someone chose on an older one.
+   */
+  async seedSetting(key: string, value: unknown): Promise<void> {
+    if (this.getDoc('settings').records[key] !== undefined) return;
+    await this.put('settings', key, { value, hlc: formatHlc(0, 0, this.deviceId) });
   }
 
   async saveMembership(groupId: string, m: Omit<Membership, 'hlc'>): Promise<void> {

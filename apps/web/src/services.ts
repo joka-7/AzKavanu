@@ -310,7 +310,7 @@ export async function keepEarlierLanguage(repo: Repository, language: string): P
   const chose = repo.setting<string | null>('locale', null) !== null;
   const usedBefore = repo.setting<boolean | null>('israel', null) !== null;
   if (chose || !usedBefore) return;
-  await repo.setSetting('locale', language.toLowerCase().startsWith('en') ? 'en' : 'he');
+  await repo.seedSetting('locale', language.toLowerCase().startsWith('en') ? 'en' : 'he');
 }
 
 const DEVICE_ID_KEY = 'kavanu.deviceId';
@@ -362,9 +362,10 @@ export async function createServices(): Promise<Services> {
   await keepEarlierLanguage(repo, navigator.language);
   if (repo.setting<boolean | null>('israel', null) === null) {
     const defaults = defaultsForLanguage(navigator.language);
-    await repo.setSetting('israel', defaults.israel);
+    // Seeded, not set: this device may be new to a Drive account whose language was chosen elsewhere, and that choice must win when it syncs.
+    await repo.seedSetting('israel', defaults.israel);
     // Stored from the first run on, so a later change to the defaults never changes a person's language.
-    await repo.setSetting('locale', defaults.locale);
+    await repo.seedSetting('locale', defaults.locale);
   }
 
   const notifier = createNotifier();
