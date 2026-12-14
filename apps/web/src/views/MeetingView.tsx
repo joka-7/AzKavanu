@@ -307,7 +307,6 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     hour: '2-digit',
     minute: '2-digit',
     timeZone: meeting.timeZone,
-    timeZoneName: 'short',
   }).format(new Date(meetingStart(meeting)));
   const polling = meeting.options !== undefined && meeting.chosen === undefined;
   // Members of an owner-only meeting answer blind: only the organizer's device can read the answers.
@@ -342,24 +341,24 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     <section className="card group">
       <div className="group-head">
         <h2>{group.name}</h2>
-        <p>
-          {polling ? t.pollOpen : when} · {t.meetingMinutes(meeting.durationMinutes)}
+        <p className="when">
+          <span>{polling ? t.pollOpen : when}</span>
+          <span className="chip">{t.meetingMinutes(meeting.durationMinutes)}</span>
         </p>
-        {meeting.where && (
-          <p className="muted small">
-            {/^https?:\/\//.test(meeting.where) ? (
-              <a href={meeting.where} target="_blank" rel="noopener noreferrer" dir="ltr">
-                {meeting.where}
+        {meeting.where &&
+          (/^https?:\/\//.test(meeting.where) ? (
+            <p>
+              <a className="btn" href={meeting.where} target="_blank" rel="noopener noreferrer">
+                {t.meetingJoinLink}
               </a>
-            ) : (
-              meeting.where
-            )}
-          </p>
-        )}
+            </p>
+          ) : (
+            <p className="muted small">{meeting.where}</p>
+          ))}
         {meeting.note && <p>{meeting.note}</p>}
         {chatLink && (
           <p>
-            <a className="session-link" href={chatLink} target="_blank" rel="noopener noreferrer">
+            <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
               {t.meetingJoinWhatsapp}
             </a>
           </p>
@@ -416,25 +415,25 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       )}
       <p className="muted small">{t.meetingPrivacy}</p>
 
-      <div className="session-links">
+      <div className="actions">
         {!polling && (
           <>
-            <button className="session-link" onClick={() => downloadEvents([spec])}>
+            <button className="btn" onClick={() => downloadEvents([spec])}>
               {t.meetingCalendar}
             </button>
-            <a className="session-link" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
+            <a className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
               {t.meetingGoogleCalendar}
             </a>
           </>
         )}
         {owner && (
-          <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link))}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link))}`} target="_blank" rel="noopener noreferrer">
             {t.shareWhatsapp}
           </a>
         )}
         {owner && (
           <button
-            className="session-link"
+            className="btn"
             onClick={() =>
               void run(async () => {
                 await navigator.clipboard.writeText(link);
@@ -464,7 +463,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
   const { locale, t } = useLocale();
   const { meeting } = group;
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
-  const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone, timeZoneName: 'short' });
+  const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone });
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
   const mine = group.members.find((m) => m.isMe)?.votes ?? {};
   const voted = group.members.filter((m) => Object.keys(m.votes ?? {}).length > 0).length;
