@@ -343,16 +343,16 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .time-row input { flex: 1; min-width: 0; }
 
 .heatmap { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; direction: ltr; }
-.hm-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 10px); grid-auto-columns: 10px; gap: 2px; }
+.hm-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 14px); grid-auto-columns: 14px; gap: 3px; }
 .hm-month { display: grid; gap: 4px; align-content: start; }
 .hm-month-name { font-size: .75rem; color: var(--muted); white-space: nowrap; position: sticky; inset-inline-start: 0; }
-.hm-strip { display: grid; grid-template-columns: repeat(14, 10px); grid-auto-rows: 10px; gap: 2px; direction: ltr; width: max-content; }
+.hm-strip { display: grid; grid-template-columns: repeat(14, 14px); grid-auto-rows: 14px; gap: 3px; direction: ltr; width: max-content; }
 .track-row { display: grid; gap: 6px; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
 .badge-missed { color: var(--danger); }
 .missed-week { margin-top: 6px; }
 .missed-week summary { cursor: pointer; padding: 6px 0; }
 .missed-week .access-list { margin-bottom: 8px; }
-.hm { width: 10px; height: 10px; border-radius: 2px; background: var(--surface-2); }
+.hm { width: 14px; height: 14px; border-radius: 4px; background: var(--surface-2); }
 .hm-done { background: var(--track, var(--accent)); }
 .hm-missed { background: transparent; border: 1px solid var(--danger); }
 .hm-due { background: transparent; border: 1px solid var(--track, var(--accent)); }
@@ -383,3 +383,16 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .about summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .about p { margin: 6px 0 0; }
 @media (max-width: 599px) { .member-stats { padding-inline-start: 46px; margin-top: -6px; } }
+
+/* Yes / No / Maybe rows read as one segmented choice; a follow-up action sits on its own row below. */
+.actions.tight:has(> .btn[aria-pressed]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.actions.tight:has(> .btn[aria-pressed]) > .btn:not([aria-pressed]) { grid-column: 1 / -1; }
+.actions.tight:has(> .btn[aria-pressed]) > .btn[aria-pressed='false'] { background: var(--surface-2); box-shadow: none; }
+.form .field > span, .form .field > legend { font-weight: 500; }
+textarea, input:not([type='checkbox']):not([type='radio']), select { transition: border-color 0.12s, background 0.12s; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); background: var(--surface); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.choice-row { border-radius: var(--radius-sm); }
+.choice-row:has(input:checked) { background: var(--accent-soft); }
+.access-list .actions.tight { flex: 1 1 100%; }
+.access-list li > [role='group'] { flex: 1 1 100%; min-width: 0; }
+.access-list li .actions.tight .btn { margin-inline-start: 0; }
