@@ -194,10 +194,14 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [mode, setMode] = useState<GroupMode>('schedule');
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
   // Shared progress is edited by everyone who can open it, so it starts closed to the link.
-  const chooseMode = (m: GroupMode) => {
+  const [ownerOnly, setOwnerOnly] = useState(false);
+  const chooseMode = (choice: GroupMode | 'private') => {
+    const m = choice === 'private' ? 'progress' : choice;
     setMode(m);
+    setOwnerOnly(choice === 'private');
     setAccess(m === 'progress' ? 'accounts' : 'link');
   };
+  const choice = mode === 'progress' && ownerOnly ? 'private' : mode;
   const [emailsText, setEmailsText] = useState('');
   const [inviteNote, setInviteNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -233,6 +237,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         trackId,
         description,
         mode,
+        ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
         inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
@@ -260,13 +265,13 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       <fieldset className="field">
         <legend>{t.groupModeTitle}</legend>
         <div className="choice-rows">
-          {(['schedule', 'progress'] as const).map((m) => (
+          {(['schedule', 'progress', 'private'] as const).map((m) => (
             <label key={m} className="choice-row">
-              <input type="radio" name="group-mode" checked={mode === m} onChange={() => chooseMode(m)} />
+              <input type="radio" name="group-mode" checked={choice === m} onChange={() => chooseMode(m)} />
               <span>
-                <strong>{m === 'schedule' ? t.modeSchedule : t.modeProgress}</strong>
+                <strong>{m === 'schedule' ? t.modeSchedule : m === 'progress' ? t.modeProgress : t.modePrivate}</strong>
                 <br />
-                <span className="muted small">{m === 'schedule' ? t.modeScheduleHelp : t.modeProgressHelp}</span>
+                <span className="muted small">{m === 'schedule' ? t.modeScheduleHelp : m === 'progress' ? t.modeProgressHelp : t.modePrivateHelp}</span>
               </span>
             </label>
           ))}
@@ -298,7 +303,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
             <span>{t.groupMax}</span>
             <input type="number" min={2} max={100} value={maxMembers} onChange={(e) => setMaxMembers(e.target.value)} />
           </label>
-          <p className="muted small">{t.groupPrivacy}</p>
+          <p className="muted small">{ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>
         </>
       )}
       <fieldset className="field">
@@ -454,7 +459,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
               </select>
             </label>
           )}
-          <p className="muted small">{info.meeting ? t.meetingPrivacy : info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
+          <p className="muted small">{info.visibility === 'owner-only' ? t.privateJoinNote : info.meeting ? t.meetingPrivacy : info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -698,12 +703,14 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         <div className="chips">
           <span className="chip chip-track">{group.track.title}</span>
           <span className="chip">
-            {group.mode === 'schedule' ? t.scheduleOnlyChip : t.groupMembers(group.members.length, group.maxMembers)}
+            {group.mode === 'schedule' ? t.scheduleOnlyChip : t.groupMembers(group.memberCount, group.maxMembers)}
           </span>
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
         {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
+        {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
+        {owner && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         {group.description && <p>{group.description}</p>}
@@ -818,7 +825,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
                 {Array.from(m.displayName.trim())[0]?.toUpperCase() ?? '?'}
               </span>
               <span className="member-name">
-                {m.displayName}
+                {m.unreadable ? t.privateUnreadable : m.displayName}
                 {m.isMe && <span className="muted"> ({t.you})</span>}
               </span>
             </span>
@@ -842,7 +849,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       </div>
       )}
 
-      {group.mode === 'progress' && group.members.length > 0 && (
+      {group.mode === 'progress' && group.members.length > 0 && (group.visibility !== 'owner-only' || owner) && (
         <section className="invite-panel" aria-label={t.weekTitle}>
           <h3 className="section-label">{t.weekTitle}</h3>
           <ul className="access-list">

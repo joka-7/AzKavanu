@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
+import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
@@ -35,7 +35,7 @@ async function person(name: string, files: MemoryGroupFiles) {
   const repo = new Repository(store, `dev_${name}`);
   await repo.load();
   await repo.setSetting('displayName', name);
-  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
+  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY, new WebCryptoSealer(store));
   return { repo, store, groups };
 }
 
@@ -547,5 +547,36 @@ describe('GroupsView meeting link from LetsTalk', () => {
     );
 
     expect(screen.getByText('A meeting from LetsTalk is waiting: connect Google Drive to create it.')).toBeTruthy();
+  });
+});
+
+describe('GroupsView owner-only groups', () => {
+  afterEach(cleanup);
+
+  async function pair() {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, visibility: 'owner-only' });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await dana.groups.sync();
+    await eli.groups.sync();
+    return { dana, eli };
+  }
+
+  it('shows the organizer every member and says only this device can read them', async () => {
+    const { dana } = await pair();
+    await show(dana);
+    expect(screen.getByText('Eli')).toBeTruthy();
+    expect(screen.getByText('2 member(s)')).toBeTruthy();
+    expect(screen.getByText("Only this device can read your members' data. If you lose it, that data is gone.")).toBeTruthy();
+  });
+
+  it('shows a member only themselves, but how many are in the group', async () => {
+    const { eli } = await pair();
+    await show(eli);
+    expect(screen.queryByText('Dana')).toBeNull();
+    expect(screen.getByText('2 member(s)')).toBeTruthy();
+    expect(screen.getByText('Only the organizer sees the members. You see only yourself.')).toBeTruthy();
   });
 });

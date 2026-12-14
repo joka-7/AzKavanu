@@ -49,7 +49,7 @@ The document name is also its Drive file name.
 | `tracks` | track id | `trackSchema` (schedule, link, reminders, `deleted`) |
 | `progress-<yyyy>` | `progressKey(trackId, date)` = `trackId\|YYYY-MM-DD` | `progressSchema` (`done`, optional `note` and per-day `link`) |
 | `groups` | group id | `membershipSchema` (file id, role, member id, track, `left`) |
-| `group-<id>` (shared) | `meta` or a member key | `groupRecordSchema`, a union on `kind: 'meta' \| 'member'`; at most 201 records |
+| `group-<id>` (shared) | `meta` or a member key | `groupRecordSchema`, a union on `kind: 'meta' \| 'member' \| 'sealedMember'`; at most 201 records |
 
 `SCHEMA_VERSION` is 1. `parseDoc(name, raw)` / `parseGroupDoc(raw)` throw `SchemaTooNewError`
 for a newer version and a Zod error for a malformed one.
@@ -58,7 +58,7 @@ The `tracks` document is written at version 1, 2 (`TRACK_GOAL_SCHEMA_VERSION`: a
 length or goal) or 3 (`TRACK_TEXT_SCHEMA_VERSION`: a track walking Yerushalmi, Tanakh, Mishneh Torah or
 Shulchan Arukh, the `LISTED_TEXTS`). The version only rises, so an older app refuses such a document
 and keeps syncing instead of dropping the track.
-A shared group file whose plan follows such a text is written at group version 8 (`TEXT_GROUP_SCHEMA_VERSION`) for the same reason. Once raised, a version is never lowered, even if the track is later deleted.
+A shared group file whose plan follows such a text is written at group version 8 (`TEXT_GROUP_SCHEMA_VERSION`) for the same reason, and an owner-only group at version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`). Once raised, a version is never lowered, even if the track is later deleted.
 
 ### Choosing what to study (`materials.ts`, `materialsData.ts`, `apps/web/src/materialSearch.ts`)
 
@@ -254,6 +254,28 @@ does not open the file (`accounts`, and unrecorded, which includes older shared-
 note saying who can join. "Share invite link" opens a panel with the device's share sheet where
 the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
 itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
+
+### Owner-only groups (`sealing.ts`, `groups.ts`)
+
+`createGroup` and `createMeeting` take `visibility: 'owner-only'`. The group record then carries
+`visibility` and `sealKey`, the organizer's ECDH P-256 public key (`WebCryptoSealer.publicKey(groupId)`;
+the private half is non-extractable and stays in the organizer's local store). The file is written at
+version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`), so older apps refuse it.
+
+A member's section is a `sealedMember` record instead of `member`: `sealed` holds the member's
+`displayName`, `recent`, `rsvp` and `votes` (`sealedPayloadSchema`), encrypted with a fresh ephemeral
+ECDH key per write, HKDF-SHA-256 over the group and member place, and AES-256-GCM (`GroupSealer.seal`).
+`to` names the `sealKey` it was sealed to; `left`, `takeOver`, `pub` and `sig` stay in the clear and the
+signature covers the blob. `verified()` drops a plain section from an owner-only file and a sealed one
+from any other, so a member cannot plant one.
+
+`syncGroup` keeps my own section sealed (`mineUpToDate` compares against what I last sealed, kept in
+`sealed:<groupId>`, so an unchanged section is not rewritten). On the organizer's device
+`openSections` opens the others into memory only; a section that will not open, or was sealed to an earlier
+owner, is reported as `unreadable` and never blocks a sync. `groups()` builds each view from `viewRecords`:
+a member sees only their own section and `memberCount`; the organizer sees every opened one. After a
+handover the new owner writes their own `sealKey` and members seal again on their next sync. Losing the
+organizer's device loses the data it held.
 
 ### Signed entries (`signing.ts`, `groups.ts`)
 

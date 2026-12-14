@@ -96,6 +96,19 @@
         <li>a public signing key for each member, which is not a secret.</li>
       </ul>
       <p>
+        <strong>Shared progress, organizer only.</strong> In this kind of group each member's name, days
+        and answers are encrypted on their device before they are uploaded, with a public key the organizer
+        made for the group. Only the organizer's device holds the matching private key, which it can never
+        export, so other members, and anyone else who opens the file, see only unreadable text. A member
+        sees only themselves and how many people are in the group. Still visible to everyone who can open the
+        file: that each member is in the group, whether they have left, a public signing key, when they last
+        updated, and, in Google Drive, who the file is shared with. Meeting answers are sealed the same way,
+        so members answer without seeing the others'. If the organizer loses their device, the encrypted
+        data cannot be recovered, and when a group changes hands members encrypt again to the new organizer
+        from their next sync. There is no forward secrecy: anyone who later obtained the organizer's private
+        key could read copies of the file saved earlier.
+      </p>
+      <p>
         Groups made since entries were signed work like this: each member's device makes a signing key
         and keeps the private half on that device only; it is never uploaded. Every entry is signed
         with it, and each member's app ignores an entry whose signature does not match, so a change
@@ -239,6 +252,17 @@
           <li>באילו ימים ב־60 הימים האחרונים כל חבר השלים את מסלול הקבוצה;</li>
           <li>מפתח חתימה ציבורי של כל חבר, שאינו סוד.</li>
         </ul>
+        <p>
+          <strong>התקדמות משותפת, רק המארגן רואה.</strong> בקבוצה כזו שם התצוגה, הימים והתשובות של כל חבר
+          מוצפנים במכשיר שלו לפני ההעלאה, במפתח ציבורי שהמארגן יצר לקבוצה. רק המכשיר של המארגן מחזיק את
+          המפתח הפרטי התואם, ואי אפשר לייצא אותו, ולכן חברים אחרים וכל מי שפותח את הקובץ רואים רק טקסט לא
+          קריא. חבר רואה רק את עצמו ואת מספר האנשים בקבוצה. גלויים לכל מי שפותח את הקובץ: שכל חבר נמצא
+          בקבוצה, אם עזב, מפתח חתימה ציבורי, מתי עדכן לאחרונה, וב־Google Drive גם עם מי הקובץ משותף.
+          תשובות לפגישה מוצפנות באותו אופן, כך שחברים עונים בלי לראות את התשובות של האחרים. אם המארגן
+          מאבד את המכשיר שלו, אי אפשר לשחזר את הנתונים המוצפנים, וכשהקבוצה עוברת לאדם אחר החברים מצפינים
+          מחדש למארגן החדש בסנכרון הבא שלהם. אין סודיות קדימה: מי שיקבל בהמשך את המפתח הפרטי של המארגן
+          יוכל לקרוא עותקים של הקובץ שנשמרו קודם.
+        </p>
         <p>
           בקבוצות שנוצרו מאז שהרישומים נחתמים זה עובד כך: המכשיר של כל חבר יוצר מפתח חתימה ושומר את
           החלק הפרטי שלו רק באותו מכשיר; הוא לא מועלה לשום מקום. כל רישום נחתם בו, והאפליקציה של כל חבר
