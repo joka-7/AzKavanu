@@ -188,6 +188,8 @@ export const fr: Strings = {
   meetingLength: 'Durée (minutes)',
   meetingWhere: 'Lieu ou lien d’appel',
   meetingNote: 'Note',
+  meetingJoinWhatsapp: 'Rejoindre le groupe WhatsApp',
+  meetingNoteHint: 'Astuce : collez dans la note un lien d’invitation à un groupe WhatsApp, et chaque personne qui ouvre la réunion aura un bouton pour le rejoindre. Toute personne pouvant ouvrir la réunion peut le voir.',
   meetingZoneNote: (zone: string) => `Les heures sont en ${zone}.`,
   meetingWaiting: 'Une rencontre de LetsTalk attend : connectez Google Drive pour la créer.',
   meetingFromLetsTalk: 'Rempli depuis LetsTalk. Vérifiez l’heure avant de créer la rencontre.',
