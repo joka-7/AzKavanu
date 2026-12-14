@@ -1159,7 +1159,7 @@ describe('GroupManager owner-only groups', () => {
     const fileId = dana.repo.memberships()[groupId]!.driveFileId;
     const join = async (name: string) => {
       const u = await user(name, files);
-      await u.groups.joinGroup({ fileId, displayName: name, trackId: null });
+      await u.groups.joinGroup({ fileId, displayName: name, trackId: null, ownerKey: dana.repo.memberships()[groupId]!.ownerKey as string });
       await u.repo.setDone(u.repo.tracks()[0]!.id, TODAY, true);
       await u.groups.sync();
       return { ...u, memberId: u.repo.memberships()[groupId]!.memberId };
@@ -1256,6 +1256,46 @@ describe('GroupManager owner-only groups', () => {
     expect(view.members.map((m) => m.displayName)).not.toContain('Planted');
   });
 
+  it('gives sections the same size whatever they hold, so length does not show progress', async () => {
+    const { read, noa } = await trio();
+    const before = (await read()).records[`member:${noa.memberId}`]!.sealed as { ct: string };
+    for (const d of ['2026-11-10', '2026-11-09', '2026-11-08']) await noa.repo.setDone(noa.repo.tracks()[0]!.id, d, true);
+    await noa.groups.sync();
+    const after = (await read()).records[`member:${noa.memberId}`]!.sealed as { ct: string };
+    expect(after.ct).not.toBe(before.ct);
+    expect(after.ct.length).toBe(before.ct.length);
+  });
+
+  it('asks for an invitation from the organizer before showing or joining an owner-only group', async () => {
+    const { files, fileId } = await trio();
+    const stranger = await user('Stranger', files);
+    const key = ((await files.download(fileId)) as { records: { meta: { pub: string } } }).records.meta.pub;
+    await expect(stranger.groups.peek(fileId)).rejects.toThrow(/invitation/);
+    await expect(stranger.groups.joinGroup({ fileId, displayName: 'S', trackId: null })).rejects.toThrow(/invitation/);
+    await expect(stranger.groups.peek(fileId, key)).resolves.toMatchObject({ visibility: 'owner-only' });
+  });
+
+  it('does not report a leave as withdrawn from a device that has no signing key for my section', async () => {
+    const { files, eli, groupId, read } = await trio();
+    const other = await user('Eli', files);
+    const { hlc: _hlc, ...membership } = eli.repo.memberships()[groupId]!;
+    await other.repo.saveMembership(groupId, membership);
+    await other.groups.sync(); // keeps a copy of the file, but cannot rewrite my section without my key
+    const before = JSON.stringify((await read()).records);
+    const result = await other.groups.leaveGroup(groupId);
+    expect(result.withdrawn).toBe(false);
+    expect(JSON.stringify((await read()).records)).toBe(before);
+  });
+
+  it('says so when this device no longer holds the key members seal to', async () => {
+    const { files, dana, groupId } = await trio();
+    const lost = new GroupManager(dana.repo, dana.store, files, new WebCryptoSigner(dana.store), () => TODAY, new WebCryptoSealer(new MemoryStore()));
+    await lost.load();
+    await lost.sync();
+    expect(lost.groups().find((g) => g.id === groupId)?.sealKeyLost).toBe(true);
+    expect(dana.groups.groups()[0]!.sealKeyLost).toBeUndefined();
+  });
+
   it.each([
     { name: 'a schedule-only group', input: { mode: 'schedule' as const } },
   ])('refuses owner-only for $name', async ({ input }) => {
@@ -1265,8 +1305,8 @@ describe('GroupManager owner-only groups', () => {
   });
 
   it('shows what the invitation will do before joining', async () => {
-    const { files, fileId } = await trio();
+    const { files, fileId, dana, groupId } = await trio();
     const noa = await user('Newcomer', files);
-    expect(await noa.groups.peek(fileId)).toMatchObject({ visibility: 'owner-only', memberCount: 3 });
+    expect(await noa.groups.peek(fileId, dana.repo.memberships()[groupId]!.ownerKey)).toMatchObject({ visibility: 'owner-only', memberCount: 3 });
   });
 });

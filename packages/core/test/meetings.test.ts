@@ -422,7 +422,7 @@ describe('GroupManager owner-only meetings', () => {
     const groupId = await dana.groups.createMeeting({ ...MEETING, visibility: 'owner-only' });
     const fileId = dana.repo.memberships()[groupId]!.driveFileId;
     const eli = await user('Eli', files);
-    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, ownerKey: dana.repo.memberships()[groupId]!.ownerKey as string });
     await eli.groups.setRsvp(groupId, 'yes');
     await dana.groups.setRsvp(groupId, 'maybe');
     await dana.groups.sync();

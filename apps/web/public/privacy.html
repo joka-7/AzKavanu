@@ -102,7 +102,9 @@
         export, so other members, and anyone else who opens the file, see only unreadable text. A member
         sees only themselves and how many people are in the group. Still visible to everyone who can open the
         file: that each member is in the group, whether they have left, a public signing key, when they last
-        updated, and, in Google Drive, who the file is shared with. Meeting answers are sealed the same way,
+        updated (to the millisecond), whether they accepted an offer to take over the group, and, in Google Drive,
+        who the file is shared with. The encrypted data is padded to a fixed block size, so its length does not
+        show how many days someone completed. Meeting answers are sealed the same way,
         so members answer without seeing the others'. If the organizer loses their device, the encrypted
         data cannot be recovered, and when a group changes hands members encrypt again to the new organizer
         from their next sync. There is no forward secrecy: anyone who later obtained the organizer's private
@@ -257,7 +259,7 @@
           מוצפנים במכשיר שלו לפני ההעלאה, במפתח ציבורי שהמארגן יצר לקבוצה. רק המכשיר של המארגן מחזיק את
           המפתח הפרטי התואם, ואי אפשר לייצא אותו, ולכן חברים אחרים וכל מי שפותח את הקובץ רואים רק טקסט לא
           קריא. חבר רואה רק את עצמו ואת מספר האנשים בקבוצה. גלויים לכל מי שפותח את הקובץ: שכל חבר נמצא
-          בקבוצה, אם עזב, מפתח חתימה ציבורי, מתי עדכן לאחרונה, וב־Google Drive גם עם מי הקובץ משותף.
+          בקבוצה, אם עזב, מפתח חתימה ציבורי, מתי עדכן לאחרונה (עד אלפית שנייה), אם קיבל הצעה לקחת את הקבוצה, וב־Google Drive גם עם מי הקובץ משותף. הנתונים המוצפנים מרופדים לגודל קבוע, ולכן האורך שלהם לא מראה כמה ימים אדם השלים.
           תשובות לפגישה מוצפנות באותו אופן, כך שחברים עונים בלי לראות את התשובות של האחרים. אם המארגן
           מאבד את המכשיר שלו, אי אפשר לשחזר את הנתונים המוצפנים, וכשהקבוצה עוברת לאדם אחר החברים מצפינים
           מחדש למארגן החדש בסנכרון הבא שלהם. אין סודיות קדימה: מי שיקבל בהמשך את המפתח הפרטי של המארגן

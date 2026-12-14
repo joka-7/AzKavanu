@@ -528,14 +528,16 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
-  const others = group.members.filter((x) => !x.isMe);
+  // A member whose data cannot be read here has no name to hand the group to, remove or share a summary of.
+  const readableMembers = group.members.filter((x) => !x.unreadable);
+  const others = readableMembers.filter((x) => !x.isMe);
   const repo = useRepo();
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
   const phone = parseInvitePhone(invitePhone);
-  const week = weeklySummary(group.members);
+  const week = weeklySummary(readableMembers);
   const weekLines = [...week.rows.map((r) => t.weekRow(r.displayName, t.weekDays(r.doneDays))), t.weekTogether(t.weekDays(week.totalDoneDays))];
   const weekText = t.weekShareText(group.name, weekLines);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
@@ -710,7 +712,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
         {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
         {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
-        {owner && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
+        {owner && group.sealKeyLost && <p className="error" role="alert">{t.privateKeyLost}</p>}
+        {owner && !group.sealKeyLost && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         {group.description && <p>{group.description}</p>}
@@ -794,8 +797,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           <ul className="access-list">
             {group.pending.map((p) => (
               <li key={p.memberId}>
-                <span>{p.displayName}</span>
-                <button className="btn primary" disabled={busy} onClick={() => void approve(p.memberId, p.displayName)} aria-label={`${t.approve}: ${p.displayName}`}>
+                <span>{p.unreadable ? t.privateUnreadable : p.displayName}</span>
+                <button className="btn primary" disabled={busy} onClick={() => void approve(p.memberId, p.displayName)} aria-label={`${t.approve}: ${p.unreadable ? t.privateUnreadable : p.displayName}`}>
                   {t.approve}
                 </button>
               </li>

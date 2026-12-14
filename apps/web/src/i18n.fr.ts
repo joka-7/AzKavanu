@@ -301,6 +301,8 @@ export const fr: Strings = {
   privateUnreadable: 'Pas encore lisible',
   privateUnreadableNote: 'Certains membres ne sont pas encore lisibles. Ils apparaîtront quand ils rouvriront l’application.',
   privateBlindNote: 'Seul l’organisateur voit les réponses.',
+  privateKeyLost: 'Cet appareil n’a plus la clé à laquelle les données des membres sont chiffrées : elles ne peuvent plus être lues ici. Les données antérieures sont irrécupérables.',
+  errInvitationRequired: 'Ce groupe réserve les données des membres à son organisateur. Ouvrez le lien d’invitation envoyé par l’organisateur, pas le fichier.',
   joinWho: 'Qui peut rejoindre ?',
   accessLink: 'Toute personne disposant du lien',
   accessLinkHelp: 'Toute personne qui obtient le lien peut ajouter le programme. Elle peut voir le fichier du groupe mais pas le modifier.',

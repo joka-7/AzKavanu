@@ -558,7 +558,7 @@ describe('GroupsView owner-only groups', () => {
     const dana = await person('Dana', files);
     const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, visibility: 'owner-only' });
     const eli = await person('Eli', files);
-    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null, ownerKey: dana.repo.memberships()[id]!.ownerKey as string });
     await dana.groups.sync();
     await eli.groups.sync();
     return { dana, eli };
