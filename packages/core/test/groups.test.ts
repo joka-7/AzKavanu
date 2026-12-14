@@ -13,6 +13,7 @@ import {
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
+  PRIVATE_GROUP_SCHEMA_VERSION,
   recordMessage,
   type TrackInput,
 } from '../src';
@@ -336,7 +337,36 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(9))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(PRIVATE_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+  });
+
+  describe('owner-only groups', () => {
+    const KEY = 'A'.repeat(87);
+    const SIG = 'B'.repeat(86);
+    const sealedBlob = { epk: 'a', iv: 'b', ct: 'c' };
+    const sealedMember = { kind: 'sealedMember', sealed: sealedBlob, left: false, pub: KEY, sig: SIG, hlc: formatHlc(2, 0, 'n') };
+    const plainMember = { kind: 'member', displayName: 'Dana', recent: {}, left: false, hlc: formatHlc(2, 0, 'n') };
+    const priv = { visibility: 'owner-only', sealKey: KEY };
+    const withMember = (version: number, metaPart: Record<string, unknown>, member: object) => {
+      const base = doc(version, metaPart) as { records: Record<string, unknown> };
+      return { ...base, records: { ...base.records, 'member:m_1': member } };
+    };
+
+    it.each([
+      { name: 'a sealed section in an owner-only group', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, priv, sealedMember), ok: true },
+      { name: 'a plain section in a group that shows members to each other', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, {}, plainMember), ok: true },
+      { name: 'a plain section in an owner-only group', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, priv, plainMember), ok: false },
+      { name: 'a sealed section in a group that shows members to each other', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, {}, sealedMember), ok: false },
+      { name: 'an owner-only group with no sealing key', raw: doc(PRIVATE_GROUP_SCHEMA_VERSION, { visibility: 'owner-only' }), ok: false },
+      { name: 'a sealing key in a group that is not owner-only', raw: doc(PRIVATE_GROUP_SCHEMA_VERSION, { sealKey: KEY }), ok: false },
+    ])('$name', ({ raw, ok }) => {
+      if (ok) expect(() => parseGroupDoc(raw)).not.toThrow();
+      else expect(() => parseGroupDoc(raw)).toThrow();
+    });
+
+    it('refuses an older version number that carries owner-only fields', () => {
+      expect(() => parseGroupDoc(withMember(TEXT_GROUP_SCHEMA_VERSION, priv, sealedMember))).toThrow();
+    });
   });
 });
 

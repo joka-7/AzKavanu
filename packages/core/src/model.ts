@@ -30,6 +30,8 @@ export const MEETING_GROUP_SCHEMA_VERSION = 6;
 export const MEETING_POLL_SCHEMA_VERSION = 7;
 /** 8 is a group whose plan follows a text in `LISTED_TEXTS`; an older app cannot read that curriculum, so it must refuse the file. */
 export const TEXT_GROUP_SCHEMA_VERSION = 8;
+/** 9 is a group whose members' data is sealed to the organizer (`meta.visibility: 'owner-only'`); an older app would show nothing useful and must refuse it. */
+export const PRIVATE_GROUP_SCHEMA_VERSION = 9;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -238,6 +240,12 @@ export const trackTemplateSchema = z.object({
 });
 export type TrackTemplate = z.infer<typeof trackTemplateSchema>;
 
+const sealedBlobSchema = z.object({
+  epk: z.string().max(100),
+  iv: z.string().max(40),
+  ct: z.string().max(4000),
+});
+
 export const groupRecordSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('meta'),
@@ -249,6 +257,10 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** What the group studies; absent in a meeting group, which has `meeting` instead. */
     track: trackTemplateSchema.optional(),
     meeting: meetingSchema.optional(),
+    /** `owner-only`: members' data is sealed to the organizer's `sealKey`; absent means members' sections are plain. */
+    visibility: z.literal('owner-only').optional(),
+    /** Owner-only groups: the organizer's public sealing key, set by a record signed by the owner's key. */
+    sealKey: publicKey.optional(),
     /** `schedule`: the file holds only the plan and members keep their progress to themselves. */
     mode: z.enum(['schedule', 'progress']).default('progress'),
     /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
@@ -289,11 +301,22 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     sig: signature.optional(),
     hlc,
   }),
+  z.object({
+    kind: z.literal('sealedMember'),
+    /** The member's name, progress and answers, readable only with the organizer's sealing key. */
+    sealed: sealedBlobSchema,
+    left: z.boolean(),
+    takeOver: hlc.optional(),
+    pub: publicKey,
+    sig: signature,
+    hlc,
+  }),
 ]);
 export type GroupRecord = z.infer<typeof groupRecordSchema>;
 export type GroupMeta = Extract<GroupRecord, { kind: 'meta' }>;
 export type GroupMode = GroupMeta['mode'];
 export type GroupMember = Extract<GroupRecord, { kind: 'member' }>;
+export type SealedGroupMember = Extract<GroupRecord, { kind: 'sealedMember' }>;
 
 const groupDocSchema = z.object({
   schemaVersion: z.number().int().min(1),
@@ -309,12 +332,20 @@ const groupDocSchema = z.object({
   if (new Set(options.map((o) => o.id)).size !== options.length) return false;
   if (meeting.chosen === undefined) return true;
   return options.find((o) => o.id === meeting.chosen)?.startsAt === meeting.startsAt;
-}, 'A meeting\'s chosen time is one of its options, and is its start');
+}, 'A meeting\'s chosen time is one of its options, and is its start').refine(({ schemaVersion, records }) => {
+  const meta = records.meta;
+  const ownerOnly = meta?.kind === 'meta' && meta.visibility === 'owner-only';
+  const sealKeyOnlyWhenOwnerOnly = meta?.kind !== 'meta' || (meta.sealKey !== undefined) === ownerOnly;
+  const sections = Object.values(records);
+  const sectionsMatch = sections.every((r) => (ownerOnly ? r.kind !== 'member' : r.kind !== 'sealedMember'));
+  const versionAllows = !(ownerOnly || sections.some((r) => r.kind === 'sealedMember')) || schemaVersion >= PRIVATE_GROUP_SCHEMA_VERSION;
+  return sealKeyOnlyWhenOwnerOnly && sectionsMatch && versionAllows;
+}, 'An owner-only group has a sealing key and only sealed member sections, and is written at the version that allows it');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > TEXT_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, TEXT_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > PRIVATE_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, PRIVATE_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
