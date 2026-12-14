@@ -18,6 +18,8 @@ export interface GroupSealer {
   publicKey(keyId: string): Promise<string>;
   /** Like `publicKey` but never creates a key. */
   existingPublicKey(keyId: string): Promise<string | undefined>;
+  /** Remove this device's key for `keyId`, so nothing sealed to it can be opened here any more. */
+  forget(keyId: string): Promise<void>;
   /** `context` binds the blob to its place (group and member); opening with another context fails. */
   seal(recipientPublicKey: string, context: string, plaintext: string): Promise<SealedBlob>;
   /** @throws SealOpenError for a missing key, a wrong context, a changed blob or any malformed input. */
@@ -68,6 +70,10 @@ export class WebCryptoSealer implements GroupSealer {
     const publicKey = toBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
     await this.store.set(KEY_PREFIX + keyId, { publicKey, privateKey: pair.privateKey } satisfies StoredKey);
     return publicKey;
+  }
+
+  async forget(keyId: string): Promise<void> {
+    await this.store.delete(KEY_PREFIX + keyId);
   }
 
   async seal(recipientPublicKey: string, context: string, plaintext: string): Promise<SealedBlob> {

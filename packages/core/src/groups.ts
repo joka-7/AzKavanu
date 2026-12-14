@@ -226,6 +226,15 @@ async function digestOf(value: unknown): Promise<string> {
   return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * Members seal to the key the group record names, so a section sealed to another key after the record's
+ * own stamp means the record was replaced by an older one (for example from before a handover) and
+ * would send new members' data to the former organizer.
+ */
+function isRolledBack(meta: GroupMeta & { sealKey: string }, doc: GroupDoc): boolean {
+  return Object.values(doc.records).some((r) => r.kind === 'sealedMember' && !r.left && r.to !== meta.sealKey && r.hlc > meta.hlc);
+}
+
 function memberKey(memberId: string): string {
   return `member:${memberId}`;
 }
@@ -358,6 +367,13 @@ export class GroupKeyMismatchError extends Error {
 export class GroupInvitationRequiredError extends Error {
   constructor() {
     super('This group keeps members\' data to its organizer: open the invitation link the organizer sent');
+  }
+}
+
+/** An owner-only group file holds sections sealed to a newer key than its group record names: the record was put back to before the group changed hands. */
+export class GroupStaleError extends Error {
+  constructor() {
+    super('This group file looks older than the group is: ask the organizer for a new invitation');
   }
 }
 
@@ -670,6 +686,7 @@ export class GroupManager {
   }
 
   private async forgetSealed(groupId: string): Promise<void> {
+    await this.sealer?.forget(groupId);
     this.opened.delete(groupId);
     this.sealedMine.delete(groupId);
     this.keyLost.delete(groupId);
@@ -865,6 +882,7 @@ export class GroupManager {
     if (ownerKey !== undefined && meta.pub !== ownerKey && !(await this.chainLeads(meta.id, meta, ownerKey))) throw new GroupKeyMismatchError('invitation');
     const checked = signed ? await this.verified(meta.id, undefined, doc, ownerKey) : doc;
     const checkedMeta = checked.records.meta;
+    if (isOwnerOnly(checkedMeta) && isRolledBack(checkedMeta, checked)) throw new GroupStaleError();
     const memberCount = checkedMeta?.kind === 'meta' ? countedMembers(checkedMeta, checked) : 0;
     return {
       id: meta.id,
@@ -1142,6 +1160,8 @@ export class GroupManager {
   /** Follow the group to the owner key `pub`; this device owns the group when `pub` is its own key. */
   private async repin(groupId: string, m: Membership, pub: string): Promise<Membership> {
     const role = pub === (await this.signer.existingPublicKey(m.memberId)) ? 'owner' : 'member';
+    // No longer the organizer: the key members sealed to goes, so what was sealed to it cannot be read from here, including in Drive's old revisions.
+    if (m.role === 'owner' && role === 'member') await this.sealer?.forget(groupId);
     const { hlc: _hlc, ...fields } = m;
     await this.repo.saveMembership(groupId, { ...fields, ownerKey: pub, role });
     return this.repo.memberships()[groupId] ?? m;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GroupFullError,
   GroupKeyMismatchError,
+  GroupStaleError,
   GroupUpgradedError,
   NotAGroupFileError,
   GroupManager,
@@ -1240,6 +1241,49 @@ describe('GroupManager owner-only groups', () => {
     expect(eli.repo.memberships()[groupId]!.role).toBe('owner');
     expect(names(eli.groups)).toEqual(['Dana', 'Eli', 'Noa']);
     expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana']);
+  });
+
+  describe('after a handover', () => {
+    async function handedOver() {
+      const t = await trio();
+      const oldKey = t.dana.repo.memberships()[t.groupId]!.ownerKey as string;
+      const oldMeta = (await t.read()).records.meta!;
+      expect(await new WebCryptoSealer(t.dana.store).existingPublicKey(t.groupId)).toBeDefined();
+      await t.dana.groups.offerOwnership(t.groupId, t.eli.memberId);
+      await t.eli.groups.sync();
+      await t.eli.groups.acceptOwnership(t.groupId);
+      for (const u of [t.dana, t.eli, t.noa, t.dana, t.eli]) await u.groups.sync();
+      return { ...t, oldKey, oldMeta };
+    }
+
+    it('makes the former organizer\'s device forget the key members sealed to', async () => {
+      const { dana, groupId } = await handedOver();
+      expect(await new WebCryptoSealer(dana.store).existingPublicKey(groupId)).toBeUndefined();
+    });
+
+    it('lets someone with an invitation from before the handover join the group as it now is', async () => {
+      const { files, fileId, oldKey } = await handedOver();
+      const newcomer = await user('Newcomer', files);
+      await expect(newcomer.groups.peek(fileId, oldKey)).resolves.toMatchObject({ visibility: 'owner-only' });
+    });
+
+    it('refuses a file whose group record was put back to before the handover, so nobody seals to the former organizer', async () => {
+      const { files, fileId, oldKey, oldMeta, read } = await handedOver();
+      const file = await read();
+      await files.update(fileId, { ...file, records: { ...file.records, meta: oldMeta } });
+      const newcomer = await user('Newcomer', files);
+      await expect(newcomer.groups.peek(fileId, oldKey)).rejects.toBeInstanceOf(GroupStaleError);
+      const current = ((await read()).records.meta as unknown as { pub: string }).pub;
+      expect(current).toBe(oldKey);
+    });
+
+    it('refuses the same put-back file for an invitation that names the new owner', async () => {
+      const { files, fileId, eli, groupId, oldMeta, read } = await handedOver();
+      const file = await read();
+      await files.update(fileId, { ...file, records: { ...file.records, meta: oldMeta } });
+      const newcomer = await user('Newcomer', files);
+      await expect(newcomer.groups.peek(fileId, eli.repo.memberships()[groupId]!.ownerKey)).rejects.toBeInstanceOf(GroupKeyMismatchError);
+    });
   });
 
   it('ignores a plain section a member puts in an owner-only file', async () => {
