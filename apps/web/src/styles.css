@@ -483,3 +483,11 @@ a.session-link[target='_blank']::after { content: ''; width: 14px; height: 14px;
 .track-list .current-unit { margin: 0; padding: 0; background: none; border-radius: 0; }
 .track-list .current-unit .eyebrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .track-list .current-unit .unit { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
+
+/* Closer to the design: tinted track pills, a centred date, a summary card on the progress page */
+.page-head h2 { font-family: var(--font-serif); font-size: 1.75rem; margin: 4px 0 0; }
+.page-head p { margin: 2px 0 0; }
+.summary-card .eyebrow { margin: 0; }
+.summary-streak { margin: 4px 0 8px; font-family: var(--font-serif); font-size: 1.9rem; font-weight: 700; color: var(--accent); }
+.chip-track { background: color-mix(in srgb, var(--track) 14%, var(--surface)); color: var(--track); font-weight: 600; }
+.track-list .schedule-chip { background: var(--surface-3); }

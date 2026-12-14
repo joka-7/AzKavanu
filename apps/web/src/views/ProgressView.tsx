@@ -153,6 +153,22 @@ function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate;
   );
 }
 
+/** The longest running streak and everything done in the last 30 days, across the tracks shown. */
+function Summary({ tracks, today }: { tracks: readonly StudyTrack[]; today: ISODate }) {
+  const repo = useRepo();
+  const { t } = useLocale();
+  const all = tracks.map((track) => trackProgress(track.schedule, repo.doneDates(track.id), today, { hasSession: (date) => repo.session(track, date) !== null }));
+  const bestStreak = Math.max(0, ...all.map((x) => x.streak));
+  const doneTotal = all.reduce((sum, x) => sum + x.doneLast30, 0);
+  return (
+    <section className="card summary-card">
+      <p className="eyebrow">{t.summaryStreakLabel}</p>
+      <p className="summary-streak">{t.streak(bestStreak)}</p>
+      <p className="muted small">{t.summaryDone(doneTotal)}</p>
+    </section>
+  );
+}
+
 /** Every active track at a glance; opening one shows its year, and the days it missed week by week. */
 export function ProgressView() {
   const repo = useRepo();
@@ -172,6 +188,11 @@ export function ProgressView() {
   }
   return (
     <div className="stack">
+      <div className="page-head">
+        <h2>{t.navProgress}</h2>
+        <p className="muted small">{t.progressSubtitle}</p>
+      </div>
+      {!open && <Summary tracks={tracks} today={today} />}
       <div className="segmented wide" role="group" aria-label={t.calendarKind}>
         {(['hebrew', 'gregorian'] as const).map((kind) => (
           <button key={kind} aria-pressed={calendar === kind} onClick={() => void repo.setSetting('calendar', kind)}>
