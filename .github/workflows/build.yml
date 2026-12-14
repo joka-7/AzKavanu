@@ -38,6 +38,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kavanu-web
+          # Throwaway build output: short-lived so runs do not fill the account's Actions storage.
+          retention-days: 3
           path: apps/web/dist
 
   android:
@@ -64,6 +66,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kavanu-debug-apk
+          # Throwaway build output: short-lived so runs do not fill the account's Actions storage.
+          retention-days: 3
           path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
 
   docs:
