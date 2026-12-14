@@ -450,7 +450,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       {error && <p className="error" role="alert">{error}</p>}
       {group.error && <p className="error" role="alert">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
       <div className="actions tight">
-        <button className="btn" disabled={busy} onClick={() => void leave()}>
+        <button className="btn danger" disabled={busy} onClick={() => void leave()}>
           {t.leaveGroup}
         </button>
       </div>
