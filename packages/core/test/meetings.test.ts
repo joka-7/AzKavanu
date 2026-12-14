@@ -8,6 +8,7 @@ import {
   MemoryStore,
   Repository,
   SchemaTooNewError,
+  WebCryptoSealer,
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
@@ -30,7 +31,7 @@ async function user(name: string, files: MemoryGroupFiles) {
   const repo = new Repository(store, `dev_${name}`);
   await repo.load();
   await repo.setSetting('displayName', name);
-  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
+  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY, new WebCryptoSealer(store));
   await groups.load();
   return { repo, groups };
 }
@@ -411,5 +412,25 @@ describe('poll meeting files', () => {
     const doc = meta({ ...base, options });
     (doc.records as Record<string, unknown>)['member:m_1'] = { kind: 'member', displayName: 'Eli', recent: {}, left: false, votes, hlc: formatHlc(1, 0, 'n') };
     expect(() => parseGroupDoc(doc)).toThrow();
+  });
+});
+
+describe('GroupManager owner-only meetings', () => {
+  it('lets members answer blind while the organizer sees every answer', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const groupId = await dana.groups.createMeeting({ ...MEETING, visibility: 'owner-only' });
+    const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    await eli.groups.setRsvp(groupId, 'yes');
+    await dana.groups.setRsvp(groupId, 'maybe');
+    await dana.groups.sync();
+    await eli.groups.sync();
+
+    const answers = (u: typeof dana) => u.groups.groups()[0]!.members.map((m) => [m.displayName, m.rsvp]).sort();
+    expect(answers(dana)).toEqual([['Dana', 'maybe'], ['Eli', 'yes']]);
+    expect(answers(eli)).toEqual([['Eli', 'yes']]);
+    expect(eli.groups.groups()[0]!.memberCount).toBe(2);
   });
 });

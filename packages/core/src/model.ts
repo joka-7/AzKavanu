@@ -246,6 +246,16 @@ const sealedBlobSchema = z.object({
   ct: z.string().max(4000),
 });
 
+const memberDataShape = {
+  displayName: z.string().min(1).max(60),
+  /** Dates (within a bounded recent window) on which the member completed the group's track. */
+  recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
+  /** A meeting group: this member's answer, signed with the rest of their section. */
+  rsvp: z.enum(RSVP_ANSWERS).optional(),
+  /** A meeting with candidate times: this member's answer per option id, signed with the rest of their section. */
+  votes: z.record(z.string().max(40), z.enum(RSVP_ANSWERS)).refine((v) => Object.keys(v).length <= MAX_MEETING_OPTIONS).optional(),
+};
+
 export const groupRecordSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('meta'),
@@ -286,14 +296,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('member'),
-    displayName: z.string().min(1).max(60),
-    /** Dates (within a bounded recent window) on which the member completed the group's track. */
-    recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
+    ...memberDataShape,
     left: z.boolean(),
-    /** A meeting group: this member's answer, signed with the rest of their section. */
-    rsvp: z.enum(RSVP_ANSWERS).optional(),
-    /** A meeting with candidate times: this member's answer per option id, signed with the rest of their section. */
-    votes: z.record(z.string().max(40), z.enum(RSVP_ANSWERS)).refine((v) => Object.keys(v).length <= MAX_MEETING_OPTIONS).optional(),
     /** This member accepts the owner's offer of the group made at this stamp (`successor.at`). */
     takeOver: hlc.optional(),
     /** Signed groups: the member's public key and the signature over this record. */
@@ -305,13 +309,18 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     kind: z.literal('sealedMember'),
     /** The member's name, progress and answers, readable only with the organizer's sealing key. */
     sealed: sealedBlobSchema,
+    /** The sealing key (`meta.sealKey`) this blob was sealed to; a section sealed to an earlier owner's key is sealed again. */
+    to: publicKey,
     left: z.boolean(),
     takeOver: hlc.optional(),
     pub: publicKey,
-    sig: signature,
+    sig: signature.optional(),
     hlc,
   }),
 ]);
+/** What a member seals to the organizer: the plain fields of a member section. */
+export const sealedPayloadSchema = z.object(memberDataShape);
+export type SealedPayload = z.infer<typeof sealedPayloadSchema>;
 export type GroupRecord = z.infer<typeof groupRecordSchema>;
 export type GroupMeta = Extract<GroupRecord, { kind: 'meta' }>;
 export type GroupMode = GroupMeta['mode'];
@@ -334,13 +343,10 @@ const groupDocSchema = z.object({
   return options.find((o) => o.id === meeting.chosen)?.startsAt === meeting.startsAt;
 }, 'A meeting\'s chosen time is one of its options, and is its start').refine(({ schemaVersion, records }) => {
   const meta = records.meta;
-  const ownerOnly = meta?.kind === 'meta' && meta.visibility === 'owner-only';
-  const sealKeyOnlyWhenOwnerOnly = meta?.kind !== 'meta' || (meta.sealKey !== undefined) === ownerOnly;
-  const sections = Object.values(records);
-  const sectionsMatch = sections.every((r) => (ownerOnly ? r.kind !== 'member' : r.kind !== 'sealedMember'));
-  const versionAllows = !(ownerOnly || sections.some((r) => r.kind === 'sealedMember')) || schemaVersion >= PRIVATE_GROUP_SCHEMA_VERSION;
-  return sealKeyOnlyWhenOwnerOnly && sectionsMatch && versionAllows;
-}, 'An owner-only group has a sealing key and only sealed member sections, and is written at the version that allows it');
+  if (meta?.kind !== 'meta') return true;
+  const ownerOnly = meta.visibility === 'owner-only';
+  return (meta.sealKey !== undefined) === ownerOnly && (!ownerOnly || schemaVersion >= PRIVATE_GROUP_SCHEMA_VERSION);
+}, 'An owner-only group has a sealing key and is written at the version that allows it');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {

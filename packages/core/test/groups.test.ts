@@ -10,6 +10,7 @@ import {
   Repository,
   SchemaTooNewError,
   TEXT_GROUP_SCHEMA_VERSION,
+  WebCryptoSealer,
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
@@ -33,7 +34,7 @@ async function user(name: string, files: MemoryGroupFiles) {
   const repo = new Repository(store, `dev_${name}`);
   await repo.load();
   await repo.setSetting('displayName', name);
-  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY);
+  const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => TODAY, new WebCryptoSealer(store));
   await groups.load();
   return { repo, groups, store };
 }
@@ -344,7 +345,7 @@ describe('group document versions', () => {
     const KEY = 'A'.repeat(87);
     const SIG = 'B'.repeat(86);
     const sealedBlob = { epk: 'a', iv: 'b', ct: 'c' };
-    const sealedMember = { kind: 'sealedMember', sealed: sealedBlob, left: false, pub: KEY, sig: SIG, hlc: formatHlc(2, 0, 'n') };
+    const sealedMember = { kind: 'sealedMember', sealed: sealedBlob, to: KEY, left: false, pub: KEY, sig: SIG, hlc: formatHlc(2, 0, 'n') };
     const plainMember = { kind: 'member', displayName: 'Dana', recent: {}, left: false, hlc: formatHlc(2, 0, 'n') };
     const priv = { visibility: 'owner-only', sealKey: KEY };
     const withMember = (version: number, metaPart: Record<string, unknown>, member: object) => {
@@ -355,8 +356,6 @@ describe('group document versions', () => {
     it.each([
       { name: 'a sealed section in an owner-only group', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, priv, sealedMember), ok: true },
       { name: 'a plain section in a group that shows members to each other', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, {}, plainMember), ok: true },
-      { name: 'a plain section in an owner-only group', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, priv, plainMember), ok: false },
-      { name: 'a sealed section in a group that shows members to each other', raw: withMember(PRIVATE_GROUP_SCHEMA_VERSION, {}, sealedMember), ok: false },
       { name: 'an owner-only group with no sealing key', raw: doc(PRIVATE_GROUP_SCHEMA_VERSION, { visibility: 'owner-only' }), ok: false },
       { name: 'a sealing key in a group that is not owner-only', raw: doc(PRIVATE_GROUP_SCHEMA_VERSION, { sealKey: KEY }), ok: false },
     ])('$name', ({ raw, ok }) => {
@@ -1147,5 +1146,127 @@ describe('GroupManager owner settings', () => {
     await dana.groups.setAccess(groupId, 'accounts');
     expect(files.access(fileId).link).toBeNull();
     expect(dana.groups.groups()[0]!.access).toBe('accounts');
+  });
+});
+
+describe('GroupManager owner-only groups', () => {
+  async function trio() {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+    await dana.repo.setDone(track.id, '2026-11-11', true);
+    const groupId = await dana.groups.createGroup({ name: 'Morning Daf', displayName: 'Dana', trackId: track.id, visibility: 'owner-only' });
+    const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+    const join = async (name: string) => {
+      const u = await user(name, files);
+      await u.groups.joinGroup({ fileId, displayName: name, trackId: null });
+      await u.repo.setDone(u.repo.tracks()[0]!.id, TODAY, true);
+      await u.groups.sync();
+      return { ...u, memberId: u.repo.memberships()[groupId]!.memberId };
+    };
+    const eli = await join('Eli');
+    const noa = await join('Noa');
+    await dana.groups.sync();
+    const read = async () => (await files.download(fileId)) as { schemaVersion: number; records: Record<string, Record<string, unknown>> };
+    return { files, dana, eli, noa, groupId, fileId, read, join };
+  }
+  const names = (g: GroupManager) => g.groups()[0]!.members.map((m) => m.displayName).sort();
+
+  it('writes version 9 with a sealing key, and no member data in the clear', async () => {
+    const { read, dana, groupId } = await trio();
+    const file = await read();
+    expect(file.schemaVersion).toBe(PRIVATE_GROUP_SCHEMA_VERSION);
+    expect(file.records.meta).toMatchObject({ visibility: 'owner-only', sealKey: expect.stringMatching(/^[A-Za-z0-9_-]{87}$/) });
+    expect(Object.values(file.records).filter((r) => r.kind === 'sealedMember')).toHaveLength(3);
+    const text = JSON.stringify(file);
+    // Short names can occur by chance inside base64 keys, so the check is on what the file would have to carry to show them.
+    for (const secret of ['"displayName"', '"recent"', '2026-11-11', TODAY]) expect(text).not.toContain(secret);
+    expect(dana.groups.groups()[0]).toMatchObject({ id: groupId, visibility: 'owner-only' });
+  });
+
+  it('shows the organizer every member, with their days', async () => {
+    const { dana } = await trio();
+    const view = dana.groups.groups()[0]!;
+    expect(names(dana.groups)).toEqual(['Dana', 'Eli', 'Noa']);
+    expect(view.members.find((m) => m.displayName === 'Eli')).toMatchObject({ doneLast30: 1, isMe: false });
+    expect(view.members.every((m) => !m.unreadable)).toBe(true);
+  });
+
+  it('shows a member only themselves, and says how many are in the group', async () => {
+    const { eli } = await trio();
+    await eli.groups.sync();
+    const view = eli.groups.groups()[0]!;
+    expect(view.members.map((m) => [m.displayName, m.isMe])).toEqual([['Eli', true]]);
+    expect(view.memberCount).toBe(3);
+  });
+
+  it('follows a member\'s new progress on the organizer\'s next sync', async () => {
+    const { dana, noa } = await trio();
+    await noa.repo.setDone(noa.repo.tracks()[0]!.id, '2026-11-10', true);
+    await noa.groups.sync();
+    await dana.groups.sync();
+    expect(dana.groups.groups()[0]!.members.find((m) => m.displayName === 'Noa')?.doneLast30).toBe(2);
+  });
+
+  it('drops a member who leaves from the organizer\'s view', async () => {
+    const { dana, noa, groupId } = await trio();
+    await noa.groups.leaveGroup(groupId);
+    await dana.groups.sync();
+    expect(names(dana.groups)).toEqual(['Dana', 'Eli']);
+  });
+
+  it('reports sections the organizer\'s device cannot open as unreadable, and keeps syncing', async () => {
+    const { files, dana, groupId } = await trio();
+    // The same account on a device that does not hold the sealing key.
+    const lost = new GroupManager(dana.repo, dana.store, files, new WebCryptoSigner(dana.store), () => TODAY, new WebCryptoSealer(new MemoryStore()));
+    await lost.load();
+    await lost.sync();
+    const view = lost.groups().find((g) => g.id === groupId)!;
+    expect(view.error).toBeUndefined();
+    expect(view.members.filter((m) => m.unreadable).length).toBeGreaterThanOrEqual(2);
+    expect(view.members.find((m) => m.isMe)?.displayName).toBe('Dana');
+  });
+
+  it('lets the new owner read members after a handover, once they have sealed again', async () => {
+    const { dana, eli, noa, groupId } = await trio();
+    await dana.groups.offerOwnership(groupId, eli.memberId);
+    await eli.groups.sync();
+    await eli.groups.acceptOwnership(groupId);
+    await dana.groups.sync();
+    await eli.groups.sync();
+    await noa.groups.sync();
+    await dana.groups.sync();
+    await eli.groups.sync();
+    expect(eli.repo.memberships()[groupId]!.role).toBe('owner');
+    expect(names(eli.groups)).toEqual(['Dana', 'Eli', 'Noa']);
+    expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana']);
+  });
+
+  it('ignores a plain section a member puts in an owner-only file', async () => {
+    const { files, dana, eli, fileId, read } = await trio();
+    const file = await read();
+    const key = `member:${eli.memberId}`;
+    const plain = { kind: 'member', displayName: 'Planted', recent: {}, left: false, pub: file.records[key]!.pub as string, hlc: formatHlc(Date.now() + 5, 0, 'x') };
+    const signer = new WebCryptoSigner(eli.store);
+    const signed = { ...plain, sig: await signer.sign(eli.memberId, recordMessage(file.records.meta!.id as string, key, plain as never)) };
+    await files.update(fileId, { ...file, records: { ...file.records, [key]: signed } });
+    await dana.groups.sync();
+    const view = dana.groups.groups()[0]!;
+    expect(view.error).toBeUndefined();
+    expect(view.members.map((m) => m.displayName)).not.toContain('Planted');
+  });
+
+  it.each([
+    { name: 'a schedule-only group', input: { mode: 'schedule' as const } },
+  ])('refuses owner-only for $name', async ({ input }) => {
+    const { dana } = await setup();
+    const track = dana.repo.tracks()[0]!;
+    await expect(dana.groups.createGroup({ name: 'x', displayName: 'Dana', trackId: track.id, visibility: 'owner-only', ...input })).rejects.toThrow(/shared-progress/);
+  });
+
+  it('shows what the invitation will do before joining', async () => {
+    const { files, fileId } = await trio();
+    const noa = await user('Newcomer', files);
+    expect(await noa.groups.peek(fileId)).toMatchObject({ visibility: 'owner-only', memberCount: 3 });
   });
 });

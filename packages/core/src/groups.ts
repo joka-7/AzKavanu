@@ -7,6 +7,7 @@ import {
   GROUP_SCHEMA_VERSION,
   MEETING_GROUP_SCHEMA_VERSION,
   MEETING_POLL_SCHEMA_VERSION,
+  PRIVATE_GROUP_SCHEMA_VERSION,
   RSVP_ANSWERS,
   REMOVAL_GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
@@ -16,6 +17,7 @@ import {
   followsListedText,
   meetingSchema,
   parseGroupDoc,
+  sealedPayloadSchema,
   type GroupMember,
   type GroupMeta,
   type GroupMode,
@@ -25,11 +27,14 @@ import {
   type LinkConfig,
   type RsvpAnswer,
   type Schedule,
+  type SealedGroupMember,
+  type SealedPayload,
   type TrackTemplate,
 } from './model';
 import type { LocalStorePort } from './ports';
 import type { Repository } from './repository';
 import { occurrence } from './schedule';
+import type { GroupSealer } from './sealing';
 import { canonicalJson, type GroupSigner } from './signing';
 
 /** How many days of completion history a member publishes to a group. */
@@ -37,6 +42,8 @@ export const GROUP_WINDOW_DAYS = 60;
 const CACHE_PREFIX = 'group:';
 /** A device-local note of a group plan I chose to keep my own track over, so it is not offered again. */
 const PLAN_KEPT_PREFIX = 'plan-kept:';
+/** A device-local note of what my section of an owner-only group last held, so an unchanged section is not sealed and uploaded again. */
+const SEALED_PREFIX = 'sealed:';
 /** A device-local note that I accepted the owner's offer of a group, published in my section until it completes. */
 const TAKEOVER_PREFIX = 'takeover:';
 /** A device-local copy of my answer to a meeting, published in my section. */
@@ -75,6 +82,7 @@ export interface GroupPreview {
   track?: TrackTemplate | undefined;
   meeting?: Meeting | undefined;
   mode: GroupMode;
+  visibility: 'members' | 'owner-only';
   /** The owner's public key, for a signed group; an invitation carries it so a joiner can check it. */
   ownerKey?: string;
   /** The file's entries are signed, so a joiner sees only those whose signature checks. */
@@ -94,6 +102,8 @@ interface CachedGroup {
 
 export interface MemberView {
   memberId: string;
+  /** Owner-only group: this member's data is sealed to a key this device does not hold, or was sealed to an earlier owner and not yet sealed again. `displayName` is empty. */
+  unreadable?: true;
   displayName: string;
   isMe: boolean;
   /** Oldest first; `null` where the group's track has no session that day. */
@@ -123,6 +133,10 @@ export interface GroupView {
   ownerKey?: string;
   role: Membership['role'];
   driveFileId: string;
+  /** `owner-only`: only the organizer's device can read members' names, progress and answers; a member's list holds only themselves. */
+  visibility: 'members' | 'owner-only';
+  /** Members in the file that count (including me), which a member of an owner-only group cannot list. */
+  memberCount: number;
   members: MemberView[];
   /** Owner of a group that needs approval: members waiting for it. Empty otherwise. */
   pending: { memberId: string; displayName: string }[];
@@ -177,6 +191,21 @@ function votesForOptions(votes: Readonly<Record<string, RsvpAnswer>> | undefined
   return Object.fromEntries(Object.entries(votes ?? {}).filter(([id]) => ids.has(id)));
 }
 
+/** A member's place in the file: plain, or sealed to the organizer in an owner-only group. */
+type Section = GroupMember | SealedGroupMember;
+
+function isSection(rec: GroupRecord | undefined): rec is Section {
+  return rec?.kind === 'member' || rec?.kind === 'sealedMember';
+}
+
+function isOwnerOnly(meta: GroupRecord | undefined): meta is GroupMeta & { visibility: 'owner-only'; sealKey: string } {
+  return meta?.kind === 'meta' && meta.visibility === 'owner-only' && meta.sealKey !== undefined;
+}
+
+function sealedPayloadOf(plain: Omit<GroupMember, 'hlc'>): SealedPayload {
+  return { displayName: plain.displayName, recent: plain.recent, ...(plain.rsvp ? { rsvp: plain.rsvp } : {}), ...(plain.votes ? { votes: plain.votes } : {}) };
+}
+
 function memberKey(memberId: string): string {
   return `member:${memberId}`;
 }
@@ -198,13 +227,13 @@ function needsApproval(meta: GroupMeta): boolean {
 }
 
 /** Whether a member section counts: shown to others and counted against the limit. */
-function counts(meta: GroupMeta, key: string, rec: GroupMember): boolean {
+function counts(meta: GroupMeta, key: string, rec: Section): boolean {
   if (meta.removed?.includes(key)) return false;
   return !needsApproval(meta) || (rec.pub !== undefined && meta.admitted?.[key] === rec.pub);
 }
 
 function countedMembers(meta: GroupMeta, doc: GroupDoc): number {
-  return Object.entries(doc.records).filter(([k, r]) => r.kind === 'member' && !r.left && counts(meta, k, r)).length;
+  return Object.entries(doc.records).filter(([k, r]) => isSection(r) && !r.left && counts(meta, k, r)).length;
 }
 
 /**
@@ -328,6 +357,10 @@ export class GroupManager {
   private takeovers = new Map<string, string>();
   private rsvps = new Map<string, RsvpAnswer>();
   private votes = new Map<string, Record<string, RsvpAnswer>>();
+  /** Owner-only groups I organize: what each member's section held when last opened, by place in the file. Kept in memory only, so members' data never lands in the device's storage in the clear. */
+  private opened = new Map<string, Map<string, { hlc: string; to: string; data: SealedPayload | null }>>();
+  /** What my own section of an owner-only group held when I last sealed it. */
+  private sealedMine = new Map<string, { digest: string; hlc: string }>();
   private listeners = new Set<() => void>();
   private revision = 0;
   private inFlight: Promise<void> | null = null;
@@ -338,6 +371,8 @@ export class GroupManager {
     private readonly files: GroupFilePort,
     private readonly signer: GroupSigner,
     private readonly today: () => ISODate,
+    /** Needed to create or join an owner-only group. */
+    private readonly sealer?: GroupSealer,
   ) {}
 
   async load(): Promise<void> {
@@ -355,6 +390,10 @@ export class GroupManager {
         const raw = await this.store.get<unknown>(key);
         const parsed = z.record(z.string(), z.enum(RSVP_ANSWERS)).safeParse(raw);
         if (parsed.success) this.votes.set(key.slice(VOTES_PREFIX.length), parsed.data);
+      }
+      if (key.startsWith(SEALED_PREFIX)) {
+        const note = z.object({ digest: z.string(), hlc: z.string() }).safeParse(await this.store.get<unknown>(key));
+        if (note.success) this.sealedMine.set(key.slice(SEALED_PREFIX.length), note.data);
       }
       if (key.startsWith(TAKEOVER_PREFIX)) {
         const at = await this.store.get<unknown>(key);
@@ -391,7 +430,8 @@ export class GroupManager {
       const pending: GroupView['pending'] = [];
       let awaitingApproval = false;
       let removed = false;
-      for (const [key, rec] of Object.entries(cached.doc.records)) {
+      const shown = this.viewRecords(id, m, cached.doc, meta);
+      for (const [key, rec] of Object.entries(shown.records)) {
         if (meta.mode === 'schedule' || rec.kind !== 'member' || rec.left) continue;
         const memberId = key.slice('member:'.length);
         const isMe = memberId === m.memberId;
@@ -409,6 +449,7 @@ export class GroupManager {
         members.push({
           memberId,
           displayName: rec.displayName,
+          ...(shown.unreadable.has(key) ? { unreadable: true as const } : {}),
           isMe: memberId === m.memberId,
           ...(meta.track ? memberStats(meta.track, rec, today) : { lastDays: [], doneLast30: 0, streak: 0 }),
           ...(rec.rsvp ? { rsvp: rec.rsvp } : {}),
@@ -416,7 +457,7 @@ export class GroupManager {
         });
       }
       members.sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.displayName.localeCompare(b.displayName));
-      const heir = meta.successor ? cached.doc.records[meta.successor.key] : undefined;
+      const heir = meta.successor ? shown.records[meta.successor.key] : undefined;
       const successor =
         meta.successor && heir?.kind === 'member'
           ? {
@@ -426,9 +467,39 @@ export class GroupManager {
               accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, description: meta.description, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * The records as this device may show them. In an owner-only group a sealed section becomes a plain
+   * one for me (from my own progress) and, on the organizer's device, for each member whose section
+   * was opened; other members' sections are left out. A plain section has no place in such a file.
+   */
+  private viewRecords(id: string, m: Membership, doc: GroupDoc, meta: GroupMeta): { records: Record<string, GroupRecord>; unreadable: Set<string> } {
+    const unreadable = new Set<string>();
+    if (!isOwnerOnly(meta)) return { records: doc.records, unreadable };
+    const records: Record<string, GroupRecord> = {};
+    const opened = this.opened.get(id);
+    for (const [key, rec] of Object.entries(doc.records)) {
+      if (rec.kind === 'meta') records[key] = rec;
+      if (rec.kind !== 'sealedMember') continue;
+      let plain: SealedPayload | null;
+      if (key === memberKey(m.memberId)) {
+        const own = this.ownSection(this.repo.setting<string>('displayName', '') || 'Member', m.trackId, id, meta.meeting);
+        plain = sealedPayloadOf(own);
+      } else if (m.role === 'owner' && opened) {
+        plain = opened.get(key)?.data ?? null;
+      } else continue;
+      const base = { kind: 'member' as const, left: rec.left, ...(rec.takeOver ? { takeOver: rec.takeOver } : {}), pub: rec.pub, sig: rec.sig, hlc: rec.hlc };
+      if (plain) records[key] = { ...base, ...plain };
+      else {
+        records[key] = { ...base, displayName: '', recent: {} };
+        unreadable.add(key);
+      }
+    }
+    return { records, unreadable };
   }
 
   private planDiffers(groupId: string, m: Membership, meta: GroupMeta): boolean {
@@ -510,7 +581,7 @@ export class GroupManager {
     if (meta.mode !== 'progress') throw new Error('Only shared-progress groups have members to remove');
     const key = memberKey(memberId);
     if (memberId === m.memberId) throw new Error('Leave the group instead of removing yourself');
-    if (doc.records[key]?.kind !== 'member') throw new Error('Choose a member of this group');
+    if (!isSection(doc.records[key])) throw new Error('Choose a member of this group');
     const { [key]: _gone, ...admitted } = meta.admitted ?? {};
     const { admitted: _old, ...rest } = meta;
     await this.writeMeta(groupId, m, doc, {
@@ -569,6 +640,12 @@ export class GroupManager {
     this.emit();
   }
 
+  private async forgetSealed(groupId: string): Promise<void> {
+    this.opened.delete(groupId);
+    this.sealedMine.delete(groupId);
+    await this.store.delete(SEALED_PREFIX + groupId);
+  }
+
   private async forgetRsvp(groupId: string): Promise<void> {
     if (this.votes.delete(groupId)) await this.store.delete(VOTES_PREFIX + groupId);
     if (!this.rsvps.delete(groupId)) return;
@@ -592,12 +669,16 @@ export class GroupManager {
     access?: GroupAccess;
     /** The text of the email Drive sends to each listed account, given the new file's id and, for a signed group, the owner's key. */
     inviteMessage?: (fileId: string, ownerKey?: string) => string;
+    /** `owner-only`: members' names, days and answers are sealed so only this device can read them. Shared-progress groups only. */
+    visibility?: 'owner-only';
   }): Promise<string> {
     const track = this.repo.track(input.trackId);
     if (!track) throw new Error('Track not found');
     const mode = input.mode ?? 'progress';
+    if (input.visibility === 'owner-only' && mode !== 'progress') throw new Error('Only shared-progress groups can keep members\' data to the organizer');
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
+    const sealKey = input.visibility === 'owner-only' ? await this.requireSealer().publicKey(id) : undefined;
     const meta: GroupMeta = {
       kind: 'meta',
       id,
@@ -618,11 +699,14 @@ export class GroupManager {
       ownerKey = pub;
       // A limited group admits its members one by one, starting with the owner.
       const admitted = meta.maxMembers !== undefined ? { admitted: { [memberKey(memberId)]: pub } } : {};
-      records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, ...admitted, pub });
-      records[memberKey(memberId)] = await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, input.trackId, id, undefined), pub });
+      records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, ...admitted, ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub });
+      const own = this.ownSection(input.displayName, input.trackId, id, undefined);
+      records[memberKey(memberId)] = sealKey
+        ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
+        : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub });
     }
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
-    const doc = parseGroupDoc({ schemaVersion: followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base, records });
+    const doc = parseGroupDoc({ schemaVersion: sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
@@ -647,20 +731,27 @@ export class GroupManager {
     options?: string[];
     access?: GroupAccess;
     inviteMessage?: (fileId: string, ownerKey?: string) => string;
+    /** `owner-only`: members' answers are sealed so only this device can read them. */
+    visibility?: 'owner-only';
   }): Promise<string> {
     const name = input.name.trim();
     if (name.length < 1 || name.length > 80) throw new Error('A meeting name is 1 to 80 characters');
     const { options: times, ...single } = input;
-    const meeting = parseMeeting({ ...single, ...(times ? pollFields(times) : {}) });
+    const { visibility, ...forMeeting } = single;
+    const meeting = parseMeeting({ ...forMeeting, ...(times ? pollFields(times) : {}) });
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
     const pub = await this.signer.publicKey(memberId);
+    const sealKey = visibility === 'owner-only' ? await this.requireSealer().publicKey(id) : undefined;
     const meta: GroupMeta = { kind: 'meta', id, name, meeting, mode: 'progress', ...(input.access ? { access: input.access.kind } : {}), hlc: this.repo.clock.tick() };
+    const own = this.ownSection(input.displayName, undefined, id, undefined);
     const records: Record<string, GroupRecord> = {
-      meta: await this.signRecord(id, 'meta', memberId, { ...meta, pub }),
-      [memberKey(memberId)]: await this.signRecord(id, memberKey(memberId), memberId, { ...this.projection(input.displayName, undefined, id, undefined), pub }),
+      meta: await this.signRecord(id, 'meta', memberId, { ...meta, ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub }),
+      [memberKey(memberId)]: sealKey
+        ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
+        : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub }),
     };
-    const doc = parseGroupDoc({ schemaVersion: meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION, records });
+    const doc = parseGroupDoc({ schemaVersion: sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION, records });
     const file = await this.files.create(`Kavanu meeting - ${name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', left: false, ownerKey: pub });
     await this.setCache(id, { doc, version: file.version });
@@ -752,6 +843,7 @@ export class GroupManager {
       track: meta.track,
       meeting: meta.meeting,
       mode: meta.mode,
+      visibility: meta.visibility ?? 'members',
       ...(meta.pub ? { ownerKey: meta.pub } : {}),
       signed,
       memberCount,
@@ -772,6 +864,7 @@ export class GroupManager {
         throw err instanceof GroupKeyMismatchError ? new GroupKeyMismatchError('membership') : err;
       });
     }
+    if (info.visibility === 'owner-only') this.requireSealer();
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
     const trackId = info.track ? (input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id) : undefined;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
@@ -799,11 +892,18 @@ export class GroupManager {
     if (!m) return { withdrawn: true };
     const cached = this.cache.get(groupId);
     const mine = cached?.doc.records[memberKey(m.memberId)];
-    let withdrawn = !(cached && mine?.kind === 'member');
-    if (cached && mine?.kind === 'member') {
+    let withdrawn = !(cached && isSection(mine));
+    if (cached && isSection(mine)) {
       try {
+        const meta = cached.doc.records.meta;
+        const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true };
         const left = { ...mine, recent: {}, left: true, hlc: this.repo.clock.tick() };
-        const record = isSigned(cached.doc) ? await this.signRecord(groupId, memberKey(m.memberId), m.memberId, left) : left;
+        // A sealed section keeps nothing of mine once I leave: it is sealed again with only the fact that I left.
+        const record = isOwnerOnly(meta)
+          ? await this.sealedSection(groupId, memberKey(m.memberId), m.memberId, meta.sealKey, gone, await this.signer.publicKey(m.memberId))
+          : isSigned(cached.doc)
+            ? await this.signRecord(groupId, memberKey(m.memberId), m.memberId, left)
+            : left;
         await this.files.update(m.driveFileId, { ...cached.doc, records: { ...cached.doc.records, [memberKey(m.memberId)]: record } });
         withdrawn = true;
       } catch {
@@ -813,6 +913,7 @@ export class GroupManager {
     await this.repo.saveMembership(groupId, { ...m, left: true });
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
+    await this.forgetSealed(groupId);
     await this.forgetRsvp(groupId);
     this.emit();
     return { withdrawn };
@@ -824,6 +925,7 @@ export class GroupManager {
     if (m) await this.repo.saveMembership(groupId, { ...m, left: true });
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
+    await this.forgetSealed(groupId);
     await this.forgetRsvp(groupId);
     this.emit();
   }
@@ -865,7 +967,7 @@ export class GroupManager {
     const displayName = this.repo.setting<string>('displayName', '') || 'Member';
     let mine = this.projection(displayName, m.trackId, id, cachedMeeting(cached?.doc));
     const key = memberKey(m.memberId);
-    if (cached && !isSchedule(cached.doc) && cached.version === version && sameContent(cached.doc.records[key], mine) && (await this.ownsSection(cached.doc, m.memberId))) {
+    if (cached && !isSchedule(cached.doc) && cached.version === version && (await this.mineUpToDate(id, m, cached.doc, mine)) && (await this.ownsSection(cached.doc, m.memberId))) {
       if (cached.error) await this.setCache(id, { doc: cached.doc, version });
       return;
     }
@@ -918,11 +1020,18 @@ export class GroupManager {
     mine = this.projection(displayName, m.trackId, id, cachedMeeting(doc));
     const existing = doc.records[key];
     const pub = signed ? await this.ownKey(id, doc, version, m.memberId) : undefined;
-    if (!sameContent(existing, mine) || (signed && (existing?.kind === 'member' ? existing.pub : undefined) !== pub)) {
+    if (isOwnerOnly(meta)) {
+      if (pub === undefined) throw new Error('An owner-only group is always signed');
+      if (!(await this.mineUpToDate(id, m, doc, mine))) {
+        doc = { ...doc, records: { ...doc.records, [key]: await this.sealedSection(id, key, m.memberId, meta.sealKey, mine, pub) } };
+        mustPush = true;
+      }
+    } else if (!sameContent(existing, mine) || (signed && (existing?.kind === 'member' ? existing.pub : undefined) !== pub)) {
       const section = { ...mine, ...(pub ? { pub } : {}), hlc: this.repo.clock.tick() };
       doc = { ...doc, records: { ...doc.records, [key]: signed ? await this.signRecord(id, key, m.memberId, section) : section } };
       mustPush = true;
     }
+    await this.openSections(id, m, doc);
 
     let newVersion = version;
     if (mustPush) newVersion = (await this.files.update(m.driveFileId, { ...doc, records: { ...doc.records, ...keepInFile } })).version;
@@ -966,13 +1075,17 @@ export class GroupManager {
       const pinned = known?.records[key]?.pub ?? (key === 'meta' ? ownerKey : approvedKey);
       if (await this.trusted(groupId, key, rec, pinned)) records[key] = rec;
     }
+    // A section's shape follows the group's visibility, as its owner-signed group record says: nothing else has a place in the file.
+    const groupRecord = records.meta ?? known?.records.meta;
+    const ownerOnly = isOwnerOnly(groupRecord);
+    for (const [key, rec] of Object.entries(records)) if (ownerOnly ? rec.kind === 'member' : rec.kind === 'sealedMember') delete records[key];
     // A copy with no trustworthy group record is only fatal when we have no earlier copy to keep.
     if (records.meta?.kind !== 'meta' && known?.records.meta === undefined) throw new GroupVerificationError();
     return { ...doc, records };
   }
 
   private async trusted(groupId: string, key: string, rec: GroupRecord, pinned: string | undefined): Promise<boolean> {
-    const placedRight = key === 'meta' ? rec.kind === 'meta' : key.startsWith('member:') && rec.kind === 'member';
+    const placedRight = key === 'meta' ? rec.kind === 'meta' : key.startsWith('member:') && isSection(rec);
     if (!placedRight || rec.pub === undefined || rec.sig === undefined) return false;
     // A group record under a new key is accepted only with the pinned owner's signed handover to it.
     if (pinned !== undefined && pinned !== rec.pub && !(rec.kind === 'meta' && (await this.chainLeads(groupId, rec, pinned)))) return false;
@@ -1041,7 +1154,7 @@ export class GroupManager {
     if (!needsApproval(meta)) return;
     const key = memberKey(memberId);
     const rec = doc.records[key];
-    if (rec?.kind !== 'member' || rec.left || rec.pub === undefined) throw new Error('This member is not waiting to join');
+    if (!isSection(rec) || rec.left || rec.pub === undefined) throw new Error('This member is not waiting to join');
     if (meta.maxMembers !== undefined && countedMembers(meta, doc) >= meta.maxMembers) throw new GroupFullError();
     await this.writeMeta(groupId, m, doc, { ...meta, admitted: { ...meta.admitted, [key]: rec.pub } });
   }
@@ -1054,7 +1167,7 @@ export class GroupManager {
     const { m, doc, meta } = await this.owned(groupId);
     const key = memberKey(memberId);
     const rec = doc.records[key];
-    if (memberId === m.memberId || rec?.kind !== 'member' || rec.left || rec.pub === undefined || !counts(meta, key, rec)) throw new Error('Choose another member of this group');
+    if (memberId === m.memberId || !isSection(rec) || rec.left || rec.pub === undefined || !counts(meta, key, rec)) throw new Error('Choose another member of this group');
     if (owners(meta).length >= MAX_OWNERS) throw new Error('This group has changed hands too many times to hand over again');
     await this.writeMeta(groupId, m, doc, { ...meta, successor: { key, pub: rec.pub, at: this.repo.clock.tick() } });
   }
@@ -1098,14 +1211,16 @@ export class GroupManager {
     if (m.role === 'owner' && offer.link === undefined) {
       const section = doc.records[offer.key];
       // Only an acceptance of this very offer counts, not one left over from an earlier one.
-      if (section?.kind !== 'member' || section.takeOver !== offer.at || section.pub !== offer.pub) return null;
+      if (!isSection(section) || section.takeOver !== offer.at || section.pub !== offer.pub) return null;
       return { ...meta, successor: { ...offer, link: await this.signer.sign(m.memberId, chainMessage(groupId, index, offer.pub)) } };
     }
     if (offer.key === memberKey(m.memberId) && offer.pub === mine && offer.link !== undefined) {
       if (!(await this.signer.verify(meta.pub, chainMessage(groupId, index, offer.pub), offer.link))) return null;
       const { successor: _successor, ...rest } = meta;
       await this.forgetTakeover(groupId);
-      return { ...rest, pub: offer.pub, chain: [...chain, { pub: offer.pub, sig: offer.link }] };
+      // The members seal to whoever organizes: the new owner's own key replaces the old one, and members seal again on their next sync.
+      const sealKey = isOwnerOnly(meta) ? await this.requireSealer().publicKey(groupId) : undefined;
+      return { ...rest, ...(sealKey ? { sealKey } : {}), pub: offer.pub, chain: [...chain, { pub: offer.pub, sig: offer.link }] };
     }
     return null;
   }
@@ -1158,6 +1273,11 @@ export class GroupManager {
   }
 
   private projection(displayName: string, trackId: string | undefined, groupId: string, meeting: Meeting | undefined): Omit<GroupMember, 'hlc'> & { hlc: string } {
+    return { ...this.ownSection(displayName, trackId, groupId, meeting), hlc: this.repo.clock.tick() };
+  }
+
+  /** My section's content, derived from my private progress. */
+  private ownSection(displayName: string, trackId: string | undefined, groupId: string, meeting: Meeting | undefined): Omit<GroupMember, 'hlc'> {
     const recent: Record<string, true> = {};
     const today = this.today();
     // Votes for times that are no longer options are dead weight in a shared file.
@@ -1174,8 +1294,81 @@ export class GroupManager {
       ...(this.rsvps.has(groupId) ? { rsvp: this.rsvps.get(groupId) } : {}),
       ...(Object.keys(votes).length ? { votes } : {}),
       ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
-      hlc: this.repo.clock.tick(),
     };
+  }
+
+  private requireSealer(): GroupSealer {
+    if (!this.sealer) throw new Error('This device cannot seal data for the organizer of an owner-only group');
+    return this.sealer;
+  }
+
+  /**
+   * My section of an owner-only group: my data sealed to the organizer's key, signed with my key.
+   * `left`, `takeOver` and the signing key stay in the clear: the owner's checks need them.
+   */
+  private async sealedSection(groupId: string, key: string, memberId: string, sealKey: string, plain: Omit<GroupMember, 'hlc'>, pub: string): Promise<SealedGroupMember> {
+    const payload = canonicalJson(sealedPayloadOf(plain));
+    const sealed = await this.requireSealer().seal(sealKey, `${groupId}|${key}`, payload);
+    const section = await this.signRecord<SealedGroupMember>(groupId, key, memberId, {
+      kind: 'sealedMember',
+      sealed,
+      to: sealKey,
+      left: plain.left,
+      ...(plain.takeOver ? { takeOver: plain.takeOver } : {}),
+      pub,
+      hlc: this.repo.clock.tick(),
+    });
+    const note = { digest: canonicalJson([payload, plain.left, plain.takeOver ?? null]), hlc: section.hlc };
+    this.sealedMine.set(groupId, note);
+    await this.store.set(SEALED_PREFIX + groupId, note);
+    return section;
+  }
+
+  /** Whether my section in `doc` already holds `mine`, sealed to the group's current key and signed with this device's key. */
+  private async mineUpToDate(id: string, m: Membership, doc: GroupDoc, mine: Omit<GroupMember, 'hlc'>): Promise<boolean> {
+    const meta = doc.records.meta;
+    const existing = doc.records[memberKey(m.memberId)];
+    if (!isOwnerOnly(meta)) return sameContent(existing, mine);
+    // The organizer's device opens members' sections on every sync that reads the file, so it has none to show until then.
+    if (m.role === 'owner' && !this.opened.has(id)) return false;
+    const note = this.sealedMine.get(id);
+    const digest = canonicalJson([canonicalJson(sealedPayloadOf(mine)), mine.left, mine.takeOver ?? null]);
+    return (
+      existing?.kind === 'sealedMember' &&
+      existing.to === meta.sealKey &&
+      existing.pub === (await this.signer.existingPublicKey(m.memberId)) &&
+      note?.hlc === existing.hlc &&
+      note.digest === digest
+    );
+  }
+
+  /** The organizer's device: open every other member's section with the sealing key kept here. A section that will not open is shown as unreadable. */
+  private async openSections(id: string, m: Membership, doc: GroupDoc): Promise<void> {
+    const meta = doc.records.meta;
+    if (!isOwnerOnly(meta) || m.role !== 'owner' || !this.sealer) {
+      this.opened.delete(id);
+      return;
+    }
+    const before = this.opened.get(id);
+    const next = new Map<string, { hlc: string; to: string; data: SealedPayload | null }>();
+    for (const [key, rec] of Object.entries(doc.records)) {
+      if (rec.kind !== 'sealedMember' || key === memberKey(m.memberId)) continue;
+      const known = before?.get(key);
+      next.set(key, known && known.hlc === rec.hlc && known.to === rec.to ? known : { hlc: rec.hlc, to: rec.to, data: await this.openSection(id, key, rec, meta.sealKey) });
+    }
+    this.opened.set(id, next);
+  }
+
+  private async openSection(id: string, key: string, rec: SealedGroupMember, sealKey: string): Promise<SealedPayload | null> {
+    if (rec.to !== sealKey) return null;
+    try {
+      const text = await this.requireSealer().open(id, `${id}|${key}`, rec.sealed);
+      const parsed = sealedPayloadSchema.safeParse(JSON.parse(text));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      // Not openable with this device's key, or not what a member's app writes: shown as unreadable, never as a failed sync.
+      return null;
+    }
   }
 
   private async setCache(id: string, value: CachedGroup): Promise<void> {
