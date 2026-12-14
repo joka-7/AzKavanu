@@ -130,7 +130,7 @@ function TrackDetail({ track, today, calendar }: { track: StudyTrack; today: ISO
   );
 }
 
-const RECENT_DAYS = 28;
+const RECENT_DAYS = 30;
 
 /** One track in the overview: its streak, the last four weeks and how many days wait to be caught up. */
 function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate; onOpen: () => void }) {

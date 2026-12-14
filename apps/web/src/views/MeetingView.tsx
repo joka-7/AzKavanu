@@ -348,7 +348,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         {meeting.where &&
           (/^https?:\/\//.test(meeting.where) ? (
             <p>
-              <a className="btn" href={meeting.where} target="_blank" rel="noopener noreferrer">
+              <a className="btn primary" href={meeting.where} target="_blank" rel="noopener noreferrer">
                 {t.meetingJoinLink}
               </a>
             </p>
@@ -486,7 +486,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
                     </button>
                   ))}
                   {owner && (
-                    <button className="btn" disabled={busy} onClick={() => void run(async () => {
+                    <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
                       if (confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
                     })}>
                       {t.pollChoose}
