@@ -94,6 +94,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APP_NAME }}-${{ env.VERSION_NAME }}-apk
+          # The APK is also published as a release; this copy only helps while a run is being looked at.
+          retention-days: 1
           path: ${{ env.APP_NAME }}.apk
 
       - name: Publish the APK as a release
