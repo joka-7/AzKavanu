@@ -192,7 +192,8 @@ describe('GroupsView', () => {
   it.each([
     ['a number with the country code', '+972 50-123-4567', 'https://wa.me/972501234567?text=', 'sms:+972501234567?body='],
     ['no number', '', 'https://wa.me/?text=', null],
-    ['a number without the country code, which WhatsApp cannot open', '0501234567', 'https://wa.me/?text=', null],
+    ['an Israeli number without the country code', '050-123-4567', 'https://wa.me/972501234567?text=', 'sms:+972501234567?body='],
+    ['a number too short to be real', '050123', 'https://wa.me/?text=', null],
   ])('sends the invitation to the phone number typed in: %s', async (_name, typed, whatsappStart, smsStart) => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -200,7 +201,7 @@ describe('GroupsView', () => {
 
     await show(dana, files);
     fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number (optional)' }), { target: { value: typed } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person (optional)' }), { target: { value: typed } });
 
     expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain(whatsappStart);
     const sms = screen.queryByRole('link', { name: 'Text message' })?.getAttribute('href') ?? null;
@@ -216,12 +217,12 @@ describe('GroupsView', () => {
     const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
     toggle();
     fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Hi Eli' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number (optional)' }), { target: { value: '+972501234567' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person (optional)' }), { target: { value: '+972501234567' } });
     toggle();
     toggle();
 
     expect(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' })).toHaveProperty('value', '');
-    expect(screen.getByRole('textbox', { name: 'Phone number (optional)' })).toHaveProperty('value', '');
+    expect(screen.getByRole('textbox', { name: 'Send to one person (optional)' })).toHaveProperty('value', '');
   });
 
   it('shows a shared-progress group its week: days studied per member, the total, and a way to share it', async () => {

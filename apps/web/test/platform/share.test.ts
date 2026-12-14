@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { whatsappGroupLink } from '../../src/platform/share';
+import { parseInvitePhone, whatsappGroupLink } from '../../src/platform/share';
 
 describe('whatsappGroupLink', () => {
   it.each([
@@ -14,5 +14,20 @@ describe('whatsappGroupLink', () => {
     { name: 'a link with a user-info trick', text: 'https://chat.whatsapp.com@evil.example/ABCdef123456789012', expected: null },
   ])('finds $name', ({ text, expected }) => {
     expect(whatsappGroupLink(text)).toBe(expected);
+  });
+});
+
+describe('parseInvitePhone', () => {
+  it.each([
+    { name: 'an international number', typed: '+972 50-123-4567', expected: { sms: '+972501234567', whatsapp: '972501234567' } },
+    { name: 'an Israeli local number', typed: '050-123-4567', expected: { sms: '+972501234567', whatsapp: '972501234567' } },
+    { name: 'a number from abroad with 00', typed: '0044 20 7946 0958', expected: { sms: '+442079460958', whatsapp: '442079460958' } },
+    { name: 'a number from abroad with plus', typed: '+1 (212) 555-0100', expected: { sms: '+12125550100', whatsapp: '12125550100' } },
+    { name: 'an empty field', typed: '', expected: null },
+    { name: 'too few digits', typed: '050123', expected: null },
+    { name: 'letters', typed: '+972abc', expected: null },
+    { name: 'no leading zero or plus', typed: '501234567', expected: null },
+  ])('reads $name', ({ typed, expected }) => {
+    expect(parseInvitePhone(typed)).toEqual(expected);
   });
 });
