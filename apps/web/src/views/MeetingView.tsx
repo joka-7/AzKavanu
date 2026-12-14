@@ -58,6 +58,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
   const [emailsText, setEmailsText] = useState('');
   const [inviteNote, setInviteNote] = useState('');
+  const [ownerOnly, setOwnerOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +85,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         durationMinutes: Math.floor(Number(length)),
         where,
         note,
+        ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
         access: access === 'link' ? { kind: 'link' } : { kind: 'accounts', emails },
         inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
       });
@@ -204,7 +206,15 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
           </>
         )}
       </fieldset>
-      <p className="muted small">{t.meetingPrivacy}</p>
+      <label className="choice-row">
+        <input type="checkbox" checked={ownerOnly} onChange={(e) => setOwnerOnly(e.target.checked)} />
+        <span>
+          <strong>{t.meetingOwnerOnly}</strong>
+          <br />
+          <span className="muted small">{t.meetingOwnerOnlyHelp}</span>
+        </span>
+      </label>
+      <p className="muted small">{ownerOnly ? t.privateAccessNote : t.meetingPrivacy}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
@@ -296,6 +306,8 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     timeZoneName: 'short',
   }).format(new Date(meetingStart(meeting)));
   const polling = meeting.options !== undefined && meeting.chosen === undefined;
+  // Members of an owner-only meeting answer blind: only the organizer's device can read the answers.
+  const blind = group.visibility === 'owner-only' && group.role !== 'owner';
   const count = (answer: RsvpAnswer) => group.members.filter((m) => m.rsvp === answer).length;
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
   const spec = calendarSpec(group);
@@ -377,7 +389,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         </div>
       </div>
 
-      <p className="muted small">{t.rsvpCounts(count('yes'), count('no'), count('maybe'))}</p>
+      {blind ? <p className="muted small">{t.privateBlindNote}</p> : <p className="muted small">{t.rsvpCounts(count('yes'), count('no'), count('maybe'))}</p>}
       <ul className="access-list">
         {group.members.map((m) => (
           <li key={m.memberId}>
@@ -437,6 +449,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
   const { meeting } = group;
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
   const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone, timeZoneName: 'short' });
+  const blind = group.visibility === 'owner-only' && group.role !== 'owner';
   const mine = group.members.find((m) => m.isMe)?.votes ?? {};
   const voted = group.members.filter((m) => Object.keys(m.votes ?? {}).length > 0).length;
   return (
@@ -450,7 +463,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
             <li key={o.id}>
               <div role="group" aria-label={label}>
                 <p>{label}</p>
-                <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>
+                {!blind && <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>}
                 <div className="actions tight">
                   {RSVP_ANSWERS.map((a) => (
                     <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => void run(() => groups.setVote(group.id, o.id, a))}>
@@ -470,7 +483,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
           );
         })}
       </ul>
-      <p className="muted small">{t.pollVoted(voted, group.members.length)}</p>
+      <p className="muted small">{blind ? t.privateBlindNote : t.pollVoted(voted, group.members.length)}</p>
     </div>
   );
 }

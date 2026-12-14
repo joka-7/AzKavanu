@@ -17,6 +17,7 @@ export * from './dedupe';
 export * from './sync';
 export * from './memory';
 export * from './signing';
+export * from './sealing';
 export * from './groups';
 export * from './meeting';
 export * from './meetingLink';

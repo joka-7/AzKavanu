@@ -2,6 +2,7 @@ import {
   GroupManager,
   Repository,
   SyncEngine,
+  WebCryptoSealer,
   WebCryptoSigner,
   defaultsForLanguage,
   planReminders,
@@ -57,7 +58,7 @@ export function googleRemote(repo: Repository, store: LocalStorePort, auth: Acce
     auth,
     drive: new GoogleDrive(token),
     groupFiles,
-    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store), () => toISODate(new Date())),
+    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()), new WebCryptoSealer(store)),
   };
 }
 

@@ -1,6 +1,6 @@
 # Design: a group mode where only the organizer sees members' data
 
-Status: **proposal, nothing built.** For a decision before any code. Written for study groups
+Status: **built** (see `docs/LLD.md`, "Owner-only groups"), with two differences from the proposal below: the file version is 9, because 8 was taken, and a sealed section is its own record kind `sealedMember` rather than optional fields on `member`. Written for study groups
 and meetings together, because both keep per-member data in the same signed section
 (`GroupMember` in `packages/core/src/model.ts`: `recent` for study days, `rsvp` and `votes` for
 meetings).

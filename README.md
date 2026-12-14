@@ -535,6 +535,7 @@ AzKavanu/
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
+│       │   ├── sealing.ts
 │       │   ├── signing.ts
 │       │   ├── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
 │       │   └── weekly.ts
@@ -549,6 +550,7 @@ AzKavanu/
 │       │   ├── meetings.test.ts
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
+│       │   ├── sealing.test.ts
 │       │   ├── signing.test.ts
 │       │   ├── sync.test.ts
 │       │   └── weekly.test.ts

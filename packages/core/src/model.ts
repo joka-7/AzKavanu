@@ -30,6 +30,8 @@ export const MEETING_GROUP_SCHEMA_VERSION = 6;
 export const MEETING_POLL_SCHEMA_VERSION = 7;
 /** 8 is a group whose plan follows a text in `LISTED_TEXTS`; an older app cannot read that curriculum, so it must refuse the file. */
 export const TEXT_GROUP_SCHEMA_VERSION = 8;
+/** 9 is a group whose members' data is sealed to the organizer (`meta.visibility: 'owner-only'`); an older app would show nothing useful and must refuse it. */
+export const PRIVATE_GROUP_SCHEMA_VERSION = 9;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -238,6 +240,22 @@ export const trackTemplateSchema = z.object({
 });
 export type TrackTemplate = z.infer<typeof trackTemplateSchema>;
 
+const sealedBlobSchema = z.object({
+  epk: z.string().max(100),
+  iv: z.string().max(40),
+  ct: z.string().max(4000),
+});
+
+const memberDataShape = {
+  displayName: z.string().min(1).max(60),
+  /** Dates (within a bounded recent window) on which the member completed the group's track. */
+  recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
+  /** A meeting group: this member's answer, signed with the rest of their section. */
+  rsvp: z.enum(RSVP_ANSWERS).optional(),
+  /** A meeting with candidate times: this member's answer per option id, signed with the rest of their section. */
+  votes: z.record(z.string().max(40), z.enum(RSVP_ANSWERS)).refine((v) => Object.keys(v).length <= MAX_MEETING_OPTIONS).optional(),
+};
+
 export const groupRecordSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('meta'),
@@ -249,6 +267,10 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     /** What the group studies; absent in a meeting group, which has `meeting` instead. */
     track: trackTemplateSchema.optional(),
     meeting: meetingSchema.optional(),
+    /** `owner-only`: members' data is sealed to the organizer's `sealKey`; absent means members' sections are plain. */
+    visibility: z.literal('owner-only').optional(),
+    /** Owner-only groups: the organizer's public sealing key, set by a record signed by the owner's key. */
+    sealKey: publicKey.optional(),
     /** `schedule`: the file holds only the plan and members keep their progress to themselves. */
     mode: z.enum(['schedule', 'progress']).default('progress'),
     /** Schedule-only groups: who the owner let open the file at creation. Absent when it was not recorded. */
@@ -274,14 +296,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('member'),
-    displayName: z.string().min(1).max(60),
-    /** Dates (within a bounded recent window) on which the member completed the group's track. */
-    recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
+    ...memberDataShape,
     left: z.boolean(),
-    /** A meeting group: this member's answer, signed with the rest of their section. */
-    rsvp: z.enum(RSVP_ANSWERS).optional(),
-    /** A meeting with candidate times: this member's answer per option id, signed with the rest of their section. */
-    votes: z.record(z.string().max(40), z.enum(RSVP_ANSWERS)).refine((v) => Object.keys(v).length <= MAX_MEETING_OPTIONS).optional(),
     /** This member accepts the owner's offer of the group made at this stamp (`successor.at`). */
     takeOver: hlc.optional(),
     /** Signed groups: the member's public key and the signature over this record. */
@@ -289,11 +305,27 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     sig: signature.optional(),
     hlc,
   }),
+  z.object({
+    kind: z.literal('sealedMember'),
+    /** The member's name, progress and answers, readable only with the organizer's sealing key. */
+    sealed: sealedBlobSchema,
+    /** The sealing key (`meta.sealKey`) this blob was sealed to; a section sealed to an earlier owner's key is sealed again. */
+    to: publicKey,
+    left: z.boolean(),
+    takeOver: hlc.optional(),
+    pub: publicKey,
+    sig: signature.optional(),
+    hlc,
+  }),
 ]);
+/** What a member seals to the organizer: the plain fields of a member section. */
+export const sealedPayloadSchema = z.object(memberDataShape);
+export type SealedPayload = z.infer<typeof sealedPayloadSchema>;
 export type GroupRecord = z.infer<typeof groupRecordSchema>;
 export type GroupMeta = Extract<GroupRecord, { kind: 'meta' }>;
 export type GroupMode = GroupMeta['mode'];
 export type GroupMember = Extract<GroupRecord, { kind: 'member' }>;
+export type SealedGroupMember = Extract<GroupRecord, { kind: 'sealedMember' }>;
 
 const groupDocSchema = z.object({
   schemaVersion: z.number().int().min(1),
@@ -309,12 +341,17 @@ const groupDocSchema = z.object({
   if (new Set(options.map((o) => o.id)).size !== options.length) return false;
   if (meeting.chosen === undefined) return true;
   return options.find((o) => o.id === meeting.chosen)?.startsAt === meeting.startsAt;
-}, 'A meeting\'s chosen time is one of its options, and is its start');
+}, 'A meeting\'s chosen time is one of its options, and is its start').refine(({ schemaVersion, records }) => {
+  const meta = records.meta;
+  if (meta?.kind !== 'meta') return true;
+  const ownerOnly = meta.visibility === 'owner-only';
+  return (meta.sealKey !== undefined) === ownerOnly && (!ownerOnly || schemaVersion >= PRIVATE_GROUP_SCHEMA_VERSION);
+}, 'An owner-only group has a sealing key and is written at the version that allows it');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > TEXT_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, TEXT_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > PRIVATE_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, PRIVATE_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
