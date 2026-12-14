@@ -108,7 +108,9 @@
         so members answer without seeing the others'. If the organizer loses their device, the encrypted
         data cannot be recovered, and when a group changes hands members encrypt again to the new organizer
         from their next sync. There is no forward secrecy: anyone who later obtained the organizer's private
-        key could read copies of the file saved earlier.
+        key could read copies of the file saved earlier. When a group changes hands, the former organizer's
+        device deletes its key, so it can no longer read what was sealed to it, including older revisions of
+        the file in Google Drive.
       </p>
       <p>
         Groups made since entries were signed work like this: each member's device makes a signing key
@@ -263,7 +265,7 @@
           תשובות לפגישה מוצפנות באותו אופן, כך שחברים עונים בלי לראות את התשובות של האחרים. אם המארגן
           מאבד את המכשיר שלו, אי אפשר לשחזר את הנתונים המוצפנים, וכשהקבוצה עוברת לאדם אחר החברים מצפינים
           מחדש למארגן החדש בסנכרון הבא שלהם. אין סודיות קדימה: מי שיקבל בהמשך את המפתח הפרטי של המארגן
-          יוכל לקרוא עותקים של הקובץ שנשמרו קודם.
+          יוכל לקרוא עותקים של הקובץ שנשמרו קודם. כשהקבוצה עוברת לאדם אחר, המכשיר של המארגן הקודם מוחק את המפתח שלו, ולכן הוא כבר לא יכול לקרוא את מה שהוצפן אליו, גם לא בגרסאות ישנות של הקובץ ב־Google Drive.
         </p>
         <p>
           בקבוצות שנוצרו מאז שהרישומים נחתמים זה עובד כך: המכשיר של כל חבר יוצר מפתח חתימה ושומר את

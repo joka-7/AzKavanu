@@ -2,6 +2,7 @@ import {
   GroupFileChangedError,
   GroupFullError,
   GroupInvitationRequiredError,
+  GroupStaleError,
   GroupKeyMismatchError,
   GroupUpgradedError,
   GroupVerificationError,
@@ -34,6 +35,7 @@ export function describeError(err: unknown, t: T): string {
   if (err instanceof GroupFileChangedError) return t.errFileChanged;
   if (err instanceof NotAGroupFileError) return t.errNotGroup;
   if (err instanceof GroupInvitationRequiredError) return t.errInvitationRequired;
+  if (err instanceof GroupStaleError) return t.errStaleGroup;
   if (err instanceof GroupKeyMismatchError) return t.errKeyMismatch;
   if (err instanceof GroupVerificationError) return t.errVerification;
   if (err instanceof GroupUpgradedError) return t.errGroupUpgraded;

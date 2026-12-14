@@ -275,7 +275,10 @@ from any other, so a member cannot plant one.
 owner, is reported as `unreadable` and never blocks a sync. `groups()` builds each view from `viewRecords`:
 a member sees only their own section and `memberCount`; the organizer sees every opened one. After a
 handover the new owner writes their own `sealKey` and members seal again on their next sync. Losing the
-organizer's device loses the data it held.
+organizer's device loses the data it held. A device that stops being the organizer (`repin`) or leaves deletes its
+sealing key (`GroupSealer.forget`). `peek` refuses an owner-only file that holds a section sealed to a
+key other than the group record's after the record's own stamp (`isRolledBack`, `GroupStaleError`): the record was put
+back to before a handover, and new members would seal to the former organizer.
 
 ### Signed entries (`signing.ts`, `groups.ts`)
 
