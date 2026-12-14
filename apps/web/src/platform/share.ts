@@ -41,3 +41,13 @@ export async function shareText({ title, text }: SharePayload): Promise<void> {
     if (!isDismissal(err)) throw err;
   }
 }
+
+const WHATSAPP_GROUP = /https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}(?![A-Za-z0-9])/;
+
+/**
+ * The first WhatsApp group invite link in `text`, or null. Only that exact host over https counts, so
+ * text written by someone else cannot pass another address off as a WhatsApp group.
+ */
+export function whatsappGroupLink(text: string): string | null {
+  return WHATSAPP_GROUP.exec(text)?.[0] ?? null;
+}

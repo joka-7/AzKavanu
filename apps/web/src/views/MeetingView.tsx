@@ -5,6 +5,7 @@ import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
+import { whatsappGroupLink } from '../platform/share';
 
 /** A meeting group, which has a meeting and no study track behind it. */
 export type MeetingGroup = GroupView & { meeting: Meeting };
@@ -182,6 +183,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.meetingNote}</span>
         <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      <p className="muted small">{t.meetingNoteHint}</p>
       <fieldset className="field">
         <legend>{t.joinWho}</legend>
         <div className="choice-rows">
@@ -271,6 +273,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <span>{t.meetingNote}</span>
         <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      <p className="muted small">{t.meetingNoteHint}</p>
       <div className="actions tight">
         <button type="submit" className="btn primary" disabled={busy}>
           {t.save}
@@ -295,6 +298,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const { meeting } = group;
   const mine = group.members.find((m) => m.isMe)?.rsvp;
   const link = inviteLink(group.driveFileId, group.ownerKey);
+  const chatLink = whatsappGroupLink(`${meeting.note ?? ''} ${meeting.where ?? ''}`);
   const when = new Intl.DateTimeFormat(intlFor(locale), {
     weekday: 'long',
     day: 'numeric',
@@ -353,6 +357,13 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </p>
         )}
         {meeting.note && <p>{meeting.note}</p>}
+        {chatLink && (
+          <p>
+            <a className="session-link" href={chatLink} target="_blank" rel="noopener noreferrer">
+              {t.meetingJoinWhatsapp}
+            </a>
+          </p>
+        )}
         {owner && !editing && (
           <button className="session-link" onClick={() => setEditing(true)}>
             {t.edit}
@@ -415,6 +426,11 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
               {t.meetingGoogleCalendar}
             </a>
           </>
+        )}
+        {owner && (
+          <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link))}`} target="_blank" rel="noopener noreferrer">
+            {t.shareWhatsapp}
+          </a>
         )}
         {owner && (
           <button

@@ -170,3 +170,30 @@ describe('parseDoc and the tracks document version', () => {
     else expect(() => parseDoc(name, doc(version))).toThrow(SchemaTooNewError);
   });
 });
+
+describe('Repository.seedSetting', () => {
+  it('sets a default only where nothing is stored, and keeps what is', async () => {
+    const r = await repo('a');
+    await r.seedSetting('locale', 'en');
+    expect(r.setting('locale', 'he')).toBe('en');
+    await r.setSetting('locale', 'fr');
+    await r.seedSetting('locale', 'en');
+    expect(r.setting('locale', 'he')).toBe('fr');
+  });
+
+  it.each([
+    { name: 'a device that chose first', chooseFirst: true },
+    { name: 'a device that chose after the other device seeded', chooseFirst: false },
+  ])('loses to a language chosen on another device, whichever synced first: $name', async ({ chooseFirst }) => {
+    const chosen = await repo('a');
+    const fresh = await repo('b');
+    if (chooseFirst) await chosen.setSetting('locale', 'he');
+    await fresh.seedSetting('locale', 'en');
+    if (!chooseFirst) await chosen.setSetting('locale', 'he');
+
+    await fresh.importAll(JSON.parse(JSON.stringify(chosen.exportAll())));
+    await chosen.importAll(JSON.parse(JSON.stringify(fresh.exportAll())));
+
+    expect([chosen.setting('locale', 'en'), fresh.setting('locale', 'en')]).toEqual(['he', 'he']);
+  });
+});

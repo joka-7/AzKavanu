@@ -316,6 +316,32 @@ describe('GroupsView meetings', () => {
   afterEach(cleanup);
   const meeting = { name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, where: 'Beit Midrash', note: 'Bring Bava Metzia' };
 
+  it('shows a join button for a WhatsApp group link in the note, and lets the owner open WhatsApp with the invitation', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting({ ...meeting, note: 'Chat: https://chat.whatsapp.com/ABCdef123456789012' });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+
+    await show(dana, undefined, 'meet');
+    expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
+    const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(share.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(decodeURIComponent(share)).toContain('Study evening');
+    cleanup();
+
+    await show(eli, undefined, 'meet');
+    expect(screen.getByRole('link', { name: 'Join the WhatsApp group' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
+  });
+
+  it('shows no join button when the note holds no WhatsApp group link', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting({ ...meeting, note: 'Chat: https://example.com/ABCdef123456789012' });
+    await show(dana, undefined, 'meet');
+    expect(screen.queryByRole('link', { name: 'Join the WhatsApp group' })).toBeNull();
+  });
+
   it('shows a meeting under Meet with its place and note, and records the answer the member taps', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(meeting);
@@ -578,5 +604,57 @@ describe('GroupsView owner-only groups', () => {
     expect(screen.queryByText('Dana')).toBeNull();
     expect(screen.getByText('2 member(s)')).toBeTruthy();
     expect(screen.getByText('Only the organizer sees the members. You see only yourself.')).toBeTruthy();
+  });
+});
+
+describe('GroupsView making the group\'s track', () => {
+  afterEach(cleanup);
+  const submitForm = () => act(async () => void fireEvent.submit(document.querySelector('form') as HTMLFormElement));
+  const makePsalms = async () => {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'What do you want to study?' }), { target: { value: 'psalms' } });
+    fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
+    await submitForm();
+  };
+
+  it('returns to the group form with the new track chosen and what was typed kept', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.repo.saveTrack(daf);
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Evening Psalms' } });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Track to study together' }), { target: { value: '__new__' } });
+    await settle();
+    await makePsalms();
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Group name' }).value).toBe('Evening Psalms');
+    const chosen = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Track to study together' });
+    expect(chosen.selectedOptions[0]?.textContent).toBe('Psalms');
+    expect(dana.repo.tracks().map((x) => x.title).sort()).toEqual(['Daf Yomi', 'Psalms']);
+  });
+
+  it('returns to the group form unchanged when the new track is cancelled', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.repo.saveTrack(daf);
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Evening' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Track to study together' }), { target: { value: '__new__' } });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Group name' }).value).toBe('Evening');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Track to study together' }).selectedOptions[0]?.textContent).toBe('Daf Yomi');
+  });
+
+  it('offers to make the first track instead of a dead end when there are none', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New track…' }));
+    await settle();
+    await makePsalms();
+
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Track to study together' }).selectedOptions[0]?.textContent).toBe('Psalms');
   });
 });
