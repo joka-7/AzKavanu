@@ -733,13 +733,16 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </span>
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
-        {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
-        {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
-        {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
         {owner && group.sealKeyLost && <p className="error" role="alert">{t.privateKeyLost}</p>}
         {owner && !group.sealKeyLost && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
-        {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
+        <details className="about">
+          <summary>{t.groupAbout}</summary>
+          {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
+          {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
+          {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
+          {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
+        </details>
         {group.description && <p>{group.description}</p>}
         {owner && noteDraft === null && (
           <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>
@@ -885,16 +888,16 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             ))}
             <li>{t.weekTogether(t.weekDays(week.totalDoneDays))}</li>
           </ul>
-          <div className="session-links">
+          <div className="actions">
             {canShare && (
-              <button className="session-link" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
+              <button className="btn" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
                 {t.weekShare}
               </button>
             )}
-            <a className="session-link" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
               {t.weekShareWhatsapp}
             </a>
-            <a className="session-link" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
+            <a className="btn" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
               {t.weekShareEmail}
             </a>
           </div>
@@ -952,28 +955,28 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             </>
           )}
           <h3 className="section-label">{t.sendLink}</h3>
-          <div className="session-links">
+          <div className="actions">
             {canShare && (
               <button
-                className="session-link"
+                className="btn"
                 onClick={() => void run(() => shareText({ title: group.name, text: inviteText }))}
               >
                 {t.shareOtherApps}
               </button>
             )}
-            <a className="session-link" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
               {t.shareWhatsapp}
             </a>
             {phone && (
-              <a className="session-link" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
+              <a className="btn" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
                 {t.linkSms}
               </a>
             )}
-            <a className="session-link" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
+            <a className="btn" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
               {t.linkEmail}
             </a>
             <button
-              className="session-link"
+              className="btn"
               onClick={() =>
                 void run(async () => {
                   await navigator.clipboard.writeText(link);
@@ -990,18 +993,18 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       {owner && moreOpen && (
         <div className="invite-panel">
           {group.signed && others.length > 0 && !group.successor && (
-            <button className="session-link" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
+            <button className="btn" aria-expanded={handOverOpen} onClick={() => setHandOverOpen(!handOverOpen)}>
               {t.handOver}
             </button>
           )}
           <p className="muted small">{t.restoreHint}</p>
-          <button className="session-link" disabled={busy} onClick={() => void restore(restoreFailed ? 'recreate' : 'overwrite')}>
+          <button className="btn" disabled={busy} onClick={() => void restore(restoreFailed ? 'recreate' : 'overwrite')}>
             {restoreFailed ? t.recreateFile : t.restoreFile}
           </button>
-          <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
+          <button className="btn danger" disabled={busy} onClick={() => void leave()}>
             {t.leaveGroup}
           </button>
-          <button className="session-link danger" disabled={busy} onClick={() => void remove()}>
+          <button className="btn danger" disabled={busy} onClick={() => void remove()}>
             {t.deleteGroup}
           </button>
         </div>
@@ -1088,18 +1091,18 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
 
       <div className="group-actions">
         {owner && (
-          <button className="session-link" aria-expanded={inviteOpen} onClick={toggleInvite}>
+          <button className="btn primary" aria-expanded={inviteOpen} onClick={toggleInvite}>
             {t.invitePeople}
           </button>
         )}
         {myTrack && (
-          <button className="session-link" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+          <button className="btn" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
             {t.addToCalendarBtn}
           </button>
         )}
         {owner && (
           <button
-            className="session-link"
+            className="btn"
             aria-expanded={settingsOpen}
             onClick={() => {
               setSettingsOpen(!settingsOpen);
@@ -1112,7 +1115,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         )}
         {owner ? (
           <button
-            className="session-link"
+            className="btn"
             aria-expanded={moreOpen}
             onClick={() => {
               setMoreOpen(!moreOpen);
@@ -1122,7 +1125,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             {t.groupMore}
           </button>
         ) : (
-          <button className="session-link danger" disabled={busy} onClick={() => void leave()}>
+          <button className="btn danger" disabled={busy} onClick={() => void leave()}>
             {t.leaveGroup}
           </button>
         )}
