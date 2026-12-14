@@ -273,12 +273,19 @@ function toInput(d: Draft): TrackInput {
   };
 }
 
-export function TracksView() {
+interface TracksViewProps {
+  /** Opened from a group form to make one track: start at the chooser, and hand the new track back instead of staying here. */
+  startNew?: boolean;
+  onSaved?: (trackId: string) => void;
+  onCancel?: () => void;
+}
+
+export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewProps = {}) {
   const repo = useRepo();
   const groups = useGroups();
   const { locale, t, cycles } = useLocale();
   const tracks = repo.tracks();
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(startNew);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
   const [groupIndex, setGroupIndex] = useState(0);
@@ -356,9 +363,10 @@ export function TracksView() {
       if (finishPace(draft) === null) return setError(t.errPace);
       const input = toInput(draft);
       if (!input.title) return setError(t.errTitleRequired);
-      await repo.saveTrack(input);
+      const saved = await repo.saveTrack(input);
       setDraft(null);
       setError(null);
+      onSaved?.(saved.id);
     } catch (err) {
       // A form value the track schema refuses; the raw validation text means nothing to the reader.
       setError(isInvalidDataError(err) ? t.errTrackInvalid : describeError(err, t));
@@ -381,6 +389,7 @@ export function TracksView() {
       setPicking(false);
       setCategory(null);
       setQuery('');
+      onCancel?.();
     };
     const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (
@@ -897,7 +906,7 @@ export function TracksView() {
           <button type="submit" className="btn primary">
             {t.save}
           </button>
-          <button type="button" className="btn" onClick={() => setDraft(null)}>
+          <button type="button" className="btn" onClick={() => { setDraft(null); onCancel?.(); }}>
             {t.cancel}
           </button>
           {draft.id && (

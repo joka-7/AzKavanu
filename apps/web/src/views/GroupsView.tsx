@@ -1,5 +1,5 @@
 import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type TrackTemplate } from '@kavanu/core';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
@@ -10,6 +10,9 @@ import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
 import { canShare, parseInvitePhone, shareText } from '../platform/share';
 import { EventPanel } from './EventPanel';
+
+const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
+const NEW_TRACK = '__new__';
 import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
@@ -189,6 +192,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [name, setName] = useState('');
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
   const [trackId, setTrackId] = useState(tracks[0]?.id ?? '');
+  /** The track screen is open to make the group's track; this form keeps what was typed and comes back when it ends. */
+  const [makingTrack, setMakingTrack] = useState(false);
   const [description, setDescription] = useState('');
   const [maxMembers, setMaxMembers] = useState('');
   const [mode, setMode] = useState<GroupMode>('schedule');
@@ -207,10 +212,28 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (makingTrack) {
+    return (
+      <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
+        <TracksView
+          startNew
+          onSaved={(id) => {
+            setTrackId(id);
+            setMakingTrack(false);
+          }}
+          onCancel={() => setMakingTrack(false)}
+        />
+      </Suspense>
+    );
+  }
+
   if (tracks.length === 0) {
     return (
       <section className="card">
         <p>{t.groupNeedsTrack}</p>
+        <button className="btn primary" onClick={() => setMakingTrack(true)}>
+          {t.groupNewTrack}
+        </button>
         <button className="btn" onClick={() => onDone()}>
           {t.cancel}
         </button>
@@ -285,12 +308,13 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       )}
       <label className="field">
         <span>{t.groupTrack}</span>
-        <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
+        <select value={trackId} onChange={(e) => (e.target.value === NEW_TRACK ? setMakingTrack(true) : setTrackId(e.target.value))}>
           {tracks.map((tr) => (
             <option key={tr.id} value={tr.id}>
               {tr.title}
             </option>
           ))}
+          <option value={NEW_TRACK}>{t.groupNewTrack}</option>
         </select>
       </label>
       <label className="field">

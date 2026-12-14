@@ -233,6 +233,7 @@ export const fr: Strings = {
   yourName: 'Votre nom dans le groupe',
   groupTrack: 'Parcours à étudier ensemble',
   groupNeedsTrack: 'Créez d’abord un parcours d’étude : un groupe partage un seul parcours.',
+  groupNewTrack: 'Nouveau parcours…',
   create: 'Créer',
   inviteEmail: 'E-mail du compte Google',
   inviteSent: (email) => `Invitation envoyée à ${email}.`,
