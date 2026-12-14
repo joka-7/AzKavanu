@@ -280,6 +280,23 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         <path d="M5 12.5l4.5 4.5L19 7.5" />
                       </svg>
                     </button>
+                    <button
+                      className="more-btn"
+                      aria-label={`${t.moreActions}: ${track.title}`}
+                      aria-expanded={moreFor === track.id}
+                      aria-controls={`more-${track.id}`}
+                      onClick={() => {
+                        setMessage(null);
+                        if (moreFor === track.id) setPanel(null);
+                        setMoreFor(moreFor === track.id ? null : track.id);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="1.8" />
+                        <circle cx="12" cy="12" r="1.8" />
+                        <circle cx="19" cy="12" r="1.8" />
+                      </svg>
+                    </button>
                   </div>
 
                   <div className="session-links">
@@ -304,23 +321,6 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       </button>
                     )}
                     {completedText && <span className="session-meta">{t.completedAt(completedText)}</span>}
-                    <button
-                      className="more-btn"
-                      aria-label={`${t.moreActions}: ${track.title}`}
-                      aria-expanded={moreFor === track.id}
-                      aria-controls={`more-${track.id}`}
-                      onClick={() => {
-                        setMessage(null);
-                        if (moreFor === track.id) setPanel(null);
-                        setMoreFor(moreFor === track.id ? null : track.id);
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-                        <circle cx="5" cy="12" r="1.8" />
-                        <circle cx="12" cy="12" r="1.8" />
-                        <circle cx="19" cy="12" r="1.8" />
-                      </svg>
-                    </button>
                   </div>
 
                   {moreFor === track.id && (
