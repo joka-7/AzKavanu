@@ -955,28 +955,30 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             </>
           )}
           <h3 className="section-label">{t.sendLink}</h3>
-          <div className="actions">
+          <div className="actions share-list">
             {canShare && (
               <button
-                className="btn"
+                className="btn share-row"
+                data-kind="share"
                 onClick={() => void run(() => shareText({ title: group.name, text: inviteText }))}
               >
                 {t.shareOtherApps}
               </button>
             )}
-            <a className="btn" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn share-row" data-kind="whatsapp" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
               {t.shareWhatsapp}
             </a>
             {phone && (
-              <a className="btn" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
+              <a className="btn share-row" data-kind="sms" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
                 {t.linkSms}
               </a>
             )}
-            <a className="btn" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
+            <a className="btn share-row" data-kind="mail" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
               {t.linkEmail}
             </a>
             <button
-              className="btn"
+              className="btn primary share-row"
+              data-kind="copy"
               onClick={() =>
                 void run(async () => {
                   await navigator.clipboard.writeText(link);
