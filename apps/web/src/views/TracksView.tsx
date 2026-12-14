@@ -965,8 +965,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             return (
               <li key={tr.id} style={{ '--track': tr.color }}>
                 <div className="track-text">
+                  <span className="chip schedule-chip">{describeSchedule(tr.schedule, t, cycles, locale)}</span>
                   <span className="session-title">{tr.title}</span>
-                  <span className="muted">{describeSchedule(tr.schedule, t, cycles, locale)}</span>
                   {current && (
                     <span className="current-unit">
                       <span className="eyebrow">{t.currentUnit}</span>

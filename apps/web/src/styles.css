@@ -474,3 +474,12 @@ a.session-link[target='_blank']::after { content: ''; width: 14px; height: 14px;
 .share-row[data-kind='share'] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cpath d='m8.6 10.5 6.8-4M8.6 13.5l6.8 4'/%3E%3C/svg%3E"); }
 .share-row[data-kind='whatsapp']::before { color: var(--ok); }
 .share-row[data-kind='sms']::before { color: #1d69a6; }
+
+/* Track cards, closer to the design: schedule pill on top, title, then the unit as a plain subtitle */
+.track-list li { padding: 16px; align-items: flex-start; }
+.track-list .track-text { gap: 6px; }
+.track-list .schedule-chip { margin: 0; background: var(--surface-3); color: var(--muted); font-size: 0.75rem; }
+.track-list .session-title { font-size: 1.15rem; }
+.track-list .current-unit { margin: 0; padding: 0; background: none; border-radius: 0; }
+.track-list .current-unit .eyebrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.track-list .current-unit .unit { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
