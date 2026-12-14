@@ -914,7 +914,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           <p className="muted small">{t.inviteNoteHelp}</p>
           <label className="field">
             <span>{t.invitePhone}</span>
-            <input type="tel" dir="ltr" placeholder="+972501234567" value={invitePhone} onChange={(e) => setInvitePhone(e.target.value)} />
+            <input type="tel" dir="ltr" placeholder="050-123-4567" value={invitePhone} onChange={(e) => setInvitePhone(e.target.value)} />
           </label>
           <p className="muted small">{t.invitePhoneHelp}</p>
           {closed && (

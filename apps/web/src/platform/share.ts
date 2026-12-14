@@ -15,13 +15,21 @@ export interface InvitePhone {
 }
 
 /**
- * Reads a typed phone number, or null when it is not in international form. WhatsApp opens a chat
- * only from the full number with its country code, so a local number is not accepted.
+ * Reads a typed phone number, or null when it cannot be told which country it is in. WhatsApp opens a
+ * chat only from the full number with its country code, so `+` or `00` marks one from abroad, and a
+ * number that starts with a single `0` is read as Israeli.
  */
 export function parseInvitePhone(typed: string): InvitePhone | null {
   const compact = typed.replace(/[\s\-().]/g, '');
-  if (!/^\+\d{7,15}$/.test(compact)) return null;
-  return { sms: compact, whatsapp: compact.slice(1) };
+  const international = /^\+\d{7,15}$/.test(compact)
+    ? compact
+    : /^00\d{7,15}$/.test(compact)
+      ? `+${compact.slice(2)}`
+      : /^0\d{8,10}$/.test(compact)
+        ? `+972${compact.slice(1)}`
+        : null;
+  if (international === null) return null;
+  return { sms: international, whatsapp: international.slice(1) };
 }
 
 /** Whether the platform has a share sheet; the Android WebView has none of its own, so the app uses the Capacitor plugin. */
