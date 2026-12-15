@@ -8,12 +8,13 @@ import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { canShare, parseInvitePhone, shareText, whatsappGroupLink } from '../platform/share';
+import { canShare, parseInvitePhone, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
 import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
+import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
 interface Props {
@@ -261,7 +262,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         description,
         mode,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, description, inviteNote)),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
@@ -317,10 +318,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           <option value={NEW_TRACK}>{t.groupNewTrack}</option>
         </select>
       </label>
-      <label className="field">
-        <span>{t.groupDescription}</span>
-        <textarea rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
-      </label>
+      <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
       {mode === 'progress' && (
         <>
           <label className="field narrow">
@@ -460,7 +458,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
             {info.description && (
               <>
                 <br />
-                {info.description}
+                {withoutWhatsappGroupLink(info.description)}
               </>
             )}
           </p>
@@ -559,7 +557,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
-  const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
+  const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote));
   const chatLink = whatsappGroupLink(group.description ?? '');
   const phone = parseInvitePhone(invitePhone);
   const week = weeklySummary(readableMembers);
@@ -744,7 +742,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
           {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         </details>
-        {group.description && <p>{group.description}</p>}
+        {group.description && withoutWhatsappGroupLink(group.description) && <p>{withoutWhatsappGroupLink(group.description)}</p>}
         {chatLink && (
           <p>
             <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
@@ -759,10 +757,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         )}
         {owner && noteDraft !== null && (
           <>
-            <label className="field">
-              <span>{t.groupNote}</span>
-              <textarea rows={2} maxLength={GROUP_NOTE_MAX} value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
-            </label>
+            <NoteWithChat initial={noteDraft} noteLabel={t.groupNote} max={GROUP_NOTE_MAX} onChange={setNoteDraft} />
             <div className="actions tight">
               <button className="btn primary" disabled={busy} onClick={() => void saveNote(noteDraft)}>
                 {t.saveNote}

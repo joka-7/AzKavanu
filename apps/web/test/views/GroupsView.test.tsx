@@ -286,6 +286,36 @@ describe('GroupsView', () => {
     expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
   });
 
+  it('lets the owner give the group a WhatsApp link in its own field, and puts it in the invitation', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://chat.whatsapp.com/ABCdef123456789012' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await settle();
+
+    expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
+    expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
+    expect(screen.queryByText(/chat\.whatsapp\.com/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(share)).toContain('Join the WhatsApp group too: https://chat.whatsapp.com/ABCdef123456789012');
+  });
+
+  it('says a pasted address that is not a WhatsApp group link is not one', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://example.com/join' } });
+
+    expect(screen.getByRole('alert').textContent).toContain('not a WhatsApp group invite link');
+  });
+
   it('offers the owner to publish a changed track, and the member to apply it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);

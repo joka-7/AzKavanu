@@ -59,3 +59,13 @@ const WHATSAPP_GROUP = /https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}(?![A-Z
 export function whatsappGroupLink(text: string): string | null {
   return WHATSAPP_GROUP.exec(text)?.[0] ?? null;
 }
+
+/** `text` with its WhatsApp group link and the blank space around it taken out. */
+export function withoutWhatsappGroupLink(text: string): string {
+  return text.replace(WHATSAPP_GROUP, '').replace(/[ \t]+\n/g, '\n').trim();
+}
+
+/** The one stored note: the WhatsApp link on the first line, then the organizer's own words. */
+export function composeNote(chat: string, note: string): string {
+  return [chat.trim(), note.trim()].filter(Boolean).join('\n');
+}

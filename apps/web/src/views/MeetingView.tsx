@@ -1,11 +1,12 @@
-import { MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
-import { whatsappGroupLink } from '../platform/share';
+import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { NoteWithChat, invitationExtra } from './NoteWithChat';
 
 /** A meeting group, which has a meeting and no study track behind it. */
 export type MeetingGroup = GroupView & { meeting: Meeting };
@@ -88,7 +89,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         note,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
         access: access === 'link' ? { kind: 'link' } : { kind: 'accounts', emails },
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, note, inviteNote)),
       });
       onDone();
     } catch (err) {
@@ -179,10 +180,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
-      <label className="field">
-        <span>{t.meetingNote}</span>
-        <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
       <fieldset className="field">
         <legend>{t.joinWho}</legend>
@@ -269,10 +267,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
-      <label className="field">
-        <span>{t.meetingNote}</span>
-        <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
       <div className="actions tight">
         <button type="submit" className="btn primary" disabled={busy}>
@@ -357,7 +352,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           ) : (
             <p className="muted small">{meeting.where}</p>
           ))}
-        {meeting.note && <p>{meeting.note}</p>}
+        {meeting.note && withoutWhatsappGroupLink(meeting.note) && <p>{withoutWhatsappGroupLink(meeting.note)}</p>}
         {chatLink && (
           <p>
             <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
@@ -435,7 +430,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </>
         )}
         {owner && (
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link, inviteNote.trim()))}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link, invitationExtra(t, meeting.note ?? '', inviteNote)))}`} target="_blank" rel="noopener noreferrer">
             {t.shareWhatsapp}
           </a>
         )}
