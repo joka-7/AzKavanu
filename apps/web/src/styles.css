@@ -532,3 +532,10 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .week-panel > summary { cursor: pointer; font-weight: 600; }
 .week-panel[open] > summary { margin-bottom: 10px; }
 .group-actions .btn { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.form-section { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.form-section > h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+.form-section .field.narrow { max-width: none; }
+.form-more { display: grid; gap: 14px; }
+.form-more > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.form-more[open] > summary { margin-bottom: 4px; }
+.form-section .swatch { width: 28px; height: 28px; }

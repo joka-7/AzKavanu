@@ -183,6 +183,10 @@ function toDraft(t: StudyTrack): Draft {
   return d;
 }
 
+// Optional fields stay folded away unless the track already uses one of them.
+const hasMoreFields = (d: Draft): boolean =>
+  Boolean(d.sessionMinutes.trim() || d.urlTemplate.trim() || d.extraLinks.length || d.notes.trim() || d.reminders.length);
+
 const withJudaism = (d: Draft): Draft => ({ ...d, judaism: isJudaism(d) });
 
 const int = (s: string, min: number, max = Number.MAX_SAFE_INTEGER) =>
@@ -527,6 +531,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         <h2>{draft.id ? t.editTrack : t.newTrack}</h2>
         <p className="muted small">{t.requiredNote}</p>
 
+        <section className="form-section">
+          <h3>{t.formStudy}</h3>
         <label className="field">
           <span>{t.title}</span>
           <input
@@ -683,6 +689,10 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
 
+        </section>
+
+        <section className="form-section">
+          <h3>{t.formSchedule}</h3>
         <fieldset className="field">
           <legend>{t.when}</legend>
           <div className="presets" role="group" aria-label={t.when}>
@@ -758,11 +768,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
 
-        <label className="field narrow">
-          <span>{t.minutesPerSession}</span>
-          <input type="number" min={1} max={600} value={draft.sessionMinutes} onChange={(e) => set({ sessionMinutes: e.target.value })} />
-        </label>
-
         <label className="field">
           <span>{t.timeOfDay}</span>
           <select value={draft.timed ? 'fixed' : 'any'} onChange={(e) => set({ timed: e.target.value === 'fixed' })}>
@@ -804,6 +809,15 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             </div>
           </fieldset>
         )}
+
+        </section>
+
+        <details className="form-more" ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = "1"; el.open = hasMoreFields(draft); } }}>
+          <summary>{t.moreOptions}</summary>
+        <label className="field narrow">
+          <span>{t.minutesPerSession}</span>
+          <input type="number" min={1} max={600} value={draft.sessionMinutes} onChange={(e) => set({ sessionMinutes: e.target.value })} />
+        </label>
 
         {hasBuiltin ? (
           <label className="choice">
@@ -908,6 +922,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             </button>
           )}
         </fieldset>
+
+        </details>
 
         {error && <p className="error" role="alert">{error}</p>}
 

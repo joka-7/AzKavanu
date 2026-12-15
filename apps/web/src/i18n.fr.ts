@@ -98,6 +98,8 @@ export const fr: Strings = {
   editTrack: 'Modifier le parcours',
   title: 'Titre',
   requiredNote: '* obligatoire',
+  formStudy: 'Ce que vous étudiez',
+  formSchedule: 'Planning',
   color: 'Couleur',
   colorNames: ['Indigo', 'Vert forêt', 'Azur', 'Olive', 'Terre cuite', 'Améthyste', 'Grenade', 'Cuivre'],
   type: 'Type',
