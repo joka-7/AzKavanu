@@ -510,3 +510,7 @@ a.session-link[target='_blank']::after { content: ''; width: 14px; height: 14px;
 .swatch { border: 0; box-shadow: none; }
 .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .invite-panel .access-list li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.preset[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.swatches { margin-top: 4px; }
+.swatches { gap: 6px; }
+.field .preset { padding: 8px 14px; font-size: 0.9rem; }

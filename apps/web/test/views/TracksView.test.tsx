@@ -110,6 +110,20 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
+  it('saves the colour the person picks and the days left selected', async () => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terracotta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mon' }));
+    await submit();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(repo.tracks()[0]?.color).toBe('#c05621');
+    expect(repo.tracks()[0]?.schedule).toMatchObject({ kind: 'freeform', recurrence: { type: 'weekly', daysOfWeek: [0, 2, 3, 4] } });
+  });
+
   it('lets the person add the date or session number to a link with a button, without typing braces', async () => {
     await openNewTrackForm();
 

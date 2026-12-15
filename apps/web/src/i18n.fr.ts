@@ -98,6 +98,7 @@ export const fr: Strings = {
   editTrack: 'Modifier le parcours',
   title: 'Titre',
   color: 'Couleur',
+  colorNames: ['Indigo', 'Vert forêt', 'Azur', 'Olive', 'Terre cuite', 'Améthyste', 'Grenade', 'Cuivre'],
   type: 'Type',
   typeDafYomi: 'Daf Yomi',
   typeMishnaYomi: 'Mishna Yomi (2 par jour)',
