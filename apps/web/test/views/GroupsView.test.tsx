@@ -389,6 +389,8 @@ describe('GroupsView meetings', () => {
 
     const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
     expect(decodeURIComponent(share)).toContain('Zoom opens at 19:25');
+    expect(decodeURIComponent(share)).toContain('Join my meeting "Study evening"');
+    expect(decodeURIComponent(share)).not.toContain('study group');
   });
 
   it('shows no join button when the note holds no WhatsApp group link', async () => {

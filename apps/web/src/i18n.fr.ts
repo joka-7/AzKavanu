@@ -251,6 +251,7 @@ export const fr: Strings = {
   groupMore: 'Quitter ou supprimer',
   weekSummaryTitle: 'Résumé de la progression et partage',
   restoreHint: 'Si le fichier du groupe a été endommagé ou supprimé, remettez-le depuis la copie de cet appareil.',
+  inviteMeetingMessage: (name, link, note) => `Rejoignez ma rencontre « ${name} » sur Az Kavanu : ${link}${note ? `\n\n${note}` : ''}`,
   inviteMessage: (name, link, note) => `Rejoignez mon groupe d’étude « ${name} » sur Az Kavanu : ${link}${note ? `\n\n${note}` : ''}`,
   inviteNoteLabel: 'Note pour l’invitation (facultatif)',
   inviteNoteHelp: 'Ajoutée à l’e-mail d’invitation et au message que vous envoyez, par exemple quand et où vous commencez.',
