@@ -25,6 +25,13 @@ describe('weeklySummary', () => {
     expect(summary.totalDoneDays).toBe(6);
   });
 
+  it('counts the last 30 days from each member\'s 30-day total', () => {
+    const summary = weeklySummary([{ ...member('Dana', [true, false, false, false, false, false, false], true), doneLast30: 21 }, { ...member('Eli', [false, false, false, false, false, false, false]), doneLast30: 4 }], 30);
+
+    expect(summary.rows.map((r) => r.doneDays)).toEqual([21, 4]);
+    expect(summary.totalDoneDays).toBe(25);
+  });
+
   it.each([
     ['no members', [], 0],
     ['a member who did nothing', [member('Noa', [false, false, false, false, false, false, false])], 0],

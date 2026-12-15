@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type TrackTemplate } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
 import { lazy, Suspense, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -8,12 +8,13 @@ import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { canShare, parseInvitePhone, shareText } from '../platform/share';
+import { canShare, parseInvitePhone, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
 import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
+import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 
 interface Props {
@@ -261,7 +262,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         description,
         mode,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, description, inviteNote)),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
       });
@@ -317,10 +318,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           <option value={NEW_TRACK}>{t.groupNewTrack}</option>
         </select>
       </label>
-      <label className="field">
-        <span>{t.groupDescription}</span>
-        <textarea rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
-      </label>
+      <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
       {mode === 'progress' && (
         <>
           <label className="field narrow">
@@ -460,7 +458,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
             {info.description && (
               <>
                 <br />
-                {info.description}
+                {withoutWhatsappGroupLink(info.description)}
               </>
             )}
           </p>
@@ -552,6 +550,9 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  /** The period the progress summary covers, and whether the ways to share it are showing. */
+  const [weekPeriod, setWeekPeriod] = useState<SummaryPeriod>(7);
+  const [weekShareOpen, setWeekShareOpen] = useState(false);
   // A member whose data cannot be read here has no name to hand the group to, remove or share a summary of.
   const readableMembers = group.members.filter((x) => !x.unreadable);
   const others = readableMembers.filter((x) => !x.isMe);
@@ -559,11 +560,12 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
-  const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
+  const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote));
+  const chatLink = whatsappGroupLink(group.description ?? '');
   const phone = parseInvitePhone(invitePhone);
-  const week = weeklySummary(readableMembers);
+  const week = weeklySummary(readableMembers, weekPeriod);
   const weekLines = [...week.rows.map((r) => t.weekRow(r.displayName, t.weekDays(r.doneDays))), t.weekTogether(t.weekDays(week.totalDoneDays))];
-  const weekText = t.weekShareText(group.name, weekLines);
+  const weekText = t.weekShareText(group.name, weekLines, weekPeriod);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
@@ -743,7 +745,14 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
           {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         </details>
-        {group.description && <p>{group.description}</p>}
+        {group.description && withoutWhatsappGroupLink(group.description) && <p>{withoutWhatsappGroupLink(group.description)}</p>}
+        {chatLink && (
+          <p>
+            <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
+              {t.meetingJoinWhatsapp}
+            </a>
+          </p>
+        )}
         {owner && noteDraft === null && (
           <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>
             {t.editGroupNote}
@@ -751,10 +760,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         )}
         {owner && noteDraft !== null && (
           <>
-            <label className="field">
-              <span>{t.groupNote}</span>
-              <textarea rows={2} maxLength={GROUP_NOTE_MAX} value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
-            </label>
+            <NoteWithChat initial={noteDraft} noteLabel={t.groupNote} max={GROUP_NOTE_MAX} onChange={setNoteDraft} />
             <div className="actions tight">
               <button className="btn primary" disabled={busy} onClick={() => void saveNote(noteDraft)}>
                 {t.saveNote}
@@ -880,8 +886,15 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       )}
 
       {group.mode === 'progress' && group.members.length > 0 && (group.visibility !== 'owner-only' || owner) && (
-        <section className="invite-panel" aria-label={t.weekTitle}>
-          <h3 className="section-label">{t.weekTitle}</h3>
+        <section className="invite-panel" aria-label={t.weekTitle(weekPeriod)}>
+          <h3 className="section-label">{t.weekTitle(weekPeriod)}</h3>
+          <div className="segmented" role="group" aria-label={t.weekTitle(weekPeriod)}>
+            {SUMMARY_PERIODS.map((period) => (
+              <button key={period} aria-pressed={weekPeriod === period} onClick={() => setWeekPeriod(period)}>
+                {t.weekPeriod(period)}
+              </button>
+            ))}
+          </div>
           <ul className="access-list">
             {week.rows.map((r) => (
               <li key={r.memberId}>{t.weekRow(r.displayName, t.weekDays(r.doneDays))}</li>
@@ -889,18 +902,25 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             <li>{t.weekTogether(t.weekDays(week.totalDoneDays))}</li>
           </ul>
           <div className="actions">
-            {canShare && (
-              <button className="btn" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
-                {t.weekShare}
-              </button>
-            )}
-            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
-              {t.weekShareWhatsapp}
-            </a>
-            <a className="btn" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
-              {t.weekShareEmail}
-            </a>
+            <button className="btn" aria-expanded={weekShareOpen} onClick={() => setWeekShareOpen(!weekShareOpen)}>
+              {t.weekShare}
+            </button>
           </div>
+          {weekShareOpen && (
+            <div className="actions share-list">
+              {canShare && (
+                <button className="btn share-row" data-kind="share" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
+                  {t.shareOtherApps}
+                </button>
+              )}
+              <a className="btn share-row" data-kind="whatsapp" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
+                {t.shareWhatsapp}
+              </a>
+              <a className="btn share-row" data-kind="mail" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
+                {t.linkEmail}
+              </a>
+            </div>
+          )}
         </section>
       )}
 
@@ -955,28 +975,30 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             </>
           )}
           <h3 className="section-label">{t.sendLink}</h3>
-          <div className="actions">
+          <div className="actions share-list">
             {canShare && (
               <button
-                className="btn"
+                className="btn share-row"
+                data-kind="share"
                 onClick={() => void run(() => shareText({ title: group.name, text: inviteText }))}
               >
                 {t.shareOtherApps}
               </button>
             )}
-            <a className="btn" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn share-row" data-kind="whatsapp" href={`https://wa.me/${phone?.whatsapp ?? ''}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer">
               {t.shareWhatsapp}
             </a>
             {phone && (
-              <a className="btn" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
+              <a className="btn share-row" data-kind="sms" href={`sms:${phone.sms}?body=${encodeURIComponent(inviteText)}`}>
                 {t.linkSms}
               </a>
             )}
-            <a className="btn" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
+            <a className="btn share-row" data-kind="mail" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(inviteText)}`}>
               {t.linkEmail}
             </a>
             <button
-              className="btn"
+              className="btn primary share-row"
+              data-kind="copy"
               onClick={() =>
                 void run(async () => {
                   await navigator.clipboard.writeText(link);

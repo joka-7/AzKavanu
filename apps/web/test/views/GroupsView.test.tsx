@@ -237,11 +237,16 @@ describe('GroupsView', () => {
     await show(dana);
 
     expect(screen.getByText('Last 7 days')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
     expect(screen.getByText('Dana: 2 days')).toBeTruthy();
     expect(screen.getByText('All members together: 2 days')).toBeTruthy();
-    const whatsapp = screen.getByRole('link', { name: 'Share the last 7 days on WhatsApp' }).getAttribute('href') ?? '';
-    expect(decodeURIComponent(whatsapp)).toContain('Morning');
+    fireEvent.click(screen.getByRole('button', { name: 'Share progress' }));
+    const whatsapp = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(whatsapp)).toContain('Morning, the last 7 days');
     expect(decodeURIComponent(whatsapp)).toContain('Dana: 2 days');
+    fireEvent.click(screen.getByRole('button', { name: '30 days' }));
+    expect(screen.getByText('Last 30 days')).toBeTruthy();
+    expect(decodeURIComponent(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '')).toContain('Morning, the last 30 days');
     expect(dana.repo.memberships()[id]).toBeTruthy();
   });
 
@@ -275,6 +280,45 @@ describe('GroupsView', () => {
     await show(eli);
     expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit group note' })).toBeNull();
+  });
+
+  it('shows a join button when the group note holds a WhatsApp group link', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    await dana.groups.updateNote(id, 'Chat: https://chat.whatsapp.com/ABCdef123456789012');
+
+    await show(dana);
+    expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
+  });
+
+  it('lets the owner give the group a WhatsApp link in its own field, and puts it in the invitation', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://chat.whatsapp.com/ABCdef123456789012' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await settle();
+
+    expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
+    expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
+    expect(screen.queryByText(/chat\.whatsapp\.com/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(share)).toContain('Join the WhatsApp group too: https://chat.whatsapp.com/ABCdef123456789012');
+  });
+
+  it('says a pasted address that is not a WhatsApp group link is not one', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://example.com/join' } });
+
+    expect(screen.getByRole('alert').textContent).toContain('not a WhatsApp group invite link');
   });
 
   it('offers the owner to publish a changed track, and the member to apply it', async () => {
@@ -336,6 +380,17 @@ describe('GroupsView meetings', () => {
     expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
   });
 
+  it('puts the organizer\'s invitation note in the WhatsApp message for a meeting', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(meeting);
+
+    await show(dana, undefined, 'meet');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Zoom opens at 19:25' } });
+
+    const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(share)).toContain('Zoom opens at 19:25');
+  });
+
   it('shows no join button when the note holds no WhatsApp group link', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting({ ...meeting, note: 'Chat: https://example.com/ABCdef123456789012' });
@@ -385,7 +440,7 @@ describe('GroupsView meetings', () => {
 
     await show(dana, undefined, 'meet');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Place or link to a call'), { target: { value: 'Room 4' } });
+    fireEvent.change(screen.getByLabelText('Place, or a Zoom / Meet link'), { target: { value: 'Room 4' } });
     fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '20:15' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await settle();

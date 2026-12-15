@@ -1,11 +1,12 @@
-import { MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
-import { whatsappGroupLink } from '../platform/share';
+import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { NoteWithChat, invitationExtra } from './NoteWithChat';
 
 /** A meeting group, which has a meeting and no study track behind it. */
 export type MeetingGroup = GroupView & { meeting: Meeting };
@@ -88,7 +89,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         note,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
         access: access === 'link' ? { kind: 'link' } : { kind: 'accounts', emails },
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), inviteNote.trim()),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, note, inviteNote)),
       });
       onDone();
     } catch (err) {
@@ -179,10 +180,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
-      <label className="field">
-        <span>{t.meetingNote}</span>
-        <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
       <fieldset className="field">
         <legend>{t.joinWho}</legend>
@@ -269,10 +267,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
-      <label className="field">
-        <span>{t.meetingNote}</span>
-        <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
       <div className="actions tight">
         <button type="submit" className="btn primary" disabled={busy}>
@@ -294,6 +289,8 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  /** Owner: a line added to the invitation message; not stored. */
+  const [inviteNote, setInviteNote] = useState('');
   const owner = group.role === 'owner';
   const { meeting } = group;
   const mine = group.members.find((m) => m.isMe)?.rsvp;
@@ -348,14 +345,14 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         {meeting.where &&
           (/^https?:\/\//.test(meeting.where) ? (
             <p>
-              <a className="btn" href={meeting.where} target="_blank" rel="noopener noreferrer">
+              <a className="btn primary" href={meeting.where} target="_blank" rel="noopener noreferrer">
                 {t.meetingJoinLink}
               </a>
             </p>
           ) : (
             <p className="muted small">{meeting.where}</p>
           ))}
-        {meeting.note && <p>{meeting.note}</p>}
+        {meeting.note && withoutWhatsappGroupLink(meeting.note) && <p>{withoutWhatsappGroupLink(meeting.note)}</p>}
         {chatLink && (
           <p>
             <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
@@ -415,6 +412,12 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       )}
       <p className="muted small">{t.meetingPrivacy}</p>
 
+      {owner && (
+        <label className="field">
+          <span>{t.inviteNoteLabel}</span>
+          <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
+        </label>
+      )}
       <div className="actions">
         {!polling && (
           <>
@@ -427,7 +430,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </>
         )}
         {owner && (
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link))}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link, invitationExtra(t, meeting.note ?? '', inviteNote)))}`} target="_blank" rel="noopener noreferrer">
             {t.shareWhatsapp}
           </a>
         )}
@@ -486,7 +489,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
                     </button>
                   ))}
                   {owner && (
-                    <button className="btn" disabled={busy} onClick={() => void run(async () => {
+                    <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
                       if (confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
                     })}>
                       {t.pollChoose}
