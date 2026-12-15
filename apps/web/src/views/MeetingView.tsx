@@ -89,7 +89,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         note,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
         access: access === 'link' ? { kind: 'link' } : { kind: 'accounts', emails },
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, note, inviteNote)),
+        inviteMessage: (fileId, ownerKey) => t.inviteMeetingMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, note, inviteNote)),
       });
       onDone();
     } catch (err) {
@@ -431,7 +431,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </>
         )}
         {owner && (
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link, invitationExtra(t, meeting.note ?? '', inviteNote)))}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMeetingMessage(group.name, link, invitationExtra(t, meeting.note ?? '', inviteNote)))}`} target="_blank" rel="noopener noreferrer">
             {t.shareWhatsapp}
           </a>
         )}
