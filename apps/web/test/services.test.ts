@@ -102,6 +102,24 @@ describe('SyncController.renewOnGesture', () => {
     expect(auth.hint).toBe('me@example.org'); // the next renewal skips Google's account chooser
   });
 
+  it('waits for a tap that is not on a link, so Google\'s window does not open beside another site', async () => {
+    const auth = new FakeAuth(['grant']);
+    const sync = await controller(auth);
+    await sync.syncNow();
+    const link = document.body.appendChild(document.createElement('a'));
+    link.href = 'https://example.org';
+    link.append(document.createElement('span'));
+
+    link.firstElementChild?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+    expect(auth.interactive).toBe(0);
+
+    tap();
+    await settle();
+    expect(auth.interactive).toBe(1);
+    link.remove();
+  });
+
   it('renews ahead of expiry, before sync stops', async () => {
     const auth = new FakeAuth(['grant']);
     auth.soon = true;

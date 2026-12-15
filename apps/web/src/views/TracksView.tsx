@@ -24,7 +24,7 @@ import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
 
 const DEFAULT_COLOR = '#27408b';
-const COLORS = ['#27408b', '#1f7a5c', '#b4532a', '#7a3e9d', '#a8324a', '#2f6f8f', '#8a6d1a', '#4a5560'];
+const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#6f4299', '#b83232', '#8c4d28'];
 
 /** The rule with its weekdays replaced; no days is stored as absent, not as an empty list. */
 function withDays({ days: _previous, ...rule }: ReminderRule, days: readonly number[]): ReminderRule {
@@ -537,6 +537,23 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           />
         </label>
 
+        <fieldset className="field">
+          <legend>{t.color}</legend>
+          <div className="swatches" role="group" aria-label={t.color}>
+            {COLORS.map((color, i) => (
+              <button
+                type="button"
+                key={color}
+                className="swatch"
+                style={{ background: color }}
+                aria-label={t.colorNames[i]}
+                aria-pressed={draft.color === color}
+                onClick={() => set({ color })}
+              />
+            ))}
+          </div>
+        </fieldset>
+
         <label className="field">
           <span>{t.material}</span>
           <select
@@ -665,20 +682,16 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
 
-        <label className="field">
-          <span>{t.when}</span>
-          <select
-            value={draft.when}
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are the keys of `whens`
-            onChange={(e) => set({ when: e.target.value as When })}
-          >
+        <fieldset className="field">
+          <legend>{t.when}</legend>
+          <div className="presets" role="group" aria-label={t.when}>
             {whens.map(([k, label]) => (
-              <option key={k} value={k}>
+              <button type="button" key={k} className="preset" aria-pressed={draft.when === k} onClick={() => set({ when: k })}>
                 {label}
-              </option>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
 
         {draft.when === 'weekly' && (
           <div className="days" role="group" aria-label={t.whenWeekly}>

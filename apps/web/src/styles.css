@@ -491,3 +491,26 @@ a.session-link[target='_blank']::after { content: ''; width: 14px; height: 14px;
 .summary-streak { margin: 4px 0 8px; font-family: var(--font-serif); font-size: 1.9rem; font-weight: 700; color: var(--accent); }
 .chip-track { background: color-mix(in srgb, var(--track) 14%, var(--surface)); color: var(--track); font-weight: 600; }
 .track-list .schedule-chip { background: var(--surface-3); }
+
+/* The day card as in the design: date centred, the arrows at its two edges */
+.card.day { text-align: center; padding: 16px 56px; }
+.card.day:has(.pill) { padding-bottom: 48px; }
+.card.day .day-nav { inset: 0 8px; justify-content: space-between; align-items: center; pointer-events: none; }
+.card.day .day-nav > * { pointer-events: auto; }
+.card.day .day-nav .pill { position: absolute; inset-inline: 0; bottom: 10px; margin-inline: auto; width: fit-content; }
+.card.day .holiday { justify-content: center; }
+.card.day .eyebrow, .card.day .day-date, .card.day .day-sub, .card.day .holiday { padding-inline-end: 0; }
+
+/* New track, closer to the design: pill categories, tonal day squares, ringed colour dots, white member rows */
+.categories { display: flex; flex-wrap: wrap; gap: 8px; }
+.category { border: 0; background: var(--surface-3); border-radius: 999px; padding: 0 18px; min-height: 44px; font-family: inherit; font-size: 0.95rem; font-weight: 500; color: var(--muted); }
+.category:hover { background: var(--surface-2); color: var(--text); }
+.day-toggle { min-width: 44px; min-height: 44px; border: 0; background: var(--surface-3); color: var(--muted); border-radius: var(--radius-sm); }
+.day-toggle[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
+.swatch { border: 0; box-shadow: none; }
+.swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.invite-panel .access-list li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.preset[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.swatches { margin-top: 4px; }
+.swatches { gap: 6px; }
+.field .preset { padding: 8px 14px; font-size: 0.9rem; }
