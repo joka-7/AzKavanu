@@ -529,3 +529,5 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .group-actions .btn { flex: 1 1 0; min-width: 96px; justify-content: center; }
 .group-actions .btn.primary { flex-basis: 100%; min-height: 44px; }
 .group-actions .btn { padding-inline: 8px; font-size: 0.88rem; line-height: 1.2; text-align: center; }
+.week-panel > summary { cursor: pointer; font-weight: 600; }
+.week-panel[open] > summary { margin-bottom: 10px; }

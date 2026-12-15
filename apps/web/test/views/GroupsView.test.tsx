@@ -132,7 +132,7 @@ describe('GroupsView', () => {
     vi.stubGlobal('confirm', confirm);
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave or delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hand over ownership' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'New owner' }), { target: { value: eli.repo.memberships()[id]!.memberId } });
     fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
