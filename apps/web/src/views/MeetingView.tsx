@@ -107,6 +107,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       }}
     >
       <h2>{t.newMeeting}</h2>
+      <p className="muted small">{t.requiredNote}</p>
       {initial && (
         <p className="muted small" role="status">
           {t.meetingFromLetsTalk}

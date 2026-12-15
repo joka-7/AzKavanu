@@ -514,3 +514,6 @@ a.session-link[target='_blank']::after { content: ''; width: 14px; height: 14px;
 .swatches { margin-top: 4px; }
 .swatches { gap: 6px; }
 .field .preset { padding: 8px 14px; font-size: 0.9rem; }
+
+/* A star on what must be filled in */
+label.field:has(> :required) > span::after { content: ' *'; color: var(--danger); font-weight: 700; }

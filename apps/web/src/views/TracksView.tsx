@@ -525,6 +525,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         }}
       >
         <h2>{draft.id ? t.editTrack : t.newTrack}</h2>
+        <p className="muted small">{t.requiredNote}</p>
 
         <label className="field">
           <span>{t.title}</span>
@@ -819,7 +820,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
               placeholder="https://"
               onChange={(e) => set({ urlTemplate: e.target.value })}
             />
-            <LinkVariableButtons variables={LINK_VARIABLES} onAdd={(token) => set({ urlTemplate: draft.urlTemplate + token })} />
           </label>
         )}
 
@@ -843,10 +843,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 onChange={(e) =>
                   set({ extraLinks: draft.extraLinks.map((x, j) => (j === i ? { ...x, urlTemplate: e.target.value } : x)) })
                 }
-              />
-              <LinkVariableButtons
-                variables={[...LINK_VARIABLES, 'ref']}
-                onAdd={(token) => set({ extraLinks: draft.extraLinks.map((x, j) => (j === i ? { ...x, urlTemplate: x.urlTemplate + token } : x)) })}
               />
               <button type="button" className="btn" onClick={() => set({ extraLinks: draft.extraLinks.filter((_, j) => j !== i) })}>
                 {t.remove}
@@ -1002,30 +998,5 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         </ul>
       )}
     </section>
-  );
-}
-
-const LINK_VARIABLES = ['date', 'sessionIndex', 'firstUnit', 'lastUnit'] as const;
-type LinkVariable = (typeof LINK_VARIABLES)[number] | 'ref';
-
-/** Buttons that add what changes from day to day to a link, so nobody types the braces. */
-function LinkVariableButtons({ variables, onAdd }: { variables: readonly LinkVariable[]; onAdd: (token: string) => void }) {
-  const { t } = useLocale();
-  const label: Record<LinkVariable, string> = {
-    date: t.linkVarDate,
-    sessionIndex: t.linkVarSession,
-    firstUnit: t.linkVarFirstUnit,
-    lastUnit: t.linkVarLastUnit,
-    ref: t.linkVarRef,
-  };
-  return (
-    <div className="actions tight" role="group" aria-label={t.linkVarsTitle}>
-      <small className="muted">{t.linkVarsTitle}</small>
-      {variables.map((v) => (
-        <button key={v} type="button" className="session-link" onClick={() => onAdd(`{${v}}`)}>
-          {label[v]}
-        </button>
-      ))}
-    </div>
   );
 }

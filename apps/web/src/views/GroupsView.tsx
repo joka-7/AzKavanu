@@ -282,6 +282,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       }}
     >
       <h2>{t.newGroup}</h2>
+      <p className="muted small">{t.requiredNote}</p>
       <label className="field">
         <span>{t.groupName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
