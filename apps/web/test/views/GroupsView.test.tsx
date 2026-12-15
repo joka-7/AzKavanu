@@ -201,11 +201,25 @@ describe('GroupsView', () => {
 
     await show(dana, files);
     fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person (optional)' }), { target: { value: typed } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person or several (optional)' }), { target: { value: typed } });
 
     expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain(whatsappStart);
     const sms = screen.queryByRole('link', { name: 'Text message' })?.getAttribute('href') ?? null;
     expect(sms === null ? null : sms.slice(0, smsStart?.length)).toBe(smsStart);
+  });
+
+  it('lists a button per person when several numbers are typed, and names a number it cannot read', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person or several (optional)' }), { target: { value: '050-123-4567\n052-111-2222\n050123' } });
+
+    const whatsapp = screen.getAllByRole('link', { name: /^WhatsApp \+972/ }).map((a) => a.getAttribute('href')?.slice(0, 32));
+    expect(whatsapp).toEqual(['https://wa.me/972501234567?text=', 'https://wa.me/972521112222?text=']);
+    expect(screen.getByRole('status').textContent).toContain('Could not read: 050123');
   });
 
   it('starts each Invite panel with no note or phone number left from the last one', async () => {
@@ -217,12 +231,12 @@ describe('GroupsView', () => {
     const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
     toggle();
     fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Hi Eli' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person (optional)' }), { target: { value: '+972501234567' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Send to one person or several (optional)' }), { target: { value: '+972501234567' } });
     toggle();
     toggle();
 
     expect(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' })).toHaveProperty('value', '');
-    expect(screen.getByRole('textbox', { name: 'Send to one person (optional)' })).toHaveProperty('value', '');
+    expect(screen.getByRole('textbox', { name: 'Send to one person or several (optional)' })).toHaveProperty('value', '');
   });
 
   it('shows a shared-progress group its week: days studied per member, the total, and a way to share it', async () => {

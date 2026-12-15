@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseInvitePhone, whatsappGroupLink } from '../../src/platform/share';
+import { parseInvitePhone, parseInvitePhones, whatsappGroupLink } from '../../src/platform/share';
 
 describe('whatsappGroupLink', () => {
   it.each([
@@ -29,5 +29,19 @@ describe('parseInvitePhone', () => {
     { name: 'no leading zero or plus', typed: '501234567', expected: null },
   ])('reads $name', ({ typed, expected }) => {
     expect(parseInvitePhone(typed)).toEqual(expected);
+  });
+});
+
+describe('parseInvitePhones', () => {
+  const eli = { sms: '+972501234567', whatsapp: '972501234567' };
+  const noa = { sms: '+972521112222', whatsapp: '972521112222' };
+  it.each([
+    { name: 'numbers on separate lines', typed: '050-123-4567\n052-111-2222', expected: { valid: [eli, noa], invalid: [] } },
+    { name: 'numbers separated by commas and semicolons', typed: '050-123-4567, 052-111-2222; ', expected: { valid: [eli, noa], invalid: [] } },
+    { name: 'the same number twice', typed: '050-123-4567\n+972 50 123 4567', expected: { valid: [eli], invalid: [] } },
+    { name: 'a number nobody can read among good ones', typed: '050-123-4567\n050123', expected: { valid: [eli], invalid: ['050123'] } },
+    { name: 'an empty field', typed: '  \n ', expected: { valid: [], invalid: [] } },
+  ])('reads $name', ({ typed, expected }) => {
+    expect(parseInvitePhones(typed)).toEqual(expected);
   });
 });

@@ -8,7 +8,7 @@ import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { canShare, parseInvitePhone, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { canShare, parseInvitePhones, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
@@ -563,7 +563,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote));
   const chatLink = whatsappGroupLink(group.description ?? '');
-  const phone = parseInvitePhone(invitePhone);
+  const phones = parseInvitePhones(invitePhone);
+  const phone = phones.valid.length === 1 ? (phones.valid[0] ?? null) : null;
   const week = weeklySummary(readableMembers, weekPeriod);
   const weekLines = [...week.rows.map((r) => t.weekRow(r.displayName, t.weekDays(r.doneDays))), t.weekTogether(t.weekDays(week.totalDoneDays))];
   const weekText = t.weekShareText(group.name, weekLines, weekPeriod);
@@ -936,8 +937,13 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           <p className="muted small">{t.inviteNoteHelp}</p>
           <label className="field">
             <span>{t.invitePhone}</span>
-            <input type="tel" dir="ltr" placeholder="050-123-4567" value={invitePhone} onChange={(e) => setInvitePhone(e.target.value)} />
+            <textarea rows={2} dir="ltr" placeholder="050-123-4567" value={invitePhone} onChange={(e) => setInvitePhone(e.target.value)} />
           </label>
+          {phones.invalid.length > 0 && (
+            <p className="error" role="status">
+              {t.invitePhoneUnread(phones.invalid.join(', '))}
+            </p>
+          )}
           <p className="muted small">{t.invitePhoneHelp}</p>
           {closed && (
             <form
@@ -971,6 +977,26 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
                     <button className="btn danger" disabled={busy} onClick={() => void removeAccess(p)} aria-label={`${t.removeAccess}: ${p.email}`}>
                       {t.removeAccess}
                     </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {phones.valid.length > 1 && (
+            <>
+              <h3 className="section-label">{t.sendToEach}</h3>
+              <ul className="access-list">
+                {phones.valid.map((p) => (
+                  <li key={p.whatsapp}>
+                    <span dir="ltr">{p.sms}</span>
+                    <span className="actions tight">
+                      <a className="btn" href={`https://wa.me/${p.whatsapp}?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer" aria-label={`${t.shareWhatsapp} ${p.sms}`}>
+                        {t.shareWhatsapp}
+                      </a>
+                      <a className="btn" href={`sms:${p.sms}?body=${encodeURIComponent(inviteText)}`} aria-label={`${t.linkSms} ${p.sms}`}>
+                        {t.linkSms}
+                      </a>
+                    </span>
                   </li>
                 ))}
               </ul>
