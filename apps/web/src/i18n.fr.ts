@@ -186,7 +186,7 @@ export const fr: Strings = {
   meetingDate: 'Date',
   meetingTime: 'Début',
   meetingLength: 'Durée (minutes)',
-  meetingWhere: 'Lieu ou lien d’appel',
+  meetingWhere: 'Lieu, ou lien Zoom / Meet',
   meetingNote: 'Note',
   meetingJoinWhatsapp: 'Rejoindre le groupe WhatsApp',
   meetingJoinLink: 'Rejoindre la réunion',

@@ -8,7 +8,7 @@ import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { canShare, parseInvitePhone, shareText } from '../platform/share';
+import { canShare, parseInvitePhone, shareText, whatsappGroupLink } from '../platform/share';
 import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
@@ -560,6 +560,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, inviteNote.trim());
+  const chatLink = whatsappGroupLink(group.description ?? '');
   const phone = parseInvitePhone(invitePhone);
   const week = weeklySummary(readableMembers);
   const weekLines = [...week.rows.map((r) => t.weekRow(r.displayName, t.weekDays(r.doneDays))), t.weekTogether(t.weekDays(week.totalDoneDays))];
@@ -744,6 +745,13 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         </details>
         {group.description && <p>{group.description}</p>}
+        {chatLink && (
+          <p>
+            <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
+              {t.meetingJoinWhatsapp}
+            </a>
+          </p>
+        )}
         {owner && noteDraft === null && (
           <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>
             {t.editGroupNote}

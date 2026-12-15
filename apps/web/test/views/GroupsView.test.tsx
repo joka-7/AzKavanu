@@ -277,6 +277,15 @@ describe('GroupsView', () => {
     expect(screen.queryByRole('button', { name: 'Edit group note' })).toBeNull();
   });
 
+  it('shows a join button when the group note holds a WhatsApp group link', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    await dana.groups.updateNote(id, 'Chat: https://chat.whatsapp.com/ABCdef123456789012');
+
+    await show(dana);
+    expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
+  });
+
   it('offers the owner to publish a changed track, and the member to apply it', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -336,6 +345,17 @@ describe('GroupsView meetings', () => {
     expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
   });
 
+  it('puts the organizer\'s invitation note in the WhatsApp message for a meeting', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting(meeting);
+
+    await show(dana, undefined, 'meet');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Zoom opens at 19:25' } });
+
+    const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(share)).toContain('Zoom opens at 19:25');
+  });
+
   it('shows no join button when the note holds no WhatsApp group link', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting({ ...meeting, note: 'Chat: https://example.com/ABCdef123456789012' });
@@ -385,7 +405,7 @@ describe('GroupsView meetings', () => {
 
     await show(dana, undefined, 'meet');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Place or link to a call'), { target: { value: 'Room 4' } });
+    fireEvent.change(screen.getByLabelText('Place, or a Zoom / Meet link'), { target: { value: 'Room 4' } });
     fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '20:15' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await settle();

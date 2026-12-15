@@ -294,6 +294,8 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  /** Owner: a line added to the invitation message; not stored. */
+  const [inviteNote, setInviteNote] = useState('');
   const owner = group.role === 'owner';
   const { meeting } = group;
   const mine = group.members.find((m) => m.isMe)?.rsvp;
@@ -415,6 +417,12 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       )}
       <p className="muted small">{t.meetingPrivacy}</p>
 
+      {owner && (
+        <label className="field">
+          <span>{t.inviteNoteLabel}</span>
+          <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
+        </label>
+      )}
       <div className="actions">
         {!polling && (
           <>
@@ -427,7 +435,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           </>
         )}
         {owner && (
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link))}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(t.inviteMessage(group.name, link, inviteNote.trim()))}`} target="_blank" rel="noopener noreferrer">
             {t.shareWhatsapp}
           </a>
         )}
