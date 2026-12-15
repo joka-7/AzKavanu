@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type TrackTemplate } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
 import { lazy, Suspense, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -550,6 +550,9 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  /** The period the progress summary covers, and whether the ways to share it are showing. */
+  const [weekPeriod, setWeekPeriod] = useState<SummaryPeriod>(7);
+  const [weekShareOpen, setWeekShareOpen] = useState(false);
   // A member whose data cannot be read here has no name to hand the group to, remove or share a summary of.
   const readableMembers = group.members.filter((x) => !x.unreadable);
   const others = readableMembers.filter((x) => !x.isMe);
@@ -560,9 +563,9 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote));
   const chatLink = whatsappGroupLink(group.description ?? '');
   const phone = parseInvitePhone(invitePhone);
-  const week = weeklySummary(readableMembers);
+  const week = weeklySummary(readableMembers, weekPeriod);
   const weekLines = [...week.rows.map((r) => t.weekRow(r.displayName, t.weekDays(r.doneDays))), t.weekTogether(t.weekDays(week.totalDoneDays))];
-  const weekText = t.weekShareText(group.name, weekLines);
+  const weekText = t.weekShareText(group.name, weekLines, weekPeriod);
   // A closed group opens only for the Google accounts added to its file, so the link alone is not enough.
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
@@ -883,8 +886,15 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       )}
 
       {group.mode === 'progress' && group.members.length > 0 && (group.visibility !== 'owner-only' || owner) && (
-        <section className="invite-panel" aria-label={t.weekTitle}>
-          <h3 className="section-label">{t.weekTitle}</h3>
+        <section className="invite-panel" aria-label={t.weekTitle(weekPeriod)}>
+          <h3 className="section-label">{t.weekTitle(weekPeriod)}</h3>
+          <div className="segmented" role="group" aria-label={t.weekTitle(weekPeriod)}>
+            {SUMMARY_PERIODS.map((period) => (
+              <button key={period} aria-pressed={weekPeriod === period} onClick={() => setWeekPeriod(period)}>
+                {t.weekPeriod(period)}
+              </button>
+            ))}
+          </div>
           <ul className="access-list">
             {week.rows.map((r) => (
               <li key={r.memberId}>{t.weekRow(r.displayName, t.weekDays(r.doneDays))}</li>
@@ -892,18 +902,25 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             <li>{t.weekTogether(t.weekDays(week.totalDoneDays))}</li>
           </ul>
           <div className="actions">
-            {canShare && (
-              <button className="btn" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
-                {t.weekShare}
-              </button>
-            )}
-            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
-              {t.weekShareWhatsapp}
-            </a>
-            <a className="btn" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
-              {t.weekShareEmail}
-            </a>
+            <button className="btn" aria-expanded={weekShareOpen} onClick={() => setWeekShareOpen(!weekShareOpen)}>
+              {t.weekShare}
+            </button>
           </div>
+          {weekShareOpen && (
+            <div className="actions share-list">
+              {canShare && (
+                <button className="btn share-row" data-kind="share" onClick={() => void run(() => shareText({ title: group.name, text: weekText }))}>
+                  {t.shareOtherApps}
+                </button>
+              )}
+              <a className="btn share-row" data-kind="whatsapp" href={`https://wa.me/?text=${encodeURIComponent(weekText)}`} target="_blank" rel="noopener noreferrer">
+                {t.shareWhatsapp}
+              </a>
+              <a className="btn share-row" data-kind="mail" href={`mailto:?subject=${encodeURIComponent(group.name)}&body=${encodeURIComponent(weekText)}`}>
+                {t.linkEmail}
+              </a>
+            </div>
+          )}
         </section>
       )}
 

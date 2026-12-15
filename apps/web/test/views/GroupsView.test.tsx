@@ -237,11 +237,16 @@ describe('GroupsView', () => {
     await show(dana);
 
     expect(screen.getByText('Last 7 days')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
     expect(screen.getByText('Dana: 2 days')).toBeTruthy();
     expect(screen.getByText('All members together: 2 days')).toBeTruthy();
-    const whatsapp = screen.getByRole('link', { name: 'Share the last 7 days on WhatsApp' }).getAttribute('href') ?? '';
-    expect(decodeURIComponent(whatsapp)).toContain('Morning');
+    fireEvent.click(screen.getByRole('button', { name: 'Share progress' }));
+    const whatsapp = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(whatsapp)).toContain('Morning, the last 7 days');
     expect(decodeURIComponent(whatsapp)).toContain('Dana: 2 days');
+    fireEvent.click(screen.getByRole('button', { name: '30 days' }));
+    expect(screen.getByText('Last 30 days')).toBeTruthy();
+    expect(decodeURIComponent(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '')).toContain('Morning, the last 30 days');
     expect(dana.repo.memberships()[id]).toBeTruthy();
   });
 
