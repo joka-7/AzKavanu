@@ -255,6 +255,7 @@ export const fr: Strings = {
   copyLink: 'Copier le lien d’invitation',
   linkCopied: 'Lien copié. Il ne fonctionne que pour les personnes que vous avez invitées par e-mail.',
   leaveGroup: 'Quitter le groupe',
+  leaveMeeting: 'Quitter la réunion',
   deleteGroup: 'Supprimer le groupe',
   confirmLeave: 'Quitter ce groupe ? Votre propre parcours et votre progression sont conservés.',
   confirmLeaveOwner: 'Quitter ce groupe sans le supprimer ? Il reste pour ses membres, mais personne ne pourra restaurer son fichier ni inviter de nouvelles personnes.',
