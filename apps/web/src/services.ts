@@ -11,6 +11,7 @@ import {
   type LocalStorePort,
   type SyncReport,
 } from '@kavanu/core';
+import { pinDeviceLocale, deviceLocale } from './deviceLanguage';
 import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platform/googleAuth';
 import { GoogleDrive } from './platform/googleDrive';
 import { GoogleGroupFiles } from './platform/googleGroupFiles';
@@ -367,6 +368,8 @@ export async function createServices(): Promise<Services> {
     // Stored from the first run on, so a later change to the defaults never changes a person's language.
     await repo.seedSetting('locale', defaults.locale);
   }
+  // The language is this device's own from here on: another device on the same account cannot change it.
+  await pinDeviceLocale(repo);
 
   const notifier = createNotifier();
   let replanTimer: number | undefined;
@@ -377,7 +380,7 @@ export async function createServices(): Promise<Services> {
       void notifier.reconcile(
         planReminders(repo.tracks(), repo.context, new Date(), {
           windowDays: notifier.windowDays,
-          locale: repo.setting('locale', 'en'),
+          locale: deviceLocale(repo),
         }),
       );
     }, 250);

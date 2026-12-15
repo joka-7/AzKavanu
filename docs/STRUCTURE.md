@@ -382,6 +382,7 @@ AzKavanu/
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
 │       │   ├── css-custom-properties.d.ts        # Lets the style prop take --custom CSS properties without a cast
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
+│       │   ├── deviceLanguage.ts
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
 │       │   ├── i18n.fr.ts
@@ -413,6 +414,7 @@ AzKavanu/
 │       │   ├── StartupError.test.tsx
 │       │   ├── TourDialog.test.ts
 │       │   ├── TourDialogLanguage.test.tsx
+│       │   ├── deviceLanguage.test.ts
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── i18n.test.ts

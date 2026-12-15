@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
 import { describeError } from '../errors';
+import { setDeviceLocale } from '../deviceLanguage';
 import { intlFor, type Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
@@ -161,7 +162,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
         <h2 className="section-label">{t.language}</h2>
         <div className="segmented wide" role="group" aria-label={t.language}>
           {(['en', 'he', 'fr'] as Locale[]).map((l) => (
-            <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void repo.setSetting('locale', l)}>
+            <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void setDeviceLocale(repo, l)}>
               {l === 'en' ? 'English' : l === 'he' ? 'עברית' : 'Français'}
             </button>
           ))}

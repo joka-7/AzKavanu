@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { formatHlc } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceLocale } from '../../src/deviceLanguage';
 import { SettingsView } from '../../src/views/SettingsView';
 import { renderWith, testServices } from '../services';
 
@@ -40,7 +41,7 @@ describe('SettingsView', () => {
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
 
-    expect(services.repo.setting('locale', 'none')).toBe(locale);
+    expect(deviceLocale(services.repo)).toBe(locale);
   });
 
   it('lets the person make all text larger, and remembers the choice', async () => {

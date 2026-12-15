@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { deviceLocale } from '../src/deviceLanguage';
 import { TourDialog } from '../src/TourDialog';
 import { renderWith, testServices } from './services';
 
@@ -20,7 +21,7 @@ describe('TourDialog language buttons', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'עברית', hidden: true }));
 
-    expect(services.repo.setting('locale', 'en')).toBe('he');
+    expect(deviceLocale(services.repo)).toBe('he');
     expect(image()).toBe('./tour/he/1.webp');
     expect(screen.getByRole('button', { name: 'עברית', hidden: true }).getAttribute('aria-pressed')).toBe('true');
   });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useLocale, useRepo } from './context';
+import { setDeviceLocale } from './deviceLanguage';
 import type { Locale } from './i18n';
 
 export const TOUR_SLIDES = 5;
@@ -44,7 +45,7 @@ export function TourDialog({ onClose }: { onClose: () => void }) {
       {/* The first visit follows the device's language, so the person can change it here, before anything else. */}
       <div className="segmented wide" role="group" aria-label={t.language}>
         {(['en', 'he', 'fr'] as Locale[]).map((l) => (
-          <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void repo.setSetting('locale', l)}>
+          <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void setDeviceLocale(repo, l)}>
             {l === 'en' ? 'English' : l === 'he' ? 'עברית' : 'Français'}
           </button>
         ))}
