@@ -282,6 +282,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       }}
     >
       <h2>{t.newGroup}</h2>
+      <p className="muted small">{t.requiredNote}</p>
       <label className="field">
         <span>{t.groupName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
@@ -886,7 +887,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       )}
 
       {group.mode === 'progress' && group.members.length > 0 && (group.visibility !== 'owner-only' || owner) && (
-        <section className="invite-panel" aria-label={t.weekTitle(weekPeriod)}>
+        <details className="invite-panel week-panel">
+          <summary>{t.weekSummaryTitle}</summary>
           <h3 className="section-label">{t.weekTitle(weekPeriod)}</h3>
           <div className="segmented" role="group" aria-label={t.weekTitle(weekPeriod)}>
             {SUMMARY_PERIODS.map((period) => (
@@ -921,7 +923,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
               </a>
             </div>
           )}
-        </section>
+        </details>
       )}
 
       {owner && inviteOpen && (

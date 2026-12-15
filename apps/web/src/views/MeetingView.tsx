@@ -107,6 +107,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       }}
     >
       <h2>{t.newMeeting}</h2>
+      <p className="muted small">{t.requiredNote}</p>
       {initial && (
         <p className="muted small" role="status">
           {t.meetingFromLetsTalk}
@@ -418,7 +419,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
         </label>
       )}
-      <div className="actions">
+      <div className="actions group-actions">
         {!polling && (
           <>
             <button className="btn" onClick={() => downloadEvents([spec])}>
@@ -454,7 +455,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       {group.error && <p className="error" role="alert">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
       <div className="actions tight">
         <button className="btn danger" disabled={busy} onClick={() => void leave()}>
-          {t.leaveGroup}
+          {t.leaveMeeting}
         </button>
       </div>
     </section>

@@ -49,6 +49,19 @@ describe('ProgressView', () => {
     expect(screen.queryByRole('button', { name: 'Mark Daf Yomi as done (2026-11-10)' })).toBeNull();
   });
 
+  it('writes a missed day of the Hebrew calendar in letters, not as a number', async () => {
+    const services = await testServices();
+    await services.repo.setSetting('locale', 'he');
+    await services.repo.setSetting('calendar', 'hebrew');
+    const track = await services.repo.saveTrack(daf);
+    for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
+
+    renderWith(services, <ProgressView />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+
+    expect(screen.getByText('יום ג׳ ל׳ חשון')).toBeTruthy();
+  });
+
   it('marks a whole week done at once and goes back to the overview', async () => {
     const services = await testServices();
     const track = await services.repo.saveTrack(daf);

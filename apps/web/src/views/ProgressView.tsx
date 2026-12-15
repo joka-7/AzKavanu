@@ -1,3 +1,4 @@
+import { HDate } from '@hebcal/core';
 import { diffDays, groupByHebrewMonth, groupByWeek, toISODate, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useRepo } from '../context';
@@ -11,8 +12,12 @@ const formatter = (locale: string, calendar: Calendar, options: Intl.DateTimeFor
 
 const at = (date: ISODate) => new Date(`${date}T12:00:00`);
 
-const dayLabel = (date: ISODate, locale: string, calendar: Calendar) =>
-  formatter(locale, calendar, { weekday: 'short', day: 'numeric', month: 'short' }).format(at(date));
+const dayLabel = (date: ISODate, locale: string, calendar: Calendar) => {
+  const weekday = formatter(locale, calendar, { weekday: 'short' }).format(at(date));
+  // In Hebrew the day of a Hebrew month is written in letters (כ׳ בכסלו), not as the number 20.
+  if (calendar === 'hebrew' && locale === 'he') return `${weekday} ${new HDate(at(date)).renderGematriya(true).split(' ').slice(0, -1).join(' ')}`;
+  return formatter(locale, calendar, { weekday: 'short', day: 'numeric', month: 'short' }).format(at(date));
+};
 
 const monthLabel = (date: ISODate, locale: string) => formatter(locale, 'hebrew', { month: 'long', year: 'numeric' }).format(at(date));
 

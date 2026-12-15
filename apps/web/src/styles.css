@@ -514,3 +514,28 @@ a.session-link[target='_blank']::after { content: ''; width: 14px; height: 14px;
 .swatches { margin-top: 4px; }
 .swatches { gap: 6px; }
 .field .preset { padding: 8px 14px; font-size: 0.9rem; }
+
+/* A star on what must be filled in */
+label.field:has(> :required) > span::after { content: ' *'; color: var(--danger); font-weight: 700; }
+
+/* Groups: one card per member, a tidy action bar */
+.members { gap: 8px; margin: 8px 0 16px; }
+.member.head { padding-inline: 13px; }
+.member.head > :last-child { display: none; }
+.member:not(.head) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.week-panel .access-list li { background: none; border: 0; padding: 4px 0; }
+.week-panel .segmented { align-self: start; }
+.group-actions { gap: 8px; }
+.group-actions .btn { flex: 1 1 0; min-width: 96px; justify-content: center; }
+.group-actions .btn.primary { flex-basis: 100%; min-height: 44px; }
+.group-actions .btn { padding-inline: 8px; font-size: 0.88rem; line-height: 1.2; text-align: center; }
+.week-panel > summary { cursor: pointer; font-weight: 600; }
+.week-panel[open] > summary { margin-bottom: 10px; }
+.group-actions .btn { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.form-section { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.form-section > h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+.form-section .field.narrow { max-width: none; }
+.form-more { display: grid; gap: 14px; }
+.form-more > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.form-more[open] > summary { margin-bottom: 4px; }
+.form-section .swatch { width: 28px; height: 28px; }
