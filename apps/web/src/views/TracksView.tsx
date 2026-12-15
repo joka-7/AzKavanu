@@ -24,7 +24,7 @@ import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
 
 const DEFAULT_COLOR = '#27408b';
-const COLORS = ['#27408b', '#1f7a5c', '#b4532a', '#7a3e9d', '#a8324a', '#2f6f8f', '#8a6d1a', '#4a5560'];
+const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#6f4299', '#b83232', '#8c4d28'];
 
 /** The rule with its weekdays replaced; no days is stored as absent, not as an empty list. */
 function withDays({ days: _previous, ...rule }: ReminderRule, days: readonly number[]): ReminderRule {
