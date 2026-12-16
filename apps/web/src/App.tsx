@@ -2,6 +2,7 @@ import { parseDoneHash, parseMeetingLink, type MeetingDraft } from '@kavanu/core
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
+import { ViewBoundary } from './ViewBoundary';
 import { parseJoinHash } from './joinLink';
 import { prefs } from './platform/prefs';
 import { TourDialog } from './TourDialog';
@@ -230,6 +231,7 @@ export function App() {
         </p>
       )}
       <main id="main" tabIndex={-1} className="main">
+        <ViewBoundary key={tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         {tab === 'calendar' && <CalendarView onAddTrack={() => goTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
@@ -250,6 +252,7 @@ export function App() {
         )}
         {tab === 'settings' && <SettingsView onOpenTour={() => setTourOpen(true)} />}
         </Suspense>
+        </ViewBoundary>
       </main>
       {tourOpen && <TourDialog onClose={() => setTourOpen(false)} />}
     </div>

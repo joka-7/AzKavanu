@@ -378,6 +378,7 @@ AzKavanu/
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── TourDialog.tsx
+│       │   ├── ViewBoundary.tsx
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
 │       │   ├── confirm.tsx
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
@@ -415,6 +416,7 @@ AzKavanu/
 │       │   ├── StartupError.test.tsx
 │       │   ├── TourDialog.test.ts
 │       │   ├── TourDialogLanguage.test.tsx
+│       │   ├── ViewBoundary.test.tsx
 │       │   ├── confirm.test.tsx
 │       │   ├── deviceLanguage.test.ts
 │       │   ├── errors.test.ts
