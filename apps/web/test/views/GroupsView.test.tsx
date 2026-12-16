@@ -477,6 +477,16 @@ describe('GroupsView meeting with several times', () => {
   const options = ['2026-11-20T19:30', '2026-11-21T20:00'];
   const poll = { name: 'Study evening', displayName: 'Dana', startsAt: options[0]!, timeZone: 'Asia/Jerusalem', durationMinutes: 90, options };
 
+  it('offers links that open Google Meet and Zoom to start a call whose address is then pasted in', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+
+    expect(screen.getByRole('link', { name: 'Start a Google Meet call' }).getAttribute('href')).toBe('https://meet.google.com/new');
+    expect(screen.getByRole('link', { name: 'Start a Zoom meeting' }).getAttribute('href')).toBe('https://zoom.us/start/videomeeting');
+  });
+
   it('creates a poll from the form: the owner suggests two times and none is chosen yet', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await show(dana, undefined, 'meet');

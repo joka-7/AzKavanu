@@ -184,6 +184,8 @@ export const fr: Strings = {
   meetingTime: 'Début',
   meetingLength: 'Durée (minutes)',
   meetingWhere: 'Lieu, ou lien Zoom / Meet',
+  startMeet: 'Démarrer un appel Google Meet',
+  startZoom: 'Démarrer une réunion Zoom',
   meetingNote: 'Note',
   meetingJoinWhatsapp: 'Rejoindre le groupe WhatsApp',
   whatsappLinkLabel: 'Lien du groupe WhatsApp (facultatif)',

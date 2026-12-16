@@ -181,6 +181,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
+      <StartCallLinks />
       <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
       <fieldset className="field">
@@ -268,6 +269,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
+      <StartCallLinks />
       <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
       <div className="actions tight">
@@ -459,6 +461,22 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         </button>
       </div>
     </section>
+  );
+}
+
+/** Opens the call services' own "new meeting" pages; the organizer copies the address they show into the place field. */
+function StartCallLinks() {
+  const { t } = useLocale();
+  return (
+    <p className="muted small start-call">
+      <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer">
+        {t.startMeet}
+      </a>
+      {' · '}
+      <a href="https://zoom.us/start/videomeeting" target="_blank" rel="noopener noreferrer">
+        {t.startZoom}
+      </a>
+    </p>
   );
 }
 
