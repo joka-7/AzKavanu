@@ -1,6 +1,6 @@
 import { addDays, dayOfWeek, toISODate, toLocalDate } from './dates';
 import { resolveLink } from './links';
-import type { StudyTrack } from './model';
+import type { ReminderRule, StudyTrack } from './model';
 import { isDoneOn, periodProgress, sessionOn, type ScheduleContext } from './schedule';
 
 export interface DesiredNotification {
@@ -17,6 +17,16 @@ export interface DesiredNotification {
 export interface PlanOptions {
   windowDays?: number;
   locale?: string;
+}
+
+/**
+ * The rules that apply on a date. A rule limited to weekdays replaces the every-day rules on those
+ * days, so "20:00 daily, but 14:00 on Fridays" fires once on a Friday, not twice.
+ */
+function rulesFor(rules: readonly ReminderRule[], date: string): ReminderRule[] {
+  const weekday = dayOfWeek(date);
+  const chosen = rules.filter((r) => r.days?.length && r.days.includes(weekday));
+  return chosen.length > 0 ? chosen : rules.filter((r) => !r.days?.length);
 }
 
 /**
@@ -45,9 +55,8 @@ export function planReminders(
       const quota = periodProgress(track.schedule, date, ctx.doneDates);
       if (quota && quota.done >= quota.target) continue;
       const done = isDoneOn(ctx.doneDates, date);
-      for (const rule of track.reminders) {
+      for (const rule of rulesFor(track.reminders, date)) {
         if (rule.onlyIfNotDone && done) continue;
-        if (rule.days?.length && !rule.days.includes(dayOfWeek(date))) continue;
         const [h, m] = rule.time.split(':').map(Number);
         const fireAt = toLocalDate(date, h, m).getTime();
         if (fireAt <= now.getTime()) continue;

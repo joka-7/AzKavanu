@@ -124,6 +124,7 @@ export const fr: Strings = {
   addReminder: 'Ajouter un rappel',
   onlyIfNotDone: 'Seulement si ce n’est pas encore fait',
   reminderDays: 'Seulement ces jours (aucun choix = chaque jour d’étude)',
+  reminderDaysTrack: 'Seulement ces jours (aucun choix = chaque jour d’étude). Les jours choisis, elle remplace le rappel de tous les jours.',
   remove: 'Retirer',
   save: 'Enregistrer',
   cancel: 'Annuler',
