@@ -134,6 +134,8 @@ export const fr: Strings = {
   undo: 'Rétablir',
   trackDeleted: (title) => `« ${title} » supprimé.`,
   confirmAction: 'Confirmer',
+  timeHour: 'heure',
+  timeMinute: 'minute',
   confirmDelete: 'Supprimer ce parcours ? Son historique reste dans vos données mais il n’apparaîtra plus.',
   edit: 'Modifier',
   scheduleDaily: 'Tous les jours',

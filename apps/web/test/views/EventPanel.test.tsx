@@ -41,7 +41,8 @@ describe('EventPanel', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add another time' }));
-    fireEvent.change(screen.getByLabelText('Start 2'), { target: { value: '21:00' } });
+    fireEvent.change(screen.getByLabelText('Start 2, hour'), { target: { value: '21' } });
+    fireEvent.change(screen.getByLabelText('Start 2, minute'), { target: { value: '00' } });
 
     const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(links).toHaveLength(2);

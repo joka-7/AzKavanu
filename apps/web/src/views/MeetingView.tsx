@@ -9,6 +9,7 @@ import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
+import { TimeField } from './TimeField';
 
 /** A meeting group, which has a meeting and no study track behind it. */
 export type MeetingGroup = GroupView & { meeting: Meeting };
@@ -144,12 +145,10 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
                 value={slot.date}
                 onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
               />
-              <input
-                required
-                type="time"
-                aria-label={`${t.meetingTime}, ${t.pollTimeN(i + 1)}`}
+              <TimeField
+                label={`${t.meetingTime}, ${t.pollTimeN(i + 1)}`}
                 value={slot.time}
-                onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
+                onChange={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: v } : x)))}
               />
               {slots.length > 2 && (
                 <button type="button" className="session-link" aria-label={t.pollRemoveTime(i + 1)} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
@@ -170,10 +169,10 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
             <span>{t.meetingDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="field narrow">
+          <div className="field narrow">
             <span>{t.meetingTime}</span>
-            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
+            <TimeField label={t.meetingTime} value={time} onChange={setTime} />
+          </div>
         </>
       )}
       <label className="field narrow">
@@ -262,10 +261,10 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
             <span>{t.meetingDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="field narrow">
+          <div className="field narrow">
             <span>{t.meetingTime}</span>
-            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
+            <TimeField label={t.meetingTime} value={time} onChange={setTime} />
+          </div>
         </>
       )}
       <label className="field narrow">

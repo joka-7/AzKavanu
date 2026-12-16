@@ -36,3 +36,17 @@ export async function answerConfirm(accept: boolean) {
   if (!action) throw new Error('The confirmation dialog has no action button');
   await act(async () => void fireEvent.click(accept ? action : cancel));
 }
+
+/** The time a TimeField shows, as `HH:MM`. */
+export function timeOf(label: string): string {
+  const hour = screen.getByLabelText<HTMLSelectElement>(`${label}, hour`).value;
+  const minute = screen.getByLabelText<HTMLSelectElement>(`${label}, minute`).value;
+  return `${hour}:${minute}`;
+}
+
+/** Sets a TimeField to `HH:MM`. */
+export function setTime(label: string, value: string): void {
+  const [hour = '', minute = ''] = value.split(':');
+  fireEvent.change(screen.getByLabelText(`${label}, hour`), { target: { value: hour } });
+  fireEvent.change(screen.getByLabelText(`${label}, minute`), { target: { value: minute } });
+}

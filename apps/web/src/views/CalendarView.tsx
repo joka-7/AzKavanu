@@ -22,6 +22,7 @@ import { intlFor } from '../i18n';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 import { WeekdayPicker } from './WeekdayPicker';
+import { TimeField } from './TimeField';
 
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
 function isSefaria(url: string): boolean {
@@ -464,10 +465,10 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                     >
                       <strong>{t.remindMe}</strong>
                       {times && <span className="muted small">{t.reminderExisting(times)}</span>}
-                      <label className="field narrow">
+                      <div className="field narrow">
                         <span>{t.reminderAt}</span>
-                        <input type="time" required value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} />
-                      </label>
+                        <TimeField label={t.reminderAt} value={reminderTime} onChange={setReminderTime} />
+                      </div>
                       <label className="choice">
                         <input
                           type="checkbox"

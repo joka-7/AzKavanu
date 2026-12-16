@@ -6,7 +6,7 @@ import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
-import { answerConfirm, renderWith, testServices } from '../services';
+import { answerConfirm, renderWith, setTime, testServices, timeOf } from '../services';
 
 const TODAY = '2026-11-12';
 const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
@@ -514,7 +514,7 @@ describe('GroupsView meetings', () => {
     await show(dana, undefined, 'meet');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Place, or a Zoom / Meet link'), { target: { value: 'Room 4' } });
-    fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '20:15' } });
+    setTime('Starts at', '20:15');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await settle();
 
@@ -659,7 +659,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
 
     expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
     expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-11-20');
-    expect(screen.getByLabelText<HTMLInputElement>('Starts at').value).toBe('21:30');
+    expect(timeOf('Starts at')).toBe('21:30');
     expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('90');
     expect(screen.getByText('Times are in Asia/Jerusalem.')).toBeTruthy();
     expect(screen.getByText('Filled in from LetsTalk. Check the time before you create the meeting.')).toBeTruthy();
@@ -683,7 +683,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Suggest several times and let everyone vote' }));
 
     expect(screen.getByLabelText<HTMLInputElement>('Date, Time 1').value).toBe('2026-11-20');
-    expect(screen.getByLabelText<HTMLInputElement>('Starts at, Time 1').value).toBe('21:30');
+    expect(timeOf('Starts at, Time 1')).toBe('21:30');
   });
 
   it('lets the draft go, creating nothing, when the person cancels', async () => {
