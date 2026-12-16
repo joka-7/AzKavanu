@@ -15,7 +15,7 @@ import {
   type Repository,
   type StudyTrack,
 } from '@kavanu/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { downloadCalendarFile } from '../calendarFile';
 import { useLocale, useRepo, useServices } from '../context';
 import { intlFor } from '../i18n';
@@ -106,6 +106,42 @@ function monthModel(anchor: ISODate, hebrew: boolean, locale: string): MonthMode
   return { title, subtitle, cells, first, last };
 }
 
+/** The grid's cells, a week to a row. */
+function weeks(cells: ISODate[]): ISODate[][] {
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
+
+/** The same day of the month before (`step` -1) or after (+1), or its last day when that month is shorter. */
+function sameDayOfMonth(date: ISODate, month: MonthModel, step: 1 | -1, hebrew: boolean): ISODate {
+  const { first, last } = monthModel(step === 1 ? addDays(month.last, 1) : addDays(month.first, -1), hebrew, 'en');
+  const dayOf = (d: ISODate) => (hebrew ? new HDate(toLocalDate(d)).getDate() : parseISODate(d).d);
+  return addDays(first, Math.min(dayOf(date), dayOf(last)) - 1);
+}
+
+/** The day a key moves the grid to from `date`, or null for a key the grid does not handle. */
+function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthModel, hebrew: boolean): ISODate | null {
+  switch (key) {
+    case 'ArrowRight':
+      return addDays(date, forward);
+    case 'ArrowLeft':
+      return addDays(date, -forward);
+    case 'ArrowDown':
+      return addDays(date, 7);
+    case 'ArrowUp':
+      return addDays(date, -7);
+    case 'Home':
+      return addDays(date, -dayOfWeek(date));
+    case 'End':
+      return addDays(date, 6 - dayOfWeek(date));
+    case 'PageDown':
+      return sameDayOfMonth(date, month, 1, hebrew);
+    case 'PageUp':
+      return sameDayOfMonth(date, month, -1, hebrew);
+    default:
+      return null;
+  }
+}
+
 export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   const repo = useRepo();
   const { notifier } = useServices();
@@ -153,6 +189,35 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(intlLocale, { weekday: 'short' }).format(new Date(2026, 10, 1 + i)),
   );
+  const dayLabel = new Intl.DateTimeFormat(intlLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  // One tab stop for the whole month: the chosen day, or the 1st when the chosen day is in another month.
+  const tabStop = month.cells.includes(selected) ? selected : month.first;
+  const gridRef = useRef<HTMLDivElement>(null);
+  /** Set by a key press in the grid, so the day it moved to takes the focus once it is drawn. */
+  const focusPending = useRef(false);
+  useEffect(() => {
+    if (!focusPending.current) return;
+    focusPending.current = false;
+    gridRef.current?.querySelector<HTMLElement>(`[data-date="${selected}"]`)?.focus();
+  }, [selected]);
+
+  /** Arrow keys move by day and week (mirrored right to left), Home and End to the week's ends, Page keys by month. */
+  const onGridKey = (e: KeyboardEvent<HTMLDivElement>, date: ISODate) => {
+    // With a modifier the key belongs to the browser: Alt+Left is Back.
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const forward = locale === 'he' ? -1 : 1;
+    const target = keyTarget(e.key, date, forward, month, hebrew);
+    if (target === null) return;
+    e.preventDefault();
+    // Selecting the same day again renders nothing, so the effect would never run and clear the flag.
+    if (target === selected) {
+      gridRef.current?.querySelector<HTMLElement>(`[data-date="${selected}"]`)?.focus();
+      return;
+    }
+    focusPending.current = true;
+    setSelected(target);
+    setAnchor(target);
+  };
 
   const selectedHd = new HDate(toLocalDate(selected));
   const weekday = new Intl.DateTimeFormat(intlLocale, { weekday: 'long' }).format(toLocalDate(selected));
@@ -471,52 +536,69 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
             </div>
           </div>
         )}
-        <div className="grid" role="grid" id="month-grid" hidden={!monthOpen}>
-          {weekdayNames.map((w, i) => (
-            <div key={w} className="weekday" role="columnheader">
-              {w}
-              {locale === 'en' && <span className="weekday-he">{HEBREW_WEEKDAYS[i]}</span>}
+        <div className="grid" role="grid" id="month-grid" aria-label={month.title} hidden={!monthOpen} ref={gridRef}>
+          <div role="row" className="grid-row">
+            {weekdayNames.map((w, i) => (
+              <div key={w} className="weekday" role="columnheader">
+                {w}
+                {locale === 'en' && <span className="weekday-he">{HEBREW_WEEKDAYS[i]}</span>}
+              </div>
+            ))}
+          </div>
+          {weeks(month.cells).map((week) => (
+            <div key={week[0]} role="row" className="grid-row">
+              {week.map((date) => {
+                const { d } = parseISODate(date);
+                const hd = new HDate(toLocalDate(date));
+                const hText = gematriya(hd.getDate());
+                // A flexible track has no assigned days, so the grid marks only the days it was done.
+                const daySessions = repo.sessions(date).filter((x) => !x.optional || repo.isDone(x.trackId, date));
+                const dayDone = daySessions.filter((s) => repo.isDone(s.trackId, date)).length;
+                const classes = ['cell'];
+                if (date < month.first || date > month.last) classes.push('other');
+                if (date === today) classes.push('is-today');
+                if (date === selected) classes.push('is-selected');
+                const label = [
+                  dayLabel.format(toLocalDate(date)),
+                  locale === 'he' ? hd.renderGematriya(true) : hd.render('en'),
+                  daySessions.length > 0 ? t.doneOf(dayDone, daySessions.length) : t.dayNothing,
+                ].join(', ');
+                return (
+                  <div
+                    key={date}
+                    role="gridcell"
+                    data-date={date}
+                    className={classes.join(' ')}
+                    tabIndex={date === tabStop ? 0 : -1}
+                    aria-selected={date === selected}
+                    aria-current={date === today ? 'date' : undefined}
+                    onClick={() => setSelected(date)}
+                    onKeyDown={(e) => onGridKey(e, date)}
+                  >
+                    {/* The name is this text, not an aria-label, so the digits shown and the name read never disagree. */}
+                    <span className="visually-hidden">{label}</span>
+                    <span className="cell-num" aria-hidden="true">
+                      <span className="greg">{hebrew ? hText : d}</span>
+                      <span className="heb">{hebrew ? d : hText}</span>
+                    </span>
+                    <span className="dots" aria-hidden="true">
+                      {daySessions.map((s) => {
+                        const track = trackById.get(s.trackId);
+                        if (!track) return null;
+                        return (
+                          <span
+                            key={s.trackId}
+                            className={repo.isDone(s.trackId, date) ? 'dot filled' : 'dot'}
+                            style={{ '--track': track.color }}
+                          />
+                        );
+                      })}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           ))}
-          {month.cells.map((date) => {
-            const { d } = parseISODate(date);
-            const hDay = new HDate(toLocalDate(date)).getDate();
-            const hText = gematriya(hDay);
-            // A flexible track has no assigned days, so the grid marks only the days it was done.
-            const daySessions = repo.sessions(date).filter((x) => !x.optional || repo.isDone(x.trackId, date));
-            const classes = ['cell'];
-            if (date < month.first || date > month.last) classes.push('other');
-            if (date === today) classes.push('is-today');
-            if (date === selected) classes.push('is-selected');
-            return (
-              <button
-                key={date}
-                role="gridcell"
-                className={classes.join(' ')}
-                aria-pressed={date === selected}
-                aria-label={date}
-                onClick={() => setSelected(date)}
-              >
-                <span className="cell-num">
-                  <span className="greg">{hebrew ? hText : d}</span>
-                  <span className="heb">{hebrew ? d : hText}</span>
-                </span>
-                <span className="dots">
-                  {daySessions.map((s) => {
-                    const track = trackById.get(s.trackId);
-                    if (!track) return null;
-                    return (
-                      <span
-                        key={s.trackId}
-                        className={repo.isDone(s.trackId, date) ? 'dot filled' : 'dot'}
-                        style={{ '--track': track.color }}
-                      />
-                    );
-                  })}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </section>
     </div>
