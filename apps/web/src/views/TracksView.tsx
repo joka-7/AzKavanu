@@ -320,7 +320,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     const d = blankDraft(tracks.length);
     d.material = p.material;
     d.judaism = category?.key === 'judaism';
-    d.defaultTitle = p.cycle ? cycles[p.cycle] : p.key === 'custom' || p.key === 'language' ? '' : (p.label?.(t) ?? '');
+    d.defaultTitle = p.key === 'custom' || p.key === 'language' ? '' : (p.label?.(t) ?? (p.cycle ? cycles[p.cycle] : ''));
     if (p.cycle) d.cycle = p.cycle;
     if (p.when) d.when = p.when;
     if (p.times) d.times = String(p.times);
@@ -478,7 +478,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             <div className="presets">
               {presets.map((p) => (
                 <button key={p.key} className="preset" onClick={() => startFrom(p)}>
-                  {p.cycle ? cycles[p.cycle] : p.label?.(t)}
+                  {p.label?.(t) ?? (p.cycle ? cycles[p.cycle] : undefined)}
                 </button>
               ))}
             </div>

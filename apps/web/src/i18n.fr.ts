@@ -380,6 +380,7 @@ export const fr: Strings = {
   catMishnah: 'Mishna',
   catHalacha: 'Halakha',
   catTanakh: 'Torah et Tanakh',
+  pShnayimMikra: 'Chnayim mikra vé’échad targoum',
   catMussar: 'Moussar et hassidisme',
   catGeneral: 'Autre chose',
   pTalmudOwn: 'Un daf à mon rythme',
