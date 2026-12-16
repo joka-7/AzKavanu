@@ -18,6 +18,7 @@ import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
+import { KeyMissingNotice } from './KeyMissingNotice';
 
 interface Props {
   join: { fileId: string; ownerKey?: string } | null;
@@ -892,7 +893,11 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </ul>
         </div>
       )}
-      {group.error && <p className="error" role="alert">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
+      {group.errorCode === 'signingKeyMissing' ? (
+        <KeyMissingNotice group={group} groups={groups} />
+      ) : (
+        group.error && <p className="error" role="alert">{group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>
+      )}
 
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>

@@ -610,6 +610,47 @@ describe('signed shared-progress groups', () => {
     expect(files.files.get(fileId)!.version).toBe(before);
   });
 
+  describe('rejoinGroup', () => {
+    async function lostKey() {
+      const t = await trio();
+      const laterDevice = await user('Eli', t.files);
+      await laterDevice.repo.saveMembership(t.groupId, { ...t.eli.repo.memberships()[t.groupId]! });
+      await laterDevice.groups.sync();
+      return { ...t, laterDevice };
+    }
+
+    it('starts a new section with this device\'s own key, so the error goes away', async () => {
+      const { laterDevice, groupId, eli } = await lostKey();
+      expect(laterDevice.groups.groups()[0]!.errorCode).toBe('signingKeyMissing');
+      const oldMember = laterDevice.repo.memberships()[groupId]!.memberId;
+
+      await laterDevice.groups.rejoinGroup(groupId, 'Eli');
+
+      const now = laterDevice.repo.memberships()[groupId]!;
+      expect(now.left).toBe(false);
+      expect(now.memberId).not.toBe(oldMember);
+      expect(laterDevice.groups.groups()[0]!.error).toBeUndefined();
+      expect(eli.repo.memberships()[groupId]!.memberId).toBe(oldMember);
+    });
+
+    it('keeps the group, its file and the track the person was following', async () => {
+      const { laterDevice, groupId, fileId } = await lostKey();
+      const before = laterDevice.repo.memberships()[groupId]!;
+
+      await laterDevice.groups.rejoinGroup(groupId, 'Eli');
+
+      const now = laterDevice.repo.memberships()[groupId]!;
+      expect(now.driveFileId).toBe(fileId);
+      expect(now.trackId).toBe(before.trackId);
+      expect(now.ownerKey).toBe(before.ownerKey);
+    });
+
+    it('refuses for the owner, whose leaving would take the group away from everyone', async () => {
+      const { dana, groupId } = await trio();
+      await expect(dana.groups.rejoinGroup(groupId, 'Dana')).rejects.toThrow('owner');
+    });
+  });
+
   describe('against a file made to look unsigned or replaced', () => {
     async function downgraded() {
       const t = await trio();

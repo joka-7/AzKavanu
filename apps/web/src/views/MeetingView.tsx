@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { useConfirm } from '../confirm';
+import { KeyMissingNotice } from './KeyMissingNotice';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
@@ -462,7 +463,11 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
 
       {notice && <p className="done-note" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {group.error && <p className="error" role="alert">{group.errorCode === 'signingKeyMissing' ? t.groupKeyMissing : group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>}
+      {group.errorCode === 'signingKeyMissing' ? (
+        <KeyMissingNotice group={group} groups={groups} />
+      ) : (
+        group.error && <p className="error" role="alert">{group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>
+      )}
       <div className="actions tight">
         <button className="btn danger" disabled={busy} onClick={() => void leave()}>
           {t.leaveMeeting}
