@@ -12,7 +12,6 @@ import {
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
-  PRIVATE_GROUP_SCHEMA_VERSION,
   APPROVAL_GROUP_SCHEMA_VERSION,
 } from '../src';
 

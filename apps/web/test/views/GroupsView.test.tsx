@@ -79,6 +79,44 @@ describe('GroupsView', () => {
     expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
   });
 
+  it('shows the owner the number a waiting member gave, and marks it when it is on the list the owner typed', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Closed', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, approval: true });
+    const eli = await person('Eli', files);
+    const noa = await person('Noa', files);
+    const fileId = dana.repo.memberships()[id]!.driveFileId;
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, contact: '050-123-4567' });
+    await noa.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null, contact: '052-999-8888' });
+    await dana.groups.sync();
+
+    await show(dana);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Numbers you expect (kept on this device only)' }), { target: { value: '+972 50 123 4567\n054-000-0000' } });
+
+    const eliRow = screen.getByText('Eli').closest('li')!;
+    const noaRow = screen.getByText('Noa').closest('li')!;
+    expect(eliRow.textContent).toContain('050-123-4567');
+    expect(eliRow.textContent).toContain('On your list');
+    expect(noaRow.textContent).toContain('052-999-8888');
+    expect(noaRow.textContent).not.toContain('On your list');
+  });
+
+  it('creates a group that approves every member when the owner ticks the box, with no size limit', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.repo.saveTrack(daf);
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Closed' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Shared progress\b(?!, organizer)/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I approve each person who joins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    const fileId = dana.repo.memberships()[dana.groups.groups()[0]!.id]!.driveFileId;
+    expect((await dana.groups.peek(fileId)).approval).toBe(true);
+  });
+
   it('runs an action tapped while sign-in is being renewed once the renewal is done, instead of failing', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -371,6 +409,29 @@ describe('GroupsView', () => {
   });
 });
 
+describe('GroupsView joining a group that approves its members', () => {
+  it('asks for a phone number when the group approves everyone, and keeps it for the owner', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Closed', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, approval: true });
+    const fileId = dana.repo.memberships()[id]!.driveFileId;
+    const ownerKey = dana.repo.memberships()[id]!.ownerKey!;
+    const eli = await person('Eli', files);
+    const sync = new ConnectedSync(eli.repo, eli.store, null);
+    sync.groups = eli.groups;
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="learn" onSwitchMode={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    await settle();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your phone number, so the organizer can tell it is you' }), { target: { value: '050-123-4567' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await settle();
+    await dana.groups.sync();
+
+    expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+  });
+});
+
 describe('GroupsView meetings', () => {
   afterEach(cleanup);
   const meeting = { name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, where: 'Beit Midrash', note: 'Bring Bava Metzia' };
@@ -476,6 +537,20 @@ describe('GroupsView meeting with several times', () => {
   afterEach(cleanup);
   const options = ['2026-11-20T19:30', '2026-11-21T20:00'];
   const poll = { name: 'Study evening', displayName: 'Dana', startsAt: options[0]!, timeZone: 'Asia/Jerusalem', durationMinutes: 90, options };
+
+  it('creates a meeting that approves every member when the owner ticks the box', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Closed evening' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I approve each person who joins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    const fileId = dana.groups.groups()[0]!.driveFileId;
+    expect((await dana.groups.peek(fileId)).approval).toBe(true);
+  });
 
   it('offers links that open Google Meet and Zoom to start a call whose address is then pasted in', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());

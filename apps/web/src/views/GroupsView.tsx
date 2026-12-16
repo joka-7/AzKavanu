@@ -8,7 +8,8 @@ import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { canShare, parseInvitePhones, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { prefs } from '../platform/prefs';
+import { canShare, parseInvitePhone, parseInvitePhones, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
@@ -197,6 +198,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [makingTrack, setMakingTrack] = useState(false);
   const [description, setDescription] = useState('');
   const [maxMembers, setMaxMembers] = useState('');
+  const [approval, setApproval] = useState(false);
   const [mode, setMode] = useState<GroupMode>('schedule');
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
   // Shared progress is edited by everyone who can open it, so it starts closed to the link.
@@ -265,6 +267,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, description, inviteNote)),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
+        ...(mode === 'progress' && approval ? { approval: true } : {}),
       });
       onDone(id);
     } catch (err) {
@@ -326,6 +329,10 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
             <span>{t.groupMax}</span>
             <input type="number" min={2} max={100} value={maxMembers} onChange={(e) => setMaxMembers(e.target.value)} />
           </label>
+          <label className="choice">
+            <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> {t.groupApproval}
+          </label>
+          <p className="muted small">{t.groupApprovalHint}</p>
           <p className="muted small">{ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>
         </>
       )}
@@ -378,6 +385,12 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   );
 }
 
+/** Whether a number a person gave is one the organizer listed; a contact that is not a readable number matches nothing. */
+function isExpected(contact: string, expected: ReadonlySet<string>): boolean {
+  const phone = parseInvitePhone(contact);
+  return phone !== null && expected.has(phone.whatsapp);
+}
+
 function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
   const repo = useRepo();
   const groups = useGroupManager();
@@ -386,6 +399,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
   const [info, setInfo] = useState<GroupPreview | null>(null);
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
   const [trackId, setTrackId] = useState('');
+  const [contact, setContact] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -415,7 +429,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
     setError(null);
     try {
       await sync.renewed();
-      const input = { fileId, displayName, trackId: trackId || null, ...(ownerKey ? { ownerKey } : {}) };
+      const input = { fileId, displayName, trackId: trackId || null, ...(ownerKey ? { ownerKey } : {}), ...(info?.approval && contact.trim() ? { contact: contact.trim() } : {}) };
       let id: string;
       try {
         id = await groups.joinGroup(input);
@@ -468,6 +482,15 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
               <span>{t.yourName}</span>
               <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             </label>
+          )}
+          {info.approval && (
+            <>
+              <label className="field">
+                <span>{t.joinContact}</span>
+                <input type="tel" dir="ltr" maxLength={40} placeholder="050-123-4567" value={contact} onChange={(e) => setContact(e.target.value)} />
+              </label>
+              <p className="muted small">{info.visibility === 'owner-only' ? t.joinContactPrivate : t.joinContactHint}</p>
+            </>
           )}
           {info.track && (
             <label className="field">
@@ -548,6 +571,10 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(group.name);
   const [maxDraft, setMaxDraft] = useState(group.maxMembers === undefined ? '' : String(group.maxMembers));
+  // The numbers the organizer expects stay on this device: they are only for comparing with what people give.
+  const expectedKey = `kavanu.expected.${group.id}`;
+  const [expected, setExpected] = useState(prefs.get(expectedKey) ?? '');
+  const expectedWhatsapp = new Set(parseInvitePhones(expected).valid.map((p) => p.whatsapp));
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -829,10 +856,31 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         <div className="invite-panel">
           <h3 className="section-label">{t.pendingTitle}</h3>
           <p className="muted small">{t.pendingNote}</p>
+          <label className="field">
+            <span>{t.expectedNumbers}</span>
+            <textarea
+              rows={2}
+              dir="ltr"
+              value={expected}
+              onChange={(e) => {
+                setExpected(e.target.value);
+                prefs.set(expectedKey, e.target.value);
+              }}
+            />
+          </label>
           <ul className="access-list">
             {group.pending.map((p) => (
               <li key={p.memberId}>
-                <span>{p.unreadable ? t.privateUnreadable : p.displayName}</span>
+                <span>
+                  {p.unreadable ? t.privateUnreadable : p.displayName}
+                  {p.contact && (
+                    <>
+                      <br />
+                      <span className="muted small" dir="ltr">{p.contact}</span>
+                      {isExpected(p.contact, expectedWhatsapp) && <span className="chip"> {t.onYourList}</span>}
+                    </>
+                  )}
+                </span>
                 <button className="btn primary" disabled={busy} onClick={() => void approve(p.memberId, p.displayName)} aria-label={`${t.approve}: ${p.unreadable ? t.privateUnreadable : p.displayName}`}>
                   {t.approve}
                 </button>
