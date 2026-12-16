@@ -19,7 +19,7 @@ describe('EventPanel', () => {
     });
     renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
 
-    expect(screen.getByRole('button', { name: 'Add to my calendar' }).className).toContain('primary');
+    expect(screen.getByRole('button', { name: 'Open in my calendar app' }).className).toContain('primary');
     expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href')).toContain('calendar.google.com');
   });
 

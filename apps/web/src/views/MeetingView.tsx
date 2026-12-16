@@ -137,7 +137,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <fieldset className="field">
           <legend>{t.pollTimesLegend}</legend>
           {slots.map((slot, i) => (
-            <div key={slot.key} className="actions tight">
+            <div key={slot.key} className="slot-row">
               <input
                 required
                 type="date"
@@ -184,6 +184,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
+      <p className="muted small">{t.meetingWhereHint}</p>
       <StartCallLinks />
       <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
@@ -276,6 +277,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
+      <p className="muted small">{t.meetingWhereHint}</p>
       <StartCallLinks />
       <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
@@ -432,7 +434,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       <div className="actions group-actions meeting-actions">
         {!polling && (
           <>
-            <button className="btn" onClick={() => downloadEvents([spec])}>
+            <button className="btn primary" onClick={() => downloadEvents([spec])}>
               {t.meetingCalendar}
             </button>
             <a className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
