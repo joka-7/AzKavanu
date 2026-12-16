@@ -615,6 +615,7 @@ export const fr: Strings = {
   nextDay: 'Jour suivant',
   showMonth: 'Afficher le mois',
   hideMonth: 'Masquer le mois',
+  dayNothing: 'rien de prévu',
   moreOptions: 'Plus d’options',
   moreActions: 'Plus',
   groupCalendarPrompt: 'Ajouter l’étude de ce groupe à votre calendrier ?',

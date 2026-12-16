@@ -1,0 +1,117 @@
+// @vitest-environment happy-dom
+import type { TrackInput } from '@kavanu/core';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setDeviceLocale } from '../../src/deviceLanguage';
+import { CalendarView } from '../../src/views/CalendarView';
+import { renderWith, testServices } from '../services';
+
+const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
+
+async function renderCalendar(locale: 'en' | 'he' = 'en') {
+  const services = await testServices();
+  await setDeviceLocale(services.repo, locale);
+  await services.repo.setSetting('calendar', 'gregorian');
+  renderWith(services, <CalendarView onAddTrack={() => {}} />);
+  return services;
+}
+
+const grid = () => screen.getByRole('grid');
+const cell = (name: RegExp) => within(grid()).getByRole('gridcell', { name });
+const press = (target: Element, key: string) => act(async () => void fireEvent.keyDown(target, { key }));
+
+describe('CalendarView', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 12, 12)); // Thursday 12 November 2026
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('builds the month grid from rows: a header row of weekdays, then one row per week', async () => {
+    await renderCalendar();
+
+    const rows = within(grid()).getAllByRole('row');
+
+    expect(within(rows[0]!).getAllByRole('columnheader')).toHaveLength(7);
+    expect(rows.slice(1).every((row) => within(row).getAllByRole('gridcell').length === 7)).toBe(true);
+    expect(rows.slice(1)).toHaveLength(5); // 1 Nov 2026 is a Sunday; the 30th starts the fifth week
+  });
+
+  it.each([
+    ['a day with a study names its weekday, both dates and how much is done', true, /^Thursday, 12 November 2026, \d+\w+ of \w+, 5787, 0 of 1 done$/],
+    ['a day with nothing scheduled says so', false, /^Thursday, 12 November 2026, \d+\w+ of \w+, 5787, nothing scheduled$/],
+  ])('%s', async (_, withTrack, expected) => {
+    const services = await testServices();
+    await services.repo.setSetting('calendar', 'gregorian');
+    if (withTrack) await services.repo.saveTrack(daf);
+
+    renderWith(services, <CalendarView onAddTrack={() => {}} />);
+
+    expect(within(grid()).getAllByRole('gridcell', { name: expected })).toHaveLength(1);
+  });
+
+  it('marks today as the current date and the chosen day as selected, without toggle-button state', async () => {
+    await renderCalendar();
+
+    const today = cell(/\s12 November 2026/);
+
+    expect(today.getAttribute('aria-current')).toBe('date');
+    expect(today.getAttribute('aria-selected')).toBe('true');
+    expect(today.hasAttribute('aria-pressed')).toBe(false);
+    expect(cell(/\s13 November 2026/).getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('is one tab stop: only the chosen day can be reached with Tab', async () => {
+    await renderCalendar();
+
+    const tabbable = within(grid()).getAllByRole('gridcell').filter((c) => c.tabIndex === 0);
+
+    expect(tabbable).toEqual([cell(/\s12 November 2026/)]);
+  });
+
+  it.each([
+    ['en', 'ArrowRight', /\s13 November 2026/],
+    ['en', 'ArrowLeft', /\s11 November 2026/],
+    ['en', 'ArrowDown', /\s19 November 2026/],
+    ['en', 'ArrowUp', /\s5 November 2026/],
+    ['en', 'Home', /\s8 November 2026/],
+    ['en', 'End', /\s14 November 2026/],
+    ['he', 'ArrowLeft', /\s13 בנובמבר 2026/],
+    ['he', 'ArrowRight', /\s11 בנובמבר 2026/],
+  ] as const)('in %s, %s moves the chosen day and the focus', async (locale, key, expected) => {
+    await renderCalendar(locale);
+    const start = within(grid()).getAllByRole('gridcell').find((c) => c.tabIndex === 0)!;
+
+    await press(start, key);
+
+    const target = cell(expected);
+    expect(target.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(target);
+    expect(target.tabIndex).toBe(0);
+  });
+
+  it.each([
+    ['PageDown', 'December 2026', /\s12 December 2026/],
+    ['PageUp', 'October 2026', /\s12 October 2026/],
+  ])('%s moves to the same day of the next or previous month', async (key, title, expected) => {
+    await renderCalendar();
+
+    await press(cell(/\s12 November 2026/), key);
+
+    expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+    expect(document.activeElement).toBe(cell(expected));
+  });
+
+  it('follows an arrow past the last week into the next month', async () => {
+    await renderCalendar();
+    await press(cell(/\s12 November 2026/), 'PageDown'); // 12 December
+    for (let i = 0; i < 3; i++) await press(document.activeElement!, 'ArrowDown'); // 2 January 2027
+
+    expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy();
+    expect(document.activeElement).toBe(cell(/\s2 January 2027/));
+  });
+});
