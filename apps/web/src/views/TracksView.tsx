@@ -17,6 +17,7 @@ import {
 import { gematriya } from '@hebcal/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo } from '../context';
+import { useConfirm } from '../confirm';
 import { describeSchedule, weekdayNames } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
@@ -285,6 +286,7 @@ interface TracksViewProps {
 }
 
 export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewProps = {}) {
+  const confirm = useConfirm();
   const repo = useRepo();
   const groups = useGroups();
   const { locale, t, cycles } = useLocale();
@@ -303,7 +305,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   const dayNames = weekdayNames(locale);
 
   const mergeDuplicates = async () => {
-    if (!confirm(t.confirmMergeDuplicates)) return;
+    if (!(await confirm(t.confirmMergeDuplicates))) return;
     setMergeError(null);
     try {
       await mergeDuplicateTracks(repo);
@@ -382,7 +384,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     // A group follows a track of each member's; deleting it leaves the group running without new days.
     const id = draft.id;
     const groupNames = (groups?.groups() ?? []).filter((g) => repo.memberships()[g.id]?.trackId === id).map((g) => g.name);
-    if (!confirm(groupNames.length ? t.confirmDeleteGrouped(groupNames.join(', ')) : t.confirmDelete)) return;
+    if (!(await confirm(groupNames.length ? t.confirmDeleteGrouped(groupNames.join(', ')) : t.confirmDelete, { confirmLabel: t.delete }))) return;
     await repo.deleteTrack(draft.id);
     setUndoable({ id, title: draft.title });
     setDraft(null);

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { getCurriculum } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
-import { renderWith, testServices } from '../services';
+import { answerConfirm, renderWith, testServices } from '../services';
 
 async function openNewTrackForm() {
   const services = await testServices();
@@ -186,13 +186,12 @@ describe('TracksView', () => {
   });
 
   it('offers to undo a deleted track, and brings it back with one tap', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true));
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
     await submit();
     fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await act(async () => {});
+    await answerConfirm(true);
     expect(repo.tracks()).toEqual([]);
     expect(screen.getByText('Deleted "Psalms".')).toBeTruthy();
 
@@ -215,11 +214,10 @@ describe('TracksView', () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
     await submit();
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByRole('button', { name: /Edit: Psalms/ }));
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete this track\? Its history/));
+    expect((await screen.findByRole('alertdialog')).textContent).toMatch(/^Delete this track\? Its history/);
+    await answerConfirm(true);
     expect(repo.tracks()).toHaveLength(0);
   });
 

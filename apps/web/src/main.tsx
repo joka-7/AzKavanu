@@ -5,6 +5,7 @@ import { App } from './App';
 import { StartupError } from './StartupError';
 import { ServicesContext } from './context';
 import { isNative } from './platform/notifications';
+import { ConfirmProvider } from './confirm';
 import { createServices } from './services';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/heebo/wght.css';
@@ -23,7 +24,9 @@ try {
   root.render(
     <StrictMode>
       <ServicesContext.Provider value={services}>
-        <App />
+        <ConfirmProvider>
+          <App />
+        </ConfirmProvider>
       </ServicesContext.Provider>
     </StrictMode>,
   );

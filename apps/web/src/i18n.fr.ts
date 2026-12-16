@@ -130,6 +130,7 @@ export const fr: Strings = {
   delete: 'Supprimer',
   undo: 'Rétablir',
   trackDeleted: (title) => `« ${title} » supprimé.`,
+  confirmAction: 'Confirmer',
   confirmDelete: 'Supprimer ce parcours ? Son historique reste dans vos données mais il n’apparaîtra plus.',
   edit: 'Modifier',
   scheduleDaily: 'Tous les jours',

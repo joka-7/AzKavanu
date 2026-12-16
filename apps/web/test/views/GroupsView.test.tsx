@@ -6,7 +6,7 @@ import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
-import { renderWith, testServices } from '../services';
+import { answerConfirm, renderWith, testServices } from '../services';
 
 const TODAY = '2026-11-12';
 const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
@@ -165,18 +165,14 @@ describe('GroupsView', () => {
     const eli = await person('Eli', files);
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
     await dana.groups.sync();
-    // The page's own confirm dialog, which the simulated browser does not have.
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal('confirm', confirm);
-
     await show(dana);
     fireEvent.click(screen.getByRole('button', { name: 'Leave or delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hand over ownership' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'New owner' }), { target: { value: eli.repo.memberships()[id]!.memberId } });
     fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
+    await answerConfirm(true);
     await settle();
 
-    expect(confirm).toHaveBeenCalledOnce();
     expect(screen.getByText('Offered to Eli. They become the owner when they accept.')).toBeTruthy();
   });
 
@@ -382,10 +378,10 @@ describe('GroupsView', () => {
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
     await dana.groups.sync();
     await dana.repo.saveTrack({ ...track, schedule: { kind: 'fixedCycle', cycle: 'dafYomi', recurrence: { type: 'weekly', daysOfWeek: [0, 2, 4] } } });
-    vi.stubGlobal('confirm', vi.fn(() => true));
 
     await show(dana);
     fireEvent.click(screen.getByRole('button', { name: "Update the group's plan" }));
+    await answerConfirm(true);
     await settle();
     expect(screen.getByText("The group's plan is updated. Members will be asked to apply it.")).toBeTruthy();
     cleanup();
@@ -598,10 +594,9 @@ describe('GroupsView meeting with several times', () => {
     await dana.groups.createMeeting(poll);
 
     await show(dana, undefined, 'meet');
-    vi.stubGlobal('confirm', vi.fn(() => true));
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[1]!);
+    await answerConfirm(true);
     await settle();
-    vi.unstubAllGlobals();
 
     expect(dana.groups.groups()[0]!.meeting).toMatchObject({ startsAt: options[1], chosen: 'o2' });
     expect(screen.queryByText(/The time has not been chosen yet/)).toBeNull();
@@ -612,12 +607,11 @@ describe('GroupsView meeting with several times', () => {
   it('does not choose a time when the owner declines the confirmation', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(poll);
-    vi.stubGlobal('confirm', vi.fn(() => false));
 
     await show(dana, undefined, 'meet');
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[0]!);
+    await answerConfirm(false);
     await settle();
-    vi.unstubAllGlobals();
 
     expect(dana.groups.groups()[0]!.meeting!.chosen).toBeUndefined();
   });

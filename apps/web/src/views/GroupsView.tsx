@@ -17,6 +17,7 @@ const NEW_TRACK = '__new__';
 import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
+import { useConfirm } from '../confirm';
 
 interface Props {
   join: { fileId: string; ownerKey?: string } | null;
@@ -392,6 +393,7 @@ function isExpected(contact: string, expected: ReadonlySet<string>): boolean {
 }
 
 function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
+  const confirm = useConfirm();
   const repo = useRepo();
   const groups = useGroupManager();
   const { sync } = useServices();
@@ -435,7 +437,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
         id = await groups.joinGroup(input);
       } catch (err) {
         // The link is for another file than the group this member is in: only move on their say-so.
-        if (!(err instanceof GroupFileChangedError) || !confirm(t.confirmSwitchFile)) throw err;
+        if (!(err instanceof GroupFileChangedError) || !(await confirm(t.confirmSwitchFile))) throw err;
         id = await groups.joinGroup({ ...input, switchFile: true });
       }
       onJoined(id);
@@ -547,6 +549,7 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
 }
 
 function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: boolean) => void }) {
+  const confirm = useConfirm();
   const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
@@ -636,7 +639,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
 
   const restore = (how: 'overwrite' | 'recreate') =>
     run(async () => {
-      if (!confirm(how === 'overwrite' ? t.confirmRestore : t.confirmRecreate)) return;
+      if (!(await confirm(how === 'overwrite' ? t.confirmRestore : t.confirmRecreate))) return;
       try {
         await groups.restoreGroup(group.id, how);
       } catch (err) {
@@ -659,7 +662,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const offer = () =>
     run(async () => {
       const chosen = others.find((x) => x.memberId === heir);
-      if (!chosen || !confirm(t.confirmOffer(chosen.displayName))) return;
+      if (!chosen || !(await confirm(t.confirmOffer(chosen.displayName)))) return;
       await groups.offerOwnership(group.id, chosen.memberId);
       setHandOverOpen(false);
     });
@@ -685,7 +688,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
 
   const updatePlan = () =>
     run(async () => {
-      if (!confirm(t.confirmUpdatePlan)) return;
+      if (!(await confirm(t.confirmUpdatePlan))) return;
       await groups.updatePlan(group.id);
       setNotice(t.planUpdated);
     });
@@ -703,7 +706,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
 
   const removeAccess = (person: PersonWithAccess) =>
     run(async () => {
-      if (!confirm(t.confirmRemoveAccess(person.email))) return;
+      if (!(await confirm(t.confirmRemoveAccess(person.email)))) return;
       await sync.requireGroupFiles().unshare(group.driveFileId, person.permissionId);
       setPeople(await sync.requireGroupFiles().peopleWithAccess(group.driveFileId));
       setNotice(t.accessRemoved(person.email));
@@ -724,14 +727,14 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
 
   const removeMember = (memberId: string, name: string) =>
     run(async () => {
-      if (!confirm(t.confirmRemoveMember(name))) return;
+      if (!(await confirm(t.confirmRemoveMember(name)))) return;
       await groups.removeMember(group.id, memberId);
       setNotice(t.memberRemoved(name));
     });
 
   const leave = () =>
     run(async () => {
-      if (!confirm(owner ? t.confirmLeaveOwner : t.confirmLeave)) return;
+      if (!(await confirm(owner ? t.confirmLeaveOwner : t.confirmLeave, { confirmLabel: t.leaveGroup }))) return;
       const { withdrawn } = await groups.leaveGroup(group.id);
       // A member also gives up access to the file itself; harmless if it fails. An owner cannot.
       if (!owner && sync.accountId) await sync.requireGroupFiles().unshare(group.driveFileId, sync.accountId).catch(() => {});
@@ -740,7 +743,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
 
   const remove = () =>
     run(async () => {
-      if (!confirm(t.confirmDeleteGroup)) return;
+      if (!(await confirm(t.confirmDeleteGroup, { confirmLabel: t.deleteGroup }))) return;
       try {
         await sync.requireGroupFiles().remove(group.driveFileId);
       } catch (err) {

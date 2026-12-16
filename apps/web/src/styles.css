@@ -539,3 +539,7 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .form-more > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .form-more[open] > summary { margin-bottom: 4px; }
 .form-section .swatch { width: 28px; height: 28px; }
+.confirm-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.45); }
+.confirm-box { width: min(100%, 380px); display: grid; gap: 16px; padding: 20px; border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); }
+.confirm-box p { margin: 0; line-height: 1.5; }
+.confirm-box .actions { margin: 0; justify-content: flex-end; }
