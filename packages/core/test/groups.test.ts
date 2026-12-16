@@ -16,6 +16,7 @@ import {
   formatHlc,
   parseGroupDoc,
   PRIVATE_GROUP_SCHEMA_VERSION,
+  APPROVAL_GROUP_SCHEMA_VERSION,
   recordMessage,
   type TrackInput,
 } from '../src';
@@ -339,7 +340,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(PRIVATE_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(APPROVAL_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 
   describe('owner-only groups', () => {
@@ -767,6 +768,77 @@ describe('member approval in groups with a size limit', () => {
     expect(dana.groups.groups()[0]!.pending).toEqual([]);
     expect(eli.groups.groups()[0]!.awaitingApproval).toBe(false);
     expect(names(eli)).toEqual(['Eli', 'Dana']);
+  });
+
+  describe('owner approval without a size limit', () => {
+    async function approving(kind: 'group' | 'meeting' = 'group') {
+      const files = new MemoryGroupFiles();
+      const dana = await user('Dana', files);
+      const track = await dana.repo.saveTrack(daf);
+      const groupId =
+        kind === 'group'
+          ? await dana.groups.createGroup({ name: 'Closed', displayName: 'Dana', trackId: track.id, approval: true })
+          : await dana.groups.createMeeting({ name: 'Evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 60, approval: true });
+      const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+      return { files, dana, groupId, fileId };
+    }
+
+    it.each(['group', 'meeting'] as const)('keeps a new member of a %s waiting, with the number they gave, until the owner approves', async (kind) => {
+      const { files, dana, groupId, fileId } = await approving(kind);
+      const eli = await user('Eli', files);
+      expect((await eli.groups.peek(fileId)).approval).toBe(true);
+      await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, contact: '050-123-4567' });
+      const eliId = eli.repo.memberships()[groupId]!.memberId;
+
+      await dana.groups.sync();
+      expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana']);
+      expect(dana.groups.groups()[0]!.pending).toEqual([{ memberId: eliId, displayName: 'Eli', contact: '050-123-4567' }]);
+      expect(eli.groups.groups()[0]!.awaitingApproval).toBe(true);
+
+      await dana.groups.approveMember(groupId, eliId);
+      await eli.groups.sync();
+      expect(dana.groups.groups()[0]!.members.map((m) => m.displayName)).toEqual(['Dana', 'Eli']);
+      expect(eli.groups.groups()[0]!.awaitingApproval).toBe(false);
+    });
+
+    it('shows the owner of a private group the number a waiting member gave, though the file holds it sealed', async () => {
+      const files = new MemoryGroupFiles();
+      const dana = await user('Dana', files);
+      const track = await dana.repo.saveTrack(daf);
+      const groupId = await dana.groups.createGroup({ name: 'Closed', displayName: 'Dana', trackId: track.id, approval: true, visibility: 'owner-only' });
+      const fileId = dana.repo.memberships()[groupId]!.driveFileId;
+      const eli = await user('Eli', files);
+      await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, ownerKey: dana.repo.memberships()[groupId]!.ownerKey!, contact: '+972501234567' });
+
+      await dana.groups.sync();
+
+      expect(dana.groups.groups()[0]!.pending).toEqual([{ memberId: eli.repo.memberships()[groupId]!.memberId, displayName: 'Eli', contact: '+972501234567' }]);
+      expect(JSON.stringify(await files.download(fileId))).not.toContain('+972501234567');
+    });
+
+    it('does not publish a number to a group that does not approve its members', async () => {
+      const { files, dana, fileId } = await setup();
+      const eli = await user('Eli', files);
+      await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, contact: '050-123-4567' });
+      await dana.groups.sync();
+      expect(JSON.stringify(await files.download(fileId))).not.toContain('050-123-4567');
+    });
+
+    it('is written at a version older apps refuse, and is not approving by default', async () => {
+      const { files, fileId } = await approving();
+      const parsed = parseGroupDoc(await files.download(fileId));
+      expect(parsed.schemaVersion).toBe(APPROVAL_GROUP_SCHEMA_VERSION);
+      expect(() => parseGroupDoc({ ...parsed, schemaVersion: APPROVAL_GROUP_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
+
+      const open = await setup();
+      expect((await open.dana.groups.peek(open.fileId)).approval).toBe(false);
+    });
+
+    it('refuses a file that holds a number or an approval list below the version that allows them', async () => {
+      const { files, fileId } = await approving();
+      const parsed = parseGroupDoc(await files.download(fileId));
+      expect(() => parseGroupDoc({ ...parsed, schemaVersion: PRIVATE_GROUP_SCHEMA_VERSION })).toThrow();
+    });
   });
 
   it('cannot be filled with made-up members', async () => {

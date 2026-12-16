@@ -32,6 +32,8 @@ export const MEETING_POLL_SCHEMA_VERSION = 7;
 export const TEXT_GROUP_SCHEMA_VERSION = 8;
 /** 9 is a group whose members' data is sealed to the organizer (`meta.visibility: 'owner-only'`); an older app would show nothing useful and must refuse it. */
 export const PRIVATE_GROUP_SCHEMA_VERSION = 9;
+/** 10 is a group or meeting whose owner approves every member even without a size limit (`meta.admitted` without `maxMembers`), and whose members' sections may carry a phone number or other `contact` for the owner to recognise them by. */
+export const APPROVAL_GROUP_SCHEMA_VERSION = 10;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -252,6 +254,8 @@ const memberDataShape = {
   recent: z.record(isoDate, z.literal(true)).refine((r) => Object.keys(r).length <= 400),
   /** A meeting group: this member's answer, signed with the rest of their section. */
   rsvp: z.enum(RSVP_ANSWERS).optional(),
+  /** Approving groups: what the member typed so the owner can tell who is asking in, such as a phone number. Seen by the owner (and the members the file is open to), nobody else. */
+  contact: z.string().min(3).max(40).optional(),
   /** A meeting with candidate times: this member's answer per option id, signed with the rest of their section. */
   votes: z.record(z.string().max(40), z.enum(RSVP_ANSWERS)).refine((v) => Object.keys(v).length <= MAX_MEETING_OPTIONS).optional(),
 };
@@ -346,12 +350,17 @@ const groupDocSchema = z.object({
   if (meta?.kind !== 'meta') return true;
   const ownerOnly = meta.visibility === 'owner-only';
   return (meta.sealKey !== undefined) === ownerOnly && (!ownerOnly || schemaVersion >= PRIVATE_GROUP_SCHEMA_VERSION);
-}, 'An owner-only group has a sealing key and is written at the version that allows it');
+}, 'An owner-only group has a sealing key and is written at the version that allows it').refine(({ schemaVersion, records }) => {
+  const meta = records.meta;
+  const approving = meta?.kind === 'meta' && meta.admitted !== undefined && meta.maxMembers === undefined;
+  const hasContact = Object.values(records).some((r) => r.kind === 'member' && r.contact !== undefined);
+  return !(approving || hasContact) || schemaVersion >= APPROVAL_GROUP_SCHEMA_VERSION;
+}, 'An approving group, or a member number, is written at the version that allows it');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > PRIVATE_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, PRIVATE_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > APPROVAL_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, APPROVAL_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 

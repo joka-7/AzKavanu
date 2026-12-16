@@ -262,6 +262,18 @@ itself in a field. There is no link to the Drive file's page: it shows the raw J
 the private half is non-extractable and stays in the organizer's local store). The file is written at
 version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`), so older apps refuse it.
 
+### Approving every member (`groups.ts`)
+
+`createGroup` and `createMeeting` take `approval: true`. The group record then carries `admitted`
+(the owner first) even without `maxMembers`, so `needsApproval` holds and a new member's section is
+hidden and uncounted until `approveMember` adds its key. The file is written at version 10
+(`APPROVAL_GROUP_SCHEMA_VERSION`), as is any file that holds a member `contact`, so older apps
+refuse it instead of counting everyone. A joiner may give `contact` (a phone number) through
+`joinGroup`; it is kept on the device under `contact:<groupId>`, published in the member's section
+(sealed with the rest in an owner-only group) and listed in `GroupView.pending` for the owner.
+The web app keeps the owner's list of expected numbers only in `localStorage`
+(`kavanu.expected.<groupId>`) and compares it on screen; nothing is uploaded.
+
 A member's section is a `sealedMember` record instead of `member`: `sealed` holds the member's
 `displayName`, `recent`, `rsvp` and `votes` (`sealedPayloadSchema`), encrypted with a fresh ephemeral
 ECDH key per write, HKDF-SHA-256 over the group and member place, and AES-256-GCM (`GroupSealer.seal`).

@@ -61,6 +61,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
   const [emailsText, setEmailsText] = useState('');
   const [inviteNote, setInviteNote] = useState('');
   const [ownerOnly, setOwnerOnly] = useState(false);
+  const [approval, setApproval] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,6 +89,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         where,
         note,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
+        ...(approval ? { approval: true } : {}),
         access: access === 'link' ? { kind: 'link' } : { kind: 'accounts', emails },
         inviteMessage: (fileId, ownerKey) => t.inviteMeetingMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, note, inviteNote)),
       });
@@ -216,6 +218,10 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
           <span className="muted small">{t.meetingOwnerOnlyHelp}</span>
         </span>
       </label>
+      <label className="choice">
+        <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> {t.groupApproval}
+      </label>
+      <p className="muted small">{t.groupApprovalHint}</p>
       <p className="muted small">{ownerOnly ? t.privateAccessNote : t.meetingPrivacy}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
