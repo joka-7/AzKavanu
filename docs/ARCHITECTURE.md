@@ -4,6 +4,13 @@ Cross-platform study tracking and scheduling, with **no backend**: every byte of
 
 Status: proposal · Rollout: Web → Android → Desktop
 
+> **This is the original proposal, kept for its reasoning. It is not a description of the code.**
+> What is built is in [`HLD.md`](HLD.md) and [`LLD.md`](LLD.md); where they differ from this
+> document, they are right. Parts of this proposal were never built: there is no Tauri desktop
+> shell, local storage is plain IndexedDB (`apps/web/src/platform/idbStore.ts`) rather than
+> Dexie, and there is no `manifest.json` with `minClientVersion` (documents carry
+> `SCHEMA_VERSION` instead, `packages/core/src/model.ts`).
+
 ---
 
 ## 0. Summary of decisions

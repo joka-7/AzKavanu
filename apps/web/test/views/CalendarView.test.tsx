@@ -8,7 +8,7 @@ import { renderWith, testServices } from '../services';
 
 const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
 
-async function renderCalendar(locale: 'en' | 'he' = 'en') {
+async function renderCalendar(locale: 'en' | 'he' | 'fr' = 'en') {
   const services = await testServices();
   await setDeviceLocale(services.repo, locale);
   await services.repo.setSetting('calendar', 'gregorian');
@@ -29,6 +29,14 @@ describe('CalendarView', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  it('writes the Hebrew date in French without English ordinals', async () => {
+    await renderCalendar('fr');
+
+    const label = cell(/\s12 novembre 2026/).textContent ?? '';
+
+    expect(label).toMatch(/, 2 Kislev 5787, /);
   });
 
   it('builds the month grid from rows: a header row of weekdays, then one row per week', async () => {

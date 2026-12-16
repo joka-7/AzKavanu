@@ -18,7 +18,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { downloadCalendarFile } from '../calendarFile';
 import { useLocale, useRepo, useServices } from '../context';
-import { intlFor } from '../i18n';
+import { intlFor, type Locale } from '../i18n';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 import { WeekdayPicker } from './WeekdayPicker';
@@ -116,6 +116,18 @@ function sameDayOfMonth(date: ISODate, month: MonthModel, step: 1 | -1, hebrew: 
   const { first, last } = monthModel(step === 1 ? addDays(month.last, 1) : addDays(month.first, -1), hebrew, 'en');
   const dayOf = (d: ISODate) => (hebrew ? new HDate(toLocalDate(d)).getDate() : parseISODate(d).d);
   return addDays(first, Math.min(dayOf(date), dayOf(last)) - 1);
+}
+
+/** A Hebrew date in the reader's language. hebcal has no French, and its English ordinals ("2nd of Kislev") do not belong in a French sentence. */
+function hebrewDateText(hd: HDate, locale: Locale): string {
+  switch (locale) {
+    case 'he':
+      return hd.renderGematriya(true);
+    case 'en':
+      return hd.render('en');
+    case 'fr':
+      return `${hd.getDate()} ${hd.getMonthName()} ${hd.getFullYear()}`;
+  }
 }
 
 /** The day a key moves the grid to from `date`, or null for a key the grid does not handle. */
@@ -224,7 +236,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
   const gregorianText = new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long', year: 'numeric' }).format(
     toLocalDate(selected),
   );
-  const hebrewText = locale === 'he' ? selectedHd.renderGematriya(true) : selectedHd.render('en');
+  const hebrewText = hebrewDateText(selectedHd, locale);
   const selectedOther = hebrew ? gregorianText : hebrewText;
   const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', defaultsForLanguage(navigator.language).israel)) ?? [])
     .map((ev) => ev.render(locale === 'he' ? 'he' : 'en'))
@@ -560,7 +572,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                 if (date === selected) classes.push('is-selected');
                 const label = [
                   dayLabel.format(toLocalDate(date)),
-                  locale === 'he' ? hd.renderGematriya(true) : hd.render('en'),
+                  hebrewDateText(hd, locale),
                   daySessions.length > 0 ? t.doneOf(dayDone, daySessions.length) : t.dayNothing,
                 ].join(', ');
                 return (
