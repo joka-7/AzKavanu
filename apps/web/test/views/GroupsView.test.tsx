@@ -406,6 +406,8 @@ describe('GroupsView', () => {
 });
 
 describe('GroupsView joining a group that approves its members', () => {
+  afterEach(cleanup);
+
   it('asks for a phone number when the group approves everyone, and keeps it for the owner', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -425,6 +427,29 @@ describe('GroupsView joining a group that approves its members', () => {
     await dana.groups.sync();
 
     expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+  });
+});
+
+describe('GroupsView after joining from a link', () => {
+  afterEach(cleanup);
+
+  it('says which group or meeting the person joined', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting({ name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
+    const fileId = dana.repo.memberships()[id]!.driveFileId;
+    const ownerKey = dana.repo.memberships()[id]!.ownerKey!;
+    const eli = await person('Eli', files);
+    const sync = new ConnectedSync(eli.repo, eli.store, null);
+    sync.groups = eli.groups;
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await settle();
+
+    expect(screen.getByText('You joined "Study evening".')).toBeTruthy();
   });
 });
 

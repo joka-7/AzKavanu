@@ -428,8 +428,10 @@ AzKavanu/
 │       │   │   ├── KeyMissingNotice.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── NoteWithChat.tsx
+│       │   │   ├── PendingMembers.tsx
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
+│       │   │   ├── TimeField.tsx
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   └── WeekdayPicker.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
@@ -471,6 +473,7 @@ AzKavanu/
 │       │   │   ├── KeyMissingNotice.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
+│       │   │   ├── TimeField.test.tsx
 │       │   │   └── TracksView.test.tsx
 │       │   ├── App.test.tsx
 │       │   ├── InstallBanner.test.tsx

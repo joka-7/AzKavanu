@@ -229,6 +229,7 @@ export const fr: Strings = {
   pollChoose: 'Choisir cet horaire',
   pollChooseConfirm: (when: string) => `Choisir ${when} ? Impossible d'annuler d'ici.`,
   pollVoted: (n: number, total: number) => `${n} sur ${total} ont voté`,
+  joinedNote: (name: string) => `Vous avez rejoint « ${name} ».`,
   pollDone: 'Terminé',
   pollSavedNote: 'Vos réponses sont enregistrées. L’horaire choisi apparaîtra ici.',
   pollSkippedNote: 'Vous avez rejoint. Vous n’avez pas encore choisi d’horaires ; vous pouvez le faire à tout moment.',

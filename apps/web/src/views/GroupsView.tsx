@@ -50,6 +50,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
   const [creating, setCreating] = useState(false);
   /** A group just created or joined, whose study we offer to put in the calendar. */
   const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
+  const [joinedName, setJoinedName] = useState<string | null>(null);
   const [justGranted, setJustGranted] = useState(false);
   /** Set after leaving a group whose file still holds this member's days; the card itself is gone by then. */
   const [leftNote, setLeftNote] = useState(false);
@@ -109,9 +110,15 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
             // A meeting joined from the Study side (or the other way round) is shown where it belongs.
             const joined = groups.groups().find((g) => g.id === id);
             if (joined && isMeeting(joined) !== (mode === 'meet')) onSwitchMode(mode === 'meet' ? 'learn' : 'meet');
+            if (joined) setJoinedName(joined.name);
             setCalendarPrompt(id);
           }}
         />
+      )}
+      {joinedName && (
+        <p className="done-note" role="status">
+          {t.joinedNote(joinedName)} <button className="btn" onClick={() => setJoinedName(null)}>{t.dismiss}</button>
+        </p>
       )}
       {mode === 'meet' && (creating || meetingDraft) ? (
         <CreateMeetingPanel
