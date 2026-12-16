@@ -106,6 +106,32 @@ describe('CalendarView', () => {
     expect(document.activeElement).toBe(cell(expected));
   });
 
+  it('leaves focus where it is when a key does not move the chosen day', async () => {
+    await renderCalendar();
+    await press(cell(/\s12 November 2026/), 'End'); // Saturday 14
+    await press(document.activeElement!, 'End'); // already the end of the week
+    const next = screen.getByRole('button', { name: 'Next day' });
+    next.focus();
+
+    await act(async () => void fireEvent.click(next));
+
+    expect(cell(/\s15 November 2026/).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(next);
+  });
+
+  it.each(['altKey', 'ctrlKey', 'metaKey'] as const)('leaves an arrow with %s to the browser', async (modifier) => {
+    await renderCalendar();
+    const start = cell(/\s12 November 2026/);
+
+    let handledByBrowser = false;
+    await act(async () => {
+      handledByBrowser = fireEvent.keyDown(start, { key: 'ArrowLeft', [modifier]: true });
+    });
+
+    expect(handledByBrowser).toBe(true);
+    expect(start.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('follows an arrow past the last week into the next month', async () => {
     await renderCalendar();
     await press(cell(/\s12 November 2026/), 'PageDown'); // 12 December

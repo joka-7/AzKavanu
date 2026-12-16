@@ -203,10 +203,17 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
 
   /** Arrow keys move by day and week (mirrored right to left), Home and End to the week's ends, Page keys by month. */
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>, date: ISODate) => {
+    // With a modifier the key belongs to the browser: Alt+Left is Back.
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const forward = locale === 'he' ? -1 : 1;
     const target = keyTarget(e.key, date, forward, month, hebrew);
     if (target === null) return;
     e.preventDefault();
+    // Selecting the same day again renders nothing, so the effect would never run and clear the flag.
+    if (target === selected) {
+      gridRef.current?.querySelector<HTMLElement>(`[data-date="${selected}"]`)?.focus();
+      return;
+    }
     focusPending.current = true;
     setSelected(target);
     setAnchor(target);
