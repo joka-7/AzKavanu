@@ -2,6 +2,7 @@ import { parseDoneHash, parseMeetingLink, type MeetingDraft } from '@kavanu/core
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
+import { SyncStartNotice } from './SyncStartNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { parseJoinHash } from './joinLink';
 import { prefs } from './platform/prefs';
@@ -217,6 +218,7 @@ export function App() {
           {t.storageMemoryOnly}
         </p>
       )}
+      <SyncStartNotice />
       {status.state === 'needsReconnect' && (
         <p className="done-note reconnect-note" role="status">
           {t.reconnectBanner}

@@ -85,6 +85,33 @@ describe('SyncController.syncNow', () => {
   });
 });
 
+describe('SyncController.isRenewing', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    { name: 'granted', answers: ['grant'] as ('grant' | 'dismiss')[] },
+    { name: 'closed without choosing', answers: ['dismiss'] as ('grant' | 'dismiss')[] },
+  ])('is true while Google\'s window is open after a tap, and false again once it is $name', async ({ answers }) => {
+    const auth = new FakeAuth(answers);
+    auth.windowMs = 40;
+    const sync = await controller(auth);
+    await sync.syncNow();
+    const seen: boolean[] = [];
+    sync.subscribe(() => seen.push(sync.isRenewing()));
+    expect(sync.isRenewing()).toBe(false);
+
+    tap();
+    await settle();
+    expect(sync.isRenewing()).toBe(true);
+
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(sync.isRenewing()).toBe(false);
+    expect(seen).toContain(true);
+    expect(seen.at(-1)).toBe(false);
+  });
+});
+
 describe('SyncController.renewOnGesture', () => {
   beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
   afterEach(() => localStorage.clear());
