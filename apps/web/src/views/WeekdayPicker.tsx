@@ -12,8 +12,8 @@ export function WeekdayPicker({ selected, onChange }: WeekdayPickerProps) {
   const { locale, t } = useLocale();
   return (
     <div className="stack tight">
-      <span className="muted small">{t.reminderDays}</span>
-      <div className="days" role="group" aria-label={t.reminderDays}>
+      <span className="muted small">{t.reminderDaysTrack}</span>
+      <div className="days" role="group" aria-label={t.reminderDaysTrack}>
         {weekdayNames(locale).map((name, i) => (
           <button
             type="button"

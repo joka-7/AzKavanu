@@ -99,7 +99,7 @@ const JUDAISM: PresetGroup[] = [
   },
   {
     title: (t) => t.catTanakh,
-    presets: [cycle('parasha', { when: 'perWeek', times: 1 }), cycle('nachYomi'), cycle('929'), cycle('tanakhYomi'), cycle('psalms')],
+    presets: [cycle('parasha', { when: 'perWeek', times: 1 }), named('shnayimMikra', (t) => t.pShnayimMikra, { when: 'daily', urlTemplate: 'https://ot-va-ot.vercel.app/#/week' }), cycle('nachYomi'), cycle('929'), cycle('tanakhYomi'), cycle('psalms')],
   },
   {
     title: (t) => t.catMussar,

@@ -2,6 +2,7 @@ import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, m
 import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
+import { useConfirm } from '../confirm';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
@@ -291,6 +292,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
 }
 
 export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (withdrawn: boolean) => void }) {
+  const confirm = useConfirm();
   const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t } = useLocale();
@@ -337,7 +339,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
 
   const leave = () =>
     run(async () => {
-      if (!confirm(owner ? t.confirmLeaveOwner : t.confirmLeaveMeeting)) return;
+      if (!(await confirm(owner ? t.confirmLeaveOwner : t.confirmLeaveMeeting, { confirmLabel: t.leaveMeeting }))) return;
       const { withdrawn } = await groups.leaveGroup(group.id);
       if (!owner && sync.accountId) await sync.requireGroupFiles().unshare(group.driveFileId, sync.accountId).catch(() => {});
       onLeft(withdrawn);
@@ -487,6 +489,7 @@ function StartCallLinks() {
 }
 
 function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: boolean; owner: boolean; run: (fn: () => Promise<void>) => Promise<void> }) {
+  const confirm = useConfirm();
   const groups = useGroupManager();
   const { locale, t } = useLocale();
   const { meeting } = group;
@@ -515,7 +518,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
                   ))}
                   {owner && (
                     <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
-                      if (confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
+                      if (await confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
                     })}>
                       {t.pollChoose}
                     </button>

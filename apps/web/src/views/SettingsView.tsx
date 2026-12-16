@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { saveFile } from '../download';
 import { describeError } from '../errors';
+import { useConfirm } from '../confirm';
 import { setDeviceLocale } from '../deviceLanguage';
 import { intlFor, type Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
@@ -36,6 +37,7 @@ const APP_LINKS: readonly AppLink[] = [
 
 
 export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
+  const confirm = useConfirm();
   const repo = useRepo();
   const { sync, notifier, replanReminders } = useServices();
   const status = useSyncStatus();
@@ -88,7 +90,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
   };
 
   const deleteLocal = async () => {
-    if (!confirm(t.confirmDeleteLocal)) return;
+    if (!(await confirm(t.confirmDeleteLocal))) return;
     await sync.disconnect();
     await repo.clearAll();
     location.reload();

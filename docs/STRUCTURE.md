@@ -379,6 +379,7 @@ AzKavanu/
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── TourDialog.tsx
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
+│       │   ├── confirm.tsx
 │       │   ├── context.tsx                       # React context and hooks for the services and the local replica
 │       │   ├── css-custom-properties.d.ts        # Lets the style prop take --custom CSS properties without a cast
 │       │   ├── describe.ts                       # One-line human summaries of schedules; weekday names
@@ -414,6 +415,7 @@ AzKavanu/
 │       │   ├── StartupError.test.tsx
 │       │   ├── TourDialog.test.ts
 │       │   ├── TourDialogLanguage.test.tsx
+│       │   ├── confirm.test.tsx
 │       │   ├── deviceLanguage.test.ts
 │       │   ├── errors.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to

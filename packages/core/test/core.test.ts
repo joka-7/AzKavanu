@@ -221,6 +221,29 @@ describe('planReminders', () => {
       expect(dates(plan)).toEqual(['2026-11-01']);
     });
 
+    describe('a rule for chosen weekdays replaces the every-day rule on those days', () => {
+      const everyDay = { id: 'all', time: '20:00', onlyIfNotDone: true };
+      const fridays = { id: 'fri', time: '14:00', onlyIfNotDone: true, days: [5] };
+      const plan = (doneDates: string[] = []) =>
+        planReminders([{ ...daf, reminders: [everyDay, fridays] }], () => ({ doneDates }), morning, { windowDays: 7 }).map((n) => `${n.date}|${n.id.split('|')[2]}`);
+
+      it('keeps the usual time on other days and uses the chosen time on the chosen day', () => {
+        // 6 Nov 2026 is a Friday.
+        expect(plan()).toEqual(['2026-11-01|all', '2026-11-02|all', '2026-11-03|all', '2026-11-04|all', '2026-11-05|all', '2026-11-06|fri', '2026-11-07|all']);
+      });
+
+      it('stays quiet on the chosen day once it is done, instead of falling back to the usual time', () => {
+        expect(plan(['2026-11-06'])).not.toContain('2026-11-06|all');
+        expect(plan(['2026-11-06']).some((x) => x.startsWith('2026-11-06'))).toBe(false);
+      });
+
+      it('lets two chosen-day rules on the same day both fire', () => {
+        const two = { id: 'fri2', time: '18:00', onlyIfNotDone: false, days: [5] };
+        const ids = planReminders([{ ...daf, reminders: [everyDay, fridays, two] }], () => ({}), morning, { windowDays: 7 }).filter((n) => n.date === '2026-11-06').map((n) => n.id.split('|')[2]);
+        expect(ids).toEqual(['fri', 'fri2']);
+      });
+    });
+
     it('never fires on a chosen weekday the track does not run', () => {
       // `history` runs Sunday, Tuesday and Thursday.
       const track: StudyTrack = { ...history, reminders: [{ id: 'r', time: '21:00', onlyIfNotDone: false, days: [1, 3] }] };

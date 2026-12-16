@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { getCurriculum } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
-import { renderWith, testServices } from '../services';
+import { answerConfirm, renderWith, testServices } from '../services';
 
 async function openNewTrackForm() {
   const services = await testServices();
@@ -132,6 +132,26 @@ describe('TracksView', () => {
     expect(options).toEqual(['My own list (lessons, topics, exercises, levels)', 'Just count my sessions']);
   });
 
+  it('starts Shnayim mikra from the Torah list: every day, under its own name, linking to the weekly reading page', async () => {
+    const { repo } = await (async () => {
+      const services = await testServices();
+      renderWith(services, <TracksView />);
+      return services;
+    })();
+    fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Judaism' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Torah and Tanakh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shnayim mikra ve’echad targum' }));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).placeholder).toBe('Shnayim mikra ve’echad targum');
+    await submit();
+
+    const track = repo.tracks()[0];
+    expect(track?.title).toBe('Shnayim mikra ve’echad targum');
+    expect(track?.schedule).toMatchObject({ kind: 'freeform', recurrence: { type: 'daily' } });
+    expect(track?.link).toEqual({ provider: 'template', urlTemplate: 'https://ot-va-ot.vercel.app/#/week' });
+  });
+
   it('offers the Talmud, the Mishnah and cycles for Jewish study', async () => {
     renderWith(await testServices(), <TracksView />);
     fireEvent.click(screen.getByRole('button', { name: 'New track' }));
@@ -186,13 +206,12 @@ describe('TracksView', () => {
   });
 
   it('offers to undo a deleted track, and brings it back with one tap', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true));
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
     await submit();
     fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await act(async () => {});
+    await answerConfirm(true);
     expect(repo.tracks()).toEqual([]);
     expect(screen.getByText('Deleted "Psalms".')).toBeTruthy();
 
@@ -215,11 +234,10 @@ describe('TracksView', () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
     await submit();
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByRole('button', { name: /Edit: Psalms/ }));
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete this track\? Its history/));
+    expect((await screen.findByRole('alertdialog')).textContent).toMatch(/^Delete this track\? Its history/);
+    await answerConfirm(true);
     expect(repo.tracks()).toHaveLength(0);
   });
 
