@@ -1,14 +1,16 @@
-import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
+import { PendingMembers } from './PendingMembers';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
+import { TimeField } from './TimeField';
 
 /** A meeting group, which has a meeting and no study track behind it. */
 export type MeetingGroup = GroupView & { meeting: Meeting };
@@ -136,7 +138,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <fieldset className="field">
           <legend>{t.pollTimesLegend}</legend>
           {slots.map((slot, i) => (
-            <div key={slot.key} className="actions tight">
+            <div key={slot.key} className="slot-row">
               <input
                 required
                 type="date"
@@ -144,12 +146,10 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
                 value={slot.date}
                 onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
               />
-              <input
-                required
-                type="time"
-                aria-label={`${t.meetingTime}, ${t.pollTimeN(i + 1)}`}
+              <TimeField
+                label={`${t.meetingTime}, ${t.pollTimeN(i + 1)}`}
                 value={slot.time}
-                onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}
+                onChange={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: v } : x)))}
               />
               {slots.length > 2 && (
                 <button type="button" className="session-link" aria-label={t.pollRemoveTime(i + 1)} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
@@ -170,10 +170,10 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
             <span>{t.meetingDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="field narrow">
+          <div className="field narrow">
             <span>{t.meetingTime}</span>
-            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
+            <TimeField label={t.meetingTime} value={time} onChange={setTime} />
+          </div>
         </>
       )}
       <label className="field narrow">
@@ -185,6 +185,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
+      <p className="muted small">{t.meetingWhereHint}</p>
       <StartCallLinks />
       <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
@@ -262,10 +263,10 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
             <span>{t.meetingDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="field narrow">
+          <div className="field narrow">
             <span>{t.meetingTime}</span>
-            <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
+            <TimeField label={t.meetingTime} value={time} onChange={setTime} />
+          </div>
         </>
       )}
       <label className="field narrow">
@@ -277,6 +278,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <span>{t.meetingWhere}</span>
         <input maxLength={300} value={where} onChange={(e) => setWhere(e.target.value)} />
       </label>
+      <p className="muted small">{t.meetingWhereHint}</p>
       <StartCallLinks />
       <NoteWithChat initial={note} noteLabel={t.meetingNote} max={GROUP_NOTE_MAX} onChange={setNote} />
       <p className="muted small">{t.meetingNoteHint}</p>
@@ -305,7 +307,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const [inviteNote, setInviteNote] = useState('');
   const owner = group.role === 'owner';
   const { meeting } = group;
-  const mine = group.members.find((m) => m.isMe)?.rsvp;
+  // A tapped answer shows at once; the saved one takes over when the save has finished.
+  const [picked, setPicked] = useState<RsvpAnswer | null>(null);
+  const mine = picked ?? group.members.find((m) => m.isMe)?.rsvp;
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const chatLink = whatsappGroupLink(`${meeting.note ?? ''} ${meeting.where ?? ''}`);
   const when = new Intl.DateTimeFormat(intlFor(locale), {
@@ -393,6 +397,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         )}
       </div>
 
+      {group.removed && <p className="error" role="status">{t.removedFromGroup}</p>}
+      {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApprovalMeeting}</p>}
+      {owner && <PendingMembers group={group} busy={busy} run={run} onNotice={setNotice} />}
       {polling ? (
         <PollSection group={group} busy={busy} owner={owner} run={run} />
       ) : (
@@ -401,7 +408,10 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         <h3 className="section-label">{t.rsvpTitle}</h3>
         <div className="actions tight">
           {RSVP_ANSWERS.map((a) => (
-            <button key={a} className={`btn${mine === a ? ' primary' : ''}`} aria-pressed={mine === a} disabled={busy} onClick={() => void run(() => groups.setRsvp(group.id, a))}>
+            <button key={a} className={`btn${mine === a ? ' primary' : ''}`} aria-pressed={mine === a} disabled={busy} onClick={() => {
+                setPicked(a);
+                void run(() => groups.setRsvp(group.id, a)).finally(() => setPicked(null));
+              }}>
               {answerLabel[a]}
             </button>
           ))}
@@ -433,7 +443,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       <div className="actions group-actions meeting-actions">
         {!polling && (
           <>
-            <button className="btn" onClick={() => downloadEvents([spec])}>
+            <button className="btn primary" onClick={() => downloadEvents([spec])}>
               {t.meetingCalendar}
             </button>
             <a className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
@@ -501,40 +511,93 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
   const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone });
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
-  const mine = group.members.find((m) => m.isMe)?.votes ?? {};
+  const saved = group.members.find((m) => m.isMe)?.votes ?? {};
+  // A tapped answer shows at once; the saved one replaces it when the save has finished.
+  const [picked, setPicked] = useState<Record<string, RsvpAnswer>>({});
+  const mine = { ...saved, ...picked };
   const voted = group.members.filter((m) => Object.keys(m.votes ?? {}).length > 0).length;
+  // A member who answered earlier starts on the summary; the organizer always keeps the times in view, to choose one.
+  const [finished, setFinished] = useState(() => !owner && Object.keys(saved).length > 0);
+
+  const vote = (optionId: string, answer: RsvpAnswer) => {
+    setPicked((p) => ({ ...p, [optionId]: answer }));
+    void run(() => groups.setVote(group.id, optionId, answer)).finally(() =>
+      setPicked((p) => Object.fromEntries(Object.entries(p).filter(([id]) => id !== optionId))),
+    );
+  };
+  const summary = (m: MemberView): string => {
+    const answers = Object.values(m.votes ?? {});
+    if (answers.length === 0) return t.pollJoinedNoAnswer;
+    const n = (a: RsvpAnswer) => answers.filter((x) => x === a).length;
+    return t.pollCounts(n('yes'), n('maybe'), n('no'));
+  };
+
   return (
     <div>
       <h3 className="section-label">{t.pollTitle}</h3>
-      <ul className="access-list">
-        {(meeting.options ?? []).map((o) => {
-          const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
-          const label = format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt })));
-          return (
-            <li key={o.id}>
-              <div role="group" aria-label={label}>
-                <p>{label}</p>
-                {!blind && <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>}
-                <div className="actions tight">
-                  {RSVP_ANSWERS.map((a) => (
-                    <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => void run(() => groups.setVote(group.id, o.id, a))}>
-                      {answerLabel[a]}
-                    </button>
-                  ))}
-                  {owner && (
-                    <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
-                      if (await confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
-                    })}>
-                      {t.pollChoose}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {finished ? (
+        <>
+          <p className="done-note" role="status">
+            {Object.keys(mine).length > 0 ? t.pollSavedNote : t.pollSkippedNote}
+          </p>
+          <button className="btn" onClick={() => setFinished(false)}>
+            {t.pollChange}
+          </button>
+        </>
+      ) : (
+        <>
+          <ul className="access-list">
+            {(meeting.options ?? []).map((o) => {
+              const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
+              const label = format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt })));
+              return (
+                <li key={o.id}>
+                  <div role="group" aria-label={label}>
+                    <p>{label}</p>
+                    {!blind && <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>}
+                    <div className="actions tight">
+                      {RSVP_ANSWERS.map((a) => (
+                        <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => vote(o.id, a)}>
+                          {answerLabel[a]}
+                        </button>
+                      ))}
+                      {owner && (
+                        <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
+                          if (await confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
+                        })}>
+                          {t.pollChoose}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {!owner && (
+            <button className="btn primary" onClick={() => setFinished(true)}>
+              {t.pollDone}
+            </button>
+          )}
+        </>
+      )}
       <p className="muted small">{blind ? t.privateBlindNote : t.pollVoted(voted, group.members.length)}</p>
+      {!blind && (
+        <>
+          <h3 className="section-label">{t.pollMembersTitle}</h3>
+          <ul className="access-list" aria-label={t.pollMembersTitle}>
+            {group.members.map((m) => (
+              <li key={m.memberId}>
+                <span>
+                  {m.displayName}
+                  {m.isMe && <span className="muted"> ({t.you})</span>}
+                </span>
+                <span className="muted">{summary(m)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

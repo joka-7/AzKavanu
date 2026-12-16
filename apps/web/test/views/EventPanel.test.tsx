@@ -19,7 +19,7 @@ describe('EventPanel', () => {
     });
     renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
 
-    expect(screen.getByRole('button', { name: 'Add to my calendar' }).className).toContain('primary');
+    expect(screen.getByRole('button', { name: 'Open in my calendar app' }).className).toContain('primary');
     expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href')).toContain('calendar.google.com');
   });
 
@@ -41,7 +41,8 @@ describe('EventPanel', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add another time' }));
-    fireEvent.change(screen.getByLabelText('Start 2'), { target: { value: '21:00' } });
+    fireEvent.change(screen.getByLabelText('Start 2, hour'), { target: { value: '21' } });
+    fireEvent.change(screen.getByLabelText('Start 2, minute'), { target: { value: '00' } });
 
     const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(links).toHaveLength(2);

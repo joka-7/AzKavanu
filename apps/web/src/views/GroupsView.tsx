@@ -8,8 +8,7 @@ import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
 import { DriveHttpError } from '../platform/googleDrive';
 import type { PersonWithAccess } from '../platform/googleGroupFiles';
-import { prefs } from '../platform/prefs';
-import { canShare, parseInvitePhone, parseInvitePhones, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { canShare, parseInvitePhones, shareText, whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
@@ -19,6 +18,7 @@ import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
+import { PendingMembers } from './PendingMembers';
 
 interface Props {
   join: { fileId: string; ownerKey?: string } | null;
@@ -50,6 +50,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
   const [creating, setCreating] = useState(false);
   /** A group just created or joined, whose study we offer to put in the calendar. */
   const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
+  const [joinedName, setJoinedName] = useState<string | null>(null);
   const [justGranted, setJustGranted] = useState(false);
   /** Set after leaving a group whose file still holds this member's days; the card itself is gone by then. */
   const [leftNote, setLeftNote] = useState(false);
@@ -109,9 +110,15 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
             // A meeting joined from the Study side (or the other way round) is shown where it belongs.
             const joined = groups.groups().find((g) => g.id === id);
             if (joined && isMeeting(joined) !== (mode === 'meet')) onSwitchMode(mode === 'meet' ? 'learn' : 'meet');
+            if (joined) setJoinedName(joined.name);
             setCalendarPrompt(id);
           }}
         />
+      )}
+      {joinedName && (
+        <p className="done-note" role="status">
+          {t.joinedNote(joinedName)} <button className="btn" onClick={() => setJoinedName(null)}>{t.dismiss}</button>
+        </p>
       )}
       {mode === 'meet' && (creating || meetingDraft) ? (
         <CreateMeetingPanel
@@ -387,12 +394,6 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   );
 }
 
-/** Whether a number a person gave is one the organizer listed; a contact that is not a readable number matches nothing. */
-function isExpected(contact: string, expected: ReadonlySet<string>): boolean {
-  const phone = parseInvitePhone(contact);
-  return phone !== null && expected.has(phone.whatsapp);
-}
-
 function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
   const confirm = useConfirm();
   const repo = useRepo();
@@ -576,9 +577,6 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [nameDraft, setNameDraft] = useState(group.name);
   const [maxDraft, setMaxDraft] = useState(group.maxMembers === undefined ? '' : String(group.maxMembers));
   // The numbers the organizer expects stay on this device: they are only for comparing with what people give.
-  const expectedKey = `kavanu.expected.${group.id}`;
-  const [expected, setExpected] = useState(prefs.get(expectedKey) ?? '');
-  const expectedWhatsapp = new Set(parseInvitePhones(expected).valid.map((p) => p.whatsapp));
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -652,12 +650,6 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       if (how === 'recreate') setInviteOpen(true);
       // The invited addresses are not kept, so a new file is shared only with a link-open group's link.
       setNotice(how === 'overwrite' ? t.restored : group.access === 'link' ? t.restoredNew : t.restoredNewReinvite);
-    });
-
-  const approve = (memberId: string, name: string) =>
-    run(async () => {
-      await groups.approveMember(group.id, memberId);
-      setNotice(t.approved(name));
     });
 
   const offer = () =>
@@ -856,43 +848,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           )}
         </div>
       )}
-      {owner && group.pending.length > 0 && (
-        <div className="invite-panel">
-          <h3 className="section-label">{t.pendingTitle}</h3>
-          <p className="muted small">{t.pendingNote}</p>
-          <label className="field">
-            <span>{t.expectedNumbers}</span>
-            <textarea
-              rows={2}
-              dir="ltr"
-              value={expected}
-              onChange={(e) => {
-                setExpected(e.target.value);
-                prefs.set(expectedKey, e.target.value);
-              }}
-            />
-          </label>
-          <ul className="access-list">
-            {group.pending.map((p) => (
-              <li key={p.memberId}>
-                <span>
-                  {p.unreadable ? t.privateUnreadable : p.displayName}
-                  {p.contact && (
-                    <>
-                      <br />
-                      <span className="muted small" dir="ltr">{p.contact}</span>
-                      {isExpected(p.contact, expectedWhatsapp) && <span className="chip"> {t.onYourList}</span>}
-                    </>
-                  )}
-                </span>
-                <button className="btn primary" disabled={busy} onClick={() => void approve(p.memberId, p.displayName)} aria-label={`${t.approve}: ${p.unreadable ? t.privateUnreadable : p.displayName}`}>
-                  {t.approve}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {owner && <PendingMembers group={group} busy={busy} run={run} onNotice={setNotice} />}
       {group.errorCode === 'signingKeyMissing' ? (
         <KeyMissingNotice group={group} groups={groups} />
       ) : (

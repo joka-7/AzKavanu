@@ -18,6 +18,7 @@ import { NoCalendarAppError, addToDeviceCalendar } from '../platform/deviceCalen
 import { isNative } from '../platform/notifications';
 import { weekdayNames } from '../describe';
 import { useLocale } from '../context';
+import { TimeField } from './TimeField';
 
 type RepeatKind = 'schedule' | 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -140,7 +141,7 @@ export function EventPanel({
           {starts.map((start, i) => (
             // oxlint-disable-next-line react/no-array-index-key -- a time's place in the list is its identity while it is edited
             <div className="time-row" key={i}>
-              <input type="time" required aria-label={`${t.eventStart} ${i + 1}`} value={start} onChange={(e) => setStartAt(i, e.target.value)} />
+              <TimeField label={`${t.eventStart} ${i + 1}`} value={start} onChange={(v) => setStartAt(i, v)} />
               {!single && (
                 <button type="button" className="btn" onClick={() => setStarts(starts.filter((_, j) => j !== i))}>
                   {t.remove}
@@ -155,10 +156,10 @@ export function EventPanel({
           )}
         </div>
         {single ? (
-          <label className="field">
+          <div className="field">
             <span>{t.eventEnd}</span>
-            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-          </label>
+            <TimeField label={t.eventEnd} optional value={end} onChange={setEnd} />
+          </div>
         ) : (
           <label className="field">
             <span>{t.eventLength}</span>

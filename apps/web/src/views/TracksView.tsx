@@ -23,6 +23,7 @@ import { sectionName, suggestionsFor, textName, type Pick } from '../materialSea
 import { describeError } from '../errors';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
+import { TimeField } from './TimeField';
 
 const DEFAULT_COLOR = '#27408b';
 const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#6f4299', '#b83232', '#8c4d28'];
@@ -780,14 +781,14 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         {draft.timed && (
           <>
             <div className="row times">
-              <label className="field">
+              <div className="field">
                 <span>{t.timeFrom}</span>
-                <input type="time" required value={draft.timeStart} onChange={(e) => set({ timeStart: e.target.value })} />
-              </label>
-              <label className="field">
+                <TimeField label={t.timeFrom} value={draft.timeStart} onChange={(v) => set({ timeStart: v })} />
+              </div>
+              <div className="field">
                 <span>{t.timeTo}</span>
-                <input type="time" value={draft.timeEnd} onChange={(e) => set({ timeEnd: e.target.value })} />
-              </label>
+                <TimeField label={t.timeTo} optional value={draft.timeEnd} onChange={(v) => set({ timeEnd: v })} />
+              </div>
             </div>
             <label className="choice">
               <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}
@@ -882,14 +883,10 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           <legend>{t.reminders}</legend>
           {draft.reminders.map((r, i) => (
             <div className="reminder" key={r.id}>
-              <input
-                type="time"
-                required
+              <TimeField
+                label={t.reminders}
                 value={r.time}
-                aria-label={t.reminders}
-                onChange={(e) =>
-                  set({ reminders: draft.reminders.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)) })
-                }
+                onChange={(v) => set({ reminders: draft.reminders.map((x, j) => (j === i ? { ...x, time: v } : x)) })}
               />
               <label>
                 <input

@@ -6,7 +6,7 @@ import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
-import { answerConfirm, renderWith, testServices } from '../services';
+import { answerConfirm, renderWith, setTime, testServices, timeOf } from '../services';
 
 const TODAY = '2026-11-12';
 const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
@@ -406,6 +406,8 @@ describe('GroupsView', () => {
 });
 
 describe('GroupsView joining a group that approves its members', () => {
+  afterEach(cleanup);
+
   it('asks for a phone number when the group approves everyone, and keeps it for the owner', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -425,6 +427,29 @@ describe('GroupsView joining a group that approves its members', () => {
     await dana.groups.sync();
 
     expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+  });
+});
+
+describe('GroupsView after joining from a link', () => {
+  afterEach(cleanup);
+
+  it('says which group or meeting the person joined', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting({ name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
+    const fileId = dana.repo.memberships()[id]!.driveFileId;
+    const ownerKey = dana.repo.memberships()[id]!.ownerKey!;
+    const eli = await person('Eli', files);
+    const sync = new ConnectedSync(eli.repo, eli.store, null);
+    sync.groups = eli.groups;
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await settle();
+
+    expect(screen.getByText('You joined "Study evening".')).toBeTruthy();
   });
 });
 
@@ -514,7 +539,7 @@ describe('GroupsView meetings', () => {
     await show(dana, undefined, 'meet');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Place, or a Zoom / Meet link'), { target: { value: 'Room 4' } });
-    fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '20:15' } });
+    setTime('Starts at', '20:15');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await settle();
 
@@ -531,6 +556,32 @@ describe('GroupsView meetings', () => {
 
 describe('GroupsView meeting with several times', () => {
   afterEach(cleanup);
+  it('shows a tapped yes, no or maybe at once, before the app has finished saving it', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting({ name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
+    await showRenewing(dana, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
+
+    expect(screen.getByRole('button', { name: 'Maybe' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('lets the organizer of a meeting that needs approval see who is waiting and approve them', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting({ name: 'Closed evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, approval: true });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null, contact: '050-123-4567' });
+    await dana.groups.sync();
+
+    await show(dana, undefined, 'meet');
+
+    expect(screen.getByText('050-123-4567')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve: Eli' }));
+    await settle();
+    expect(dana.groups.groups()[0]!.pending).toHaveLength(0);
+  });
+
   const options = ['2026-11-20T19:30', '2026-11-21T20:00'];
   const poll = { name: 'Study evening', displayName: 'Dana', startsAt: options[0]!, timeZone: 'Asia/Jerusalem', durationMinutes: 90, options };
 
@@ -587,6 +638,50 @@ describe('GroupsView meeting with several times', () => {
     const optionId = dana.groups.groups()[0]!.meeting!.options![1]!.id;
     expect(dana.groups.groups()[0]!.members[0]!.votes).toEqual({ [optionId]: 'maybe' });
     expect(screen.getAllByRole('button', { name: 'Maybe' })[1]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  describe('while the time is still being chosen', () => {
+    async function pollWithEli() {
+      const files = new MemoryGroupFiles();
+      const dana = await person('Dana', files);
+      const id = await dana.groups.createMeeting(poll);
+      const eli = await person('Eli', files);
+      await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+      await dana.groups.sync();
+      return { dana, eli, id };
+    }
+
+    it('shows the organizer who joined, and who has not chosen any time yet', async () => {
+      const { dana } = await pollWithEli();
+
+      await show(dana, undefined, 'meet');
+
+      const list = screen.getByRole('list', { name: 'Who joined' });
+      expect(list.textContent).toContain('Eli');
+      expect(list.textContent).toContain('Joined, no times chosen yet');
+    });
+
+    it('lets a member finish with or without choosing, and come back to change the answers', async () => {
+      const { eli } = await pollWithEli();
+      await show(eli, undefined, 'meet');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(screen.getByRole('status').textContent).toContain('You have not chosen times yet');
+      expect(screen.queryAllByRole('button', { name: 'Yes' })).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Change my answers' }));
+      expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2);
+    });
+
+    it('shows a tapped answer at once, before the app has finished saving it', async () => {
+      const dana = await person('Dana', new MemoryGroupFiles());
+      await dana.groups.createMeeting(poll);
+      await showRenewing(dana, 'meet');
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Yes' })[0]!);
+
+      expect(screen.getAllByRole('button', { name: 'Yes' })[0]!.getAttribute('aria-pressed')).toBe('true');
+    });
   });
 
   it('lets the owner choose a time, after which the meeting asks for yes, no or maybe', async () => {
@@ -659,7 +754,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
 
     expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
     expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-11-20');
-    expect(screen.getByLabelText<HTMLInputElement>('Starts at').value).toBe('21:30');
+    expect(timeOf('Starts at')).toBe('21:30');
     expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('90');
     expect(screen.getByText('Times are in Asia/Jerusalem.')).toBeTruthy();
     expect(screen.getByText('Filled in from LetsTalk. Check the time before you create the meeting.')).toBeTruthy();
@@ -683,7 +778,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Suggest several times and let everyone vote' }));
 
     expect(screen.getByLabelText<HTMLInputElement>('Date, Time 1').value).toBe('2026-11-20');
-    expect(screen.getByLabelText<HTMLInputElement>('Starts at, Time 1').value).toBe('21:30');
+    expect(timeOf('Starts at, Time 1')).toBe('21:30');
   });
 
   it('lets the draft go, creating nothing, when the person cancels', async () => {
