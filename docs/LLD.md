@@ -320,7 +320,7 @@ every record of a new shared-progress group is signed and checked by every app t
   unless `switchFile` is set, which the app asks the member to confirm.
 - Only the signing device can update a section. If a section names a key this device does not
   hold (it was made on another device, or site data was cleared), `ownKey` throws
-  `SigningKeyMissingError` and nothing is written; the card says so (`errorCode`).
+  `SigningKeyMissingError` and nothing is written; the card says so (`errorCode`). A member can then leave and join the same file again with this device's own key (`GroupManager.rejoinGroup`, the button in `KeyMissingNotice.tsx`); the old section stays in the file until the owner removes it, and an owner is refused (`OwnerCannotRejoinError`).
   Leaving a signed group signs a `left` record, and joining again uses a new member id and key.
 - Limits: replaying a member's older signed record (for example from before they left) or deleting
   their section is accepted by a device with no cache, and a fresh device of the member then publishes under a new key

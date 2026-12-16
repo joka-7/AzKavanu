@@ -336,6 +336,13 @@ export class SigningKeyMissingError extends Error {
   }
 }
 
+/** Only a member can leave and join again; an owner leaving would take the group away from everyone. */
+export class OwnerCannotRejoinError extends Error {
+  constructor() {
+    super('The owner of a group cannot leave and join it again');
+  }
+}
+
 /** The link points at a different file than the group this member is already in. */
 export class GroupFileChangedError extends Error {
   constructor() {
@@ -953,6 +960,18 @@ export class GroupManager {
     });
     await this.sync();
     return info.id;
+  }
+
+  /**
+   * For a member whose signing key is on another device: leave, then join the same file again with
+   * this device's own key. The old section stays in the file until its owner removes it.
+   */
+  async rejoinGroup(groupId: string, displayName: string): Promise<void> {
+    const m = this.repo.memberships()[groupId];
+    if (!m) throw new Error('Not a member of this group');
+    if (m.role === 'owner') throw new OwnerCannotRejoinError();
+    await this.leaveGroup(groupId);
+    await this.joinGroup({ fileId: m.driveFileId, displayName, trackId: m.trackId ?? null, ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}) });
   }
 
   /**

@@ -496,7 +496,8 @@ describe('links to the user\'s own apps', () => {
     expect(urlsOn('929', '2026-11-26')[0]).toBe('https://ot-va-ot.vercel.app/#/read/מלכים ב/16');
     expect(urlsOn('psalms', '2026-11-26')[0]).toBe('https://ot-va-ot.vercel.app/#/read/תהילים/79');
     expect(urlsOn('tanakhYomi', '2026-11-26')[0]).toBe('https://ot-va-ot.vercel.app/#/read/שמואל א/26');
-    expect(urlsOn('parasha', '2026-11-26')).toEqual(['https://ot-va-ot.vercel.app/#/read/בראשית/32']); // Vayishlach, read on 28 Nov
+    // Vayishlach is read on 28 Nov; the link opens the week's page, which splits the portion into days, not one chapter.
+    expect(urlsOn('parasha', '2026-11-26')).toEqual(['https://ot-va-ot.vercel.app/#/week']);
   });
 
   it('has no link for material the apps do not contain', () => {
@@ -657,6 +658,7 @@ describe('links to the user\'s own apps', () => {
     expect(resolveAppLinks({ appRef: { kind: 'tanakh', book: 'בראשית', chapter: 1 } }, origin)[0]!.url).toBe(
       `https://ot-va-ot.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/read/${encodeURIComponent('בראשית')}/1`,
     );
+    expect(resolveAppLinks({ appRef: { kind: 'week' } }, origin)[0]!.url).toBe('https://ot-va-ot.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/week');
     expect(resolveAppLinks({ appRef: { kind: 'mishnah', tractate: 'משנה ברכות', chapter: 2 } }, origin)[0]!.url).toBe(
       `https://shas-radar.vercel.app/?kavanu=t_a%20b&day=2026-11-28#/mishnah/${encodeURIComponent('משנה ברכות')}/2`,
     );

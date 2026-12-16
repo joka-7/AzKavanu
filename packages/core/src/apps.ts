@@ -37,6 +37,8 @@ export type AppRef =
       to?: MishnahPoint;
     }
   | { kind: 'tanakh'; /** Hebrew book name as the Tanakh app spells it. */ book: string; chapter: number }
+  /** The Tanakh app's weekly-portion page, which splits the portion into seven days. */
+  | { kind: 'week' }
   | { kind: 'study'; /** The cycle's id in Helech va-Ruach (`/api/daily/cycles`). */ cycle: string; date: ISODate };
 
 export interface AppLink {
@@ -148,9 +150,9 @@ export function studyRef(calendarCycle: string, date: ISODate): AppRef | null {
   return cycle ? { kind: 'study', cycle, date } : null;
 }
 
+/** The week's page, not one chapter: the Tanakh app already shows the current portion by day. */
 export function parashaRef(parasha: string): AppRef | null {
-  const start = PARASHA_START[parasha];
-  return start ? tanakhRef(start[0], start[1]) : null;
+  return parasha in PARASHA_START ? { kind: 'week' } : null;
 }
 
 export function hasParashaStart(parasha: string): boolean {
@@ -184,6 +186,8 @@ export function resolveAppLinks(session: { appRef?: AppRef | undefined }, origin
       return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}${mishnahSuffix(ref)}` }];
     case 'tanakh':
       return [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/read/${encodeURIComponent(ref.book)}/${ref.chapter}` }];
+    case 'week':
+      return [{ app: 'otVaOt', url: `${APP_BASE.otVaOt}/${from}#/week` }];
     case 'study':
       return [{ app: 'helechVaRuach', url: `${APP_BASE.helechVaRuach}/${from}#/daily/${encodeURIComponent(ref.cycle)}/${ref.date}` }];
   }
