@@ -13,6 +13,7 @@ import {
   formatHlc,
   parseGroupDoc,
   PRIVATE_GROUP_SCHEMA_VERSION,
+  APPROVAL_GROUP_SCHEMA_VERSION,
 } from '../src';
 
 const TODAY = '2026-11-12';
@@ -213,7 +214,7 @@ describe('meeting group files', () => {
   });
 
   it('refuses a file newer than the poll version', () => {
-    expect(() => parseGroupDoc(doc(PRIVATE_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(APPROVAL_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
   });
 
   it.each([

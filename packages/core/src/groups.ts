@@ -3,6 +3,7 @@ import { mergeDocs, type RecordDoc } from './crdt';
 import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
 import {
+  APPROVAL_GROUP_SCHEMA_VERSION,
   GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
   MEETING_GROUP_SCHEMA_VERSION,
@@ -48,6 +49,8 @@ const SEALED_PREFIX = 'sealed:';
 const TAKEOVER_PREFIX = 'takeover:';
 /** A device-local copy of my answer to a meeting, published in my section. */
 const RSVP_PREFIX = 'rsvp:';
+/** A device-local copy of the contact (a phone number) I gave a group that approves its members, published in my section. */
+const CONTACT_PREFIX = 'contact:';
 const VOTES_PREFIX = 'votes:';
 /** The schema's limit on the chain of owners. */
 const MAX_OWNERS = 20;
@@ -88,6 +91,8 @@ export interface GroupPreview {
   /** The file's entries are signed, so a joiner sees only those whose signature checks. */
   signed: boolean;
   memberCount: number;
+  /** The owner approves every member, so a joiner waits and may give a number to be recognised by. */
+  approval: boolean;
 }
 
 /** Failures a card can explain in its own words instead of showing the raw message. */
@@ -139,7 +144,7 @@ export interface GroupView {
   memberCount: number;
   members: MemberView[];
   /** Owner of a group that needs approval: members waiting for it. Empty otherwise. */
-  pending: { memberId: string; displayName: string; unreadable?: true }[];
+  pending: { memberId: string; displayName: string; contact?: string; unreadable?: true }[];
   /** My section waits for the owner's approval, so the others do not see it yet. */
   awaitingApproval: boolean;
   /** The owner removed my section, so the others no longer see it. */
@@ -210,7 +215,7 @@ function isOwnerOnly(meta: GroupRecord | undefined): meta is GroupMeta & { visib
 }
 
 function sealedPayloadOf(plain: Omit<GroupMember, 'hlc'>): SealedPayload {
-  return { displayName: plain.displayName, recent: plain.recent, ...(plain.rsvp ? { rsvp: plain.rsvp } : {}), ...(plain.votes ? { votes: plain.votes } : {}) };
+  return { displayName: plain.displayName, recent: plain.recent, ...(plain.contact ? { contact: plain.contact } : {}), ...(plain.rsvp ? { rsvp: plain.rsvp } : {}), ...(plain.votes ? { votes: plain.votes } : {}) };
 }
 
 /** Sealed sections are sized in blocks, so the length of a blob does not show how many days a member completed. JSON ignores the trailing spaces when it is opened. */
@@ -247,12 +252,12 @@ function isSigned(doc: GroupDoc): boolean {
 }
 
 /**
- * A group with a size limit lets in only the members its owner approved, so made-up sections
- * cannot fill it. An older limited group without the list counts everyone until its owner's app
- * writes one.
+ * A group with a size limit, or whose owner chose to approve everyone, lets in only the members its
+ * owner approved, so made-up sections cannot fill it. An older limited group without the list
+ * counts everyone until its owner's app writes one.
  */
 function needsApproval(meta: GroupMeta): boolean {
-  return meta.mode === 'progress' && meta.maxMembers !== undefined && meta.admitted !== undefined;
+  return meta.mode === 'progress' && meta.admitted !== undefined;
 }
 
 /** Whether a member section counts: shown to others and counted against the limit. */
@@ -294,7 +299,7 @@ function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): b
   if (!a || a.kind !== 'member') return false;
   const { hlc: _hlc, ...rest } = a;
   const norm = (m: Omit<GroupMember, 'hlc'>) =>
-    JSON.stringify([m.displayName, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null, Object.entries(m.votes ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))]);
+    JSON.stringify([m.displayName, m.contact ?? null, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null, Object.entries(m.votes ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))]);
   return norm(rest) === norm(b);
 }
 
@@ -399,6 +404,7 @@ export class GroupManager {
   /** Groups whose owner's offer I accepted on this device, with the offer's stamp, until the handover completes. */
   private takeovers = new Map<string, string>();
   private rsvps = new Map<string, RsvpAnswer>();
+  private contacts = new Map<string, string>();
   private votes = new Map<string, Record<string, RsvpAnswer>>();
   /** Owner-only groups I organize: what each member's section held when last opened, by place in the file. Kept in memory only, so members' data never lands in the device's storage in the clear. */
   private opened = new Map<string, Map<string, { hlc: string; to: string; data: SealedPayload | null }>>();
@@ -430,6 +436,10 @@ export class GroupManager {
         const answer = await this.store.get<unknown>(key);
         const known = RSVP_ANSWERS.find((x) => x === answer);
         if (known) this.rsvps.set(key.slice(RSVP_PREFIX.length), known);
+      }
+      if (key.startsWith(CONTACT_PREFIX)) {
+        const contact = z.string().min(3).max(40).safeParse(await this.store.get<unknown>(key));
+        if (contact.success) this.contacts.set(key.slice(CONTACT_PREFIX.length), contact.data);
       }
       if (key.startsWith(VOTES_PREFIX)) {
         const raw = await this.store.get<unknown>(key);
@@ -487,7 +497,7 @@ export class GroupManager {
         if (!counts(meta, key, rec)) {
           if (isMe) awaitingApproval = true;
           else {
-            if (m.role === 'owner') pending.push({ memberId, displayName: rec.displayName, ...(shown.unreadable.has(key) ? { unreadable: true as const } : {}) });
+            if (m.role === 'owner') pending.push({ memberId, displayName: rec.displayName, ...(rec.contact ? { contact: rec.contact } : {}), ...(shown.unreadable.has(key) ? { unreadable: true as const } : {}) });
             continue;
           }
         }
@@ -694,6 +704,7 @@ export class GroupManager {
   }
 
   private async forgetRsvp(groupId: string): Promise<void> {
+    if (this.contacts.delete(groupId)) await this.store.delete(CONTACT_PREFIX + groupId);
     if (this.votes.delete(groupId)) await this.store.delete(VOTES_PREFIX + groupId);
     if (!this.rsvps.delete(groupId)) return;
     await this.store.delete(RSVP_PREFIX + groupId);
@@ -718,11 +729,14 @@ export class GroupManager {
     inviteMessage?: (fileId: string, ownerKey?: string) => string;
     /** `owner-only`: members' names, days and answers are sealed so only this device can read them. Shared-progress groups only. */
     visibility?: 'owner-only';
+    /** Every member waits for the owner's approval, with or without a size limit. Shared-progress groups only. */
+    approval?: boolean;
   }): Promise<string> {
     const track = this.repo.track(input.trackId);
     if (!track) throw new Error('Track not found');
     const mode = input.mode ?? 'progress';
     if (input.visibility === 'owner-only' && mode !== 'progress') throw new Error('Only shared-progress groups can keep members\' data to the organizer');
+    if (input.approval && mode !== 'progress') throw new Error('Only shared-progress groups have members to approve');
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
     const sealKey = input.visibility === 'owner-only' ? await this.requireSealer().publicKey(id) : undefined;
@@ -745,7 +759,7 @@ export class GroupManager {
       const pub = await this.signer.publicKey(memberId);
       ownerKey = pub;
       // A limited group admits its members one by one, starting with the owner.
-      const admitted = meta.maxMembers !== undefined ? { admitted: { [memberKey(memberId)]: pub } } : {};
+      const admitted = meta.maxMembers !== undefined || input.approval ? { admitted: { [memberKey(memberId)]: pub } } : {};
       records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, ...admitted, ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub });
       const own = this.ownSection(input.displayName, input.trackId, id, undefined);
       records[memberKey(memberId)] = sealKey
@@ -753,7 +767,8 @@ export class GroupManager {
         : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub });
     }
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
-    const doc = parseGroupDoc({ schemaVersion: sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base, records });
+    const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base;
+    const doc = parseGroupDoc({ schemaVersion: input.approval ? Math.max(written, APPROVAL_GROUP_SCHEMA_VERSION) : written, records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
@@ -780,11 +795,13 @@ export class GroupManager {
     inviteMessage?: (fileId: string, ownerKey?: string) => string;
     /** `owner-only`: members' answers are sealed so only this device can read them. */
     visibility?: 'owner-only';
+    /** Every member waits for the owner's approval. */
+    approval?: boolean;
   }): Promise<string> {
     const name = input.name.trim();
     if (name.length < 1 || name.length > 80) throw new Error('A meeting name is 1 to 80 characters');
     const { options: times, ...single } = input;
-    const { visibility, ...forMeeting } = single;
+    const { visibility, approval, ...forMeeting } = single;
     const meeting = parseMeeting({ ...forMeeting, ...(times ? pollFields(times) : {}) });
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
@@ -793,12 +810,13 @@ export class GroupManager {
     const meta: GroupMeta = { kind: 'meta', id, name, meeting, mode: 'progress', ...(input.access ? { access: input.access.kind } : {}), hlc: this.repo.clock.tick() };
     const own = this.ownSection(input.displayName, undefined, id, undefined);
     const records: Record<string, GroupRecord> = {
-      meta: await this.signRecord(id, 'meta', memberId, { ...meta, ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub }),
+      meta: await this.signRecord(id, 'meta', memberId, { ...meta, ...(approval ? { admitted: { [memberKey(memberId)]: pub } } : {}), ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub }),
       [memberKey(memberId)]: sealKey
         ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
         : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub }),
     };
-    const doc = parseGroupDoc({ schemaVersion: sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION, records });
+    const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION;
+    const doc = parseGroupDoc({ schemaVersion: approval ? Math.max(written, APPROVAL_GROUP_SCHEMA_VERSION) : written, records });
     const file = await this.files.create(`Kavanu meeting - ${name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', left: false, ownerKey: pub });
     await this.setCache(id, { doc, version: file.version });
@@ -896,11 +914,12 @@ export class GroupManager {
       ...(meta.pub ? { ownerKey: meta.pub } : {}),
       signed,
       memberCount,
+      approval: checkedMeta?.kind === 'meta' && needsApproval(checkedMeta),
     };
   }
 
   /** `trackId: null` adopts the group's track as a new local track. */
-  async joinGroup(input: { fileId: string; displayName: string; trackId: string | null; ownerKey?: string; switchFile?: boolean }): Promise<string> {
+  async joinGroup(input: { fileId: string; displayName: string; trackId: string | null; ownerKey?: string; switchFile?: boolean; contact?: string }): Promise<string> {
     const known = Object.values(this.repo.memberships()).find((x) => !x.left && x.driveFileId === input.fileId);
     const info = await this.peek(input.fileId, input.ownerKey ?? known?.ownerKey);
     const existing = this.repo.memberships()[info.id];
@@ -917,6 +936,11 @@ export class GroupManager {
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
     const trackId = info.track ? (input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id) : undefined;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
+    const contact = info.approval ? input.contact?.trim() : undefined;
+    if (contact) {
+      this.contacts.set(info.id, contact);
+      await this.store.set(CONTACT_PREFIX + info.id, contact);
+    }
     await this.repo.saveMembership(info.id, {
       driveFileId: input.fileId,
       // Rejoining keeps the same section instead of creating a second one. After leaving a signed
@@ -1194,7 +1218,8 @@ export class GroupManager {
     const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.repo.clock.tick() });
     // Validated before upload: a file this app cannot read back would lock every member out.
     const written = next.track && followsListedText(next.track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
-    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written), records: { ...doc.records, meta: next } });
+    const approving = next.admitted !== undefined && next.maxMembers === undefined ? APPROVAL_GROUP_SCHEMA_VERSION : 0;
+    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving), records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }
@@ -1342,6 +1367,7 @@ export class GroupManager {
       displayName: displayName.trim().slice(0, 60) || 'Member',
       recent,
       left: false,
+      ...(this.contacts.has(groupId) ? { contact: this.contacts.get(groupId) } : {}),
       ...(this.rsvps.has(groupId) ? { rsvp: this.rsvps.get(groupId) } : {}),
       ...(Object.keys(votes).length ? { votes } : {}),
       ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
