@@ -531,6 +531,16 @@ describe('GroupsView meetings', () => {
 
 describe('GroupsView meeting with several times', () => {
   afterEach(cleanup);
+  it('shows a tapped yes, no or maybe at once, before the app has finished saving it', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting({ name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
+    await showRenewing(dana, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
+
+    expect(screen.getByRole('button', { name: 'Maybe' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   const options = ['2026-11-20T19:30', '2026-11-21T20:00'];
   const poll = { name: 'Study evening', displayName: 'Dana', startsAt: options[0]!, timeZone: 'Asia/Jerusalem', durationMinutes: 90, options };
 
@@ -587,6 +597,50 @@ describe('GroupsView meeting with several times', () => {
     const optionId = dana.groups.groups()[0]!.meeting!.options![1]!.id;
     expect(dana.groups.groups()[0]!.members[0]!.votes).toEqual({ [optionId]: 'maybe' });
     expect(screen.getAllByRole('button', { name: 'Maybe' })[1]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  describe('while the time is still being chosen', () => {
+    async function pollWithEli() {
+      const files = new MemoryGroupFiles();
+      const dana = await person('Dana', files);
+      const id = await dana.groups.createMeeting(poll);
+      const eli = await person('Eli', files);
+      await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
+      await dana.groups.sync();
+      return { dana, eli, id };
+    }
+
+    it('shows the organizer who joined, and who has not chosen any time yet', async () => {
+      const { dana } = await pollWithEli();
+
+      await show(dana, undefined, 'meet');
+
+      const list = screen.getByRole('list', { name: 'Who joined' });
+      expect(list.textContent).toContain('Eli');
+      expect(list.textContent).toContain('Joined, no times chosen yet');
+    });
+
+    it('lets a member finish with or without choosing, and come back to change the answers', async () => {
+      const { eli } = await pollWithEli();
+      await show(eli, undefined, 'meet');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(screen.getByRole('status').textContent).toContain('You have not chosen times yet');
+      expect(screen.queryAllByRole('button', { name: 'Yes' })).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Change my answers' }));
+      expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2);
+    });
+
+    it('shows a tapped answer at once, before the app has finished saving it', async () => {
+      const dana = await person('Dana', new MemoryGroupFiles());
+      await dana.groups.createMeeting(poll);
+      await showRenewing(dana, 'meet');
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Yes' })[0]!);
+
+      expect(screen.getAllByRole('button', { name: 'Yes' })[0]!.getAttribute('aria-pressed')).toBe('true');
+    });
   });
 
   it('lets the owner choose a time, after which the meeting asks for yes, no or maybe', async () => {

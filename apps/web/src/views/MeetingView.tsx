@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
@@ -306,7 +306,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const [inviteNote, setInviteNote] = useState('');
   const owner = group.role === 'owner';
   const { meeting } = group;
-  const mine = group.members.find((m) => m.isMe)?.rsvp;
+  // A tapped answer shows at once; the saved one takes over when the save has finished.
+  const [picked, setPicked] = useState<RsvpAnswer | null>(null);
+  const mine = picked ?? group.members.find((m) => m.isMe)?.rsvp;
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const chatLink = whatsappGroupLink(`${meeting.note ?? ''} ${meeting.where ?? ''}`);
   const when = new Intl.DateTimeFormat(intlFor(locale), {
@@ -402,7 +404,10 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         <h3 className="section-label">{t.rsvpTitle}</h3>
         <div className="actions tight">
           {RSVP_ANSWERS.map((a) => (
-            <button key={a} className={`btn${mine === a ? ' primary' : ''}`} aria-pressed={mine === a} disabled={busy} onClick={() => void run(() => groups.setRsvp(group.id, a))}>
+            <button key={a} className={`btn${mine === a ? ' primary' : ''}`} aria-pressed={mine === a} disabled={busy} onClick={() => {
+                setPicked(a);
+                void run(() => groups.setRsvp(group.id, a)).finally(() => setPicked(null));
+              }}>
               {answerLabel[a]}
             </button>
           ))}
@@ -502,40 +507,93 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
   const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone });
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
-  const mine = group.members.find((m) => m.isMe)?.votes ?? {};
+  const saved = group.members.find((m) => m.isMe)?.votes ?? {};
+  // A tapped answer shows at once; the saved one replaces it when the save has finished.
+  const [picked, setPicked] = useState<Record<string, RsvpAnswer>>({});
+  const mine = { ...saved, ...picked };
   const voted = group.members.filter((m) => Object.keys(m.votes ?? {}).length > 0).length;
+  // A member who answered earlier starts on the summary; the organizer always keeps the times in view, to choose one.
+  const [finished, setFinished] = useState(() => !owner && Object.keys(saved).length > 0);
+
+  const vote = (optionId: string, answer: RsvpAnswer) => {
+    setPicked((p) => ({ ...p, [optionId]: answer }));
+    void run(() => groups.setVote(group.id, optionId, answer)).finally(() =>
+      setPicked((p) => Object.fromEntries(Object.entries(p).filter(([id]) => id !== optionId))),
+    );
+  };
+  const summary = (m: MemberView): string => {
+    const answers = Object.values(m.votes ?? {});
+    if (answers.length === 0) return t.pollJoinedNoAnswer;
+    const n = (a: RsvpAnswer) => answers.filter((x) => x === a).length;
+    return t.pollCounts(n('yes'), n('maybe'), n('no'));
+  };
+
   return (
     <div>
       <h3 className="section-label">{t.pollTitle}</h3>
-      <ul className="access-list">
-        {(meeting.options ?? []).map((o) => {
-          const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
-          const label = format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt })));
-          return (
-            <li key={o.id}>
-              <div role="group" aria-label={label}>
-                <p>{label}</p>
-                {!blind && <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>}
-                <div className="actions tight">
-                  {RSVP_ANSWERS.map((a) => (
-                    <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => void run(() => groups.setVote(group.id, o.id, a))}>
-                      {answerLabel[a]}
-                    </button>
-                  ))}
-                  {owner && (
-                    <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
-                      if (await confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
-                    })}>
-                      {t.pollChoose}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {finished ? (
+        <>
+          <p className="done-note" role="status">
+            {Object.keys(mine).length > 0 ? t.pollSavedNote : t.pollSkippedNote}
+          </p>
+          <button className="btn" onClick={() => setFinished(false)}>
+            {t.pollChange}
+          </button>
+        </>
+      ) : (
+        <>
+          <ul className="access-list">
+            {(meeting.options ?? []).map((o) => {
+              const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
+              const label = format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt })));
+              return (
+                <li key={o.id}>
+                  <div role="group" aria-label={label}>
+                    <p>{label}</p>
+                    {!blind && <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>}
+                    <div className="actions tight">
+                      {RSVP_ANSWERS.map((a) => (
+                        <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => vote(o.id, a)}>
+                          {answerLabel[a]}
+                        </button>
+                      ))}
+                      {owner && (
+                        <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
+                          if (await confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
+                        })}>
+                          {t.pollChoose}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {!owner && (
+            <button className="btn primary" onClick={() => setFinished(true)}>
+              {t.pollDone}
+            </button>
+          )}
+        </>
+      )}
       <p className="muted small">{blind ? t.privateBlindNote : t.pollVoted(voted, group.members.length)}</p>
+      {!blind && (
+        <>
+          <h3 className="section-label">{t.pollMembersTitle}</h3>
+          <ul className="access-list" aria-label={t.pollMembersTitle}>
+            {group.members.map((m) => (
+              <li key={m.memberId}>
+                <span>
+                  {m.displayName}
+                  {m.isMe && <span className="muted"> ({t.you})</span>}
+                </span>
+                <span className="muted">{summary(m)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
