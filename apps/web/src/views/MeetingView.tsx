@@ -429,7 +429,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
           <textarea rows={2} maxLength={300} value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} />
         </label>
       )}
-      <div className="actions group-actions">
+      <div className="actions group-actions meeting-actions">
         {!polling && (
           <>
             <button className="btn" onClick={() => downloadEvents([spec])}>
