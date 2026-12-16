@@ -118,7 +118,6 @@ function sameDayOfMonth(date: ISODate, month: MonthModel, step: 1 | -1, hebrew: 
   return addDays(first, Math.min(dayOf(date), dayOf(last)) - 1);
 }
 
-/** The day a key moves the grid to from `date`, or null for a key the grid does not handle. */
 /** A Hebrew date in the reader's language. hebcal has no French, and its English ordinals ("2nd of Kislev") do not belong in a French sentence. */
 function hebrewDateText(hd: HDate, locale: Locale): string {
   switch (locale) {
@@ -131,6 +130,7 @@ function hebrewDateText(hd: HDate, locale: Locale): string {
   }
 }
 
+/** The day a key moves the grid to from `date`, or null for a key the grid does not handle. */
 function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthModel, hebrew: boolean): ISODate | null {
   switch (key) {
     case 'ArrowRight':
