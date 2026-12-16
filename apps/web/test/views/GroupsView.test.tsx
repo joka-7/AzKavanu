@@ -541,6 +541,22 @@ describe('GroupsView meeting with several times', () => {
     expect(screen.getByRole('button', { name: 'Maybe' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('lets the organizer of a meeting that needs approval see who is waiting and approve them', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createMeeting({ name: 'Closed evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, approval: true });
+    const eli = await person('Eli', files);
+    await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null, contact: '050-123-4567' });
+    await dana.groups.sync();
+
+    await show(dana, undefined, 'meet');
+
+    expect(screen.getByText('050-123-4567')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve: Eli' }));
+    await settle();
+    expect(dana.groups.groups()[0]!.pending).toHaveLength(0);
+  });
+
   const options = ['2026-11-20T19:30', '2026-11-21T20:00'];
   const poll = { name: 'Study evening', displayName: 'Dana', startsAt: options[0]!, timeZone: 'Asia/Jerusalem', durationMinutes: 90, options };
 

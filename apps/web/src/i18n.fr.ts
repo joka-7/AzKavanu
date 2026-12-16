@@ -470,6 +470,7 @@ export const fr: Strings = {
   planApplied: 'Votre parcours suit maintenant le plan du groupe.',
   errTitleRequired: 'Donnez un titre au parcours.',
   awaitingApproval: 'En attente de l’approbation du propriétaire du groupe. D’ici là, les autres membres ne voient pas votre progression.',
+  awaitingApprovalMeeting: 'En attente de l’approbation de l’organisateur. D’ici là, les autres ne voient pas vos réponses.',
   pendingTitle: 'En attente de votre approbation',
   pendingNote: 'Les nouveaux membres ne comptent qu’une fois approuvés. N’approuvez que des personnes que vous connaissez.',
   groupApproval: 'J’approuve chaque personne qui rejoint',

@@ -4,6 +4,7 @@ import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
+import { PendingMembers } from './PendingMembers';
 import { describeError } from '../errors';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
@@ -396,6 +397,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         )}
       </div>
 
+      {group.removed && <p className="error" role="status">{t.removedFromGroup}</p>}
+      {group.awaitingApproval && <p className="muted small" role="status">{t.awaitingApprovalMeeting}</p>}
+      {owner && <PendingMembers group={group} busy={busy} run={run} onNotice={setNotice} />}
       {polling ? (
         <PollSection group={group} busy={busy} owner={owner} run={run} />
       ) : (
