@@ -32,6 +32,21 @@ export function parseInvitePhone(typed: string): InvitePhone | null {
   return { sms: international, whatsapp: international.slice(1) };
 }
 
+/**
+ * Reads several typed numbers, one per line or separated by commas or semicolons. Numbers that cannot
+ * be read are returned as typed so the caller can say so; a repeated number is kept once.
+ */
+export function parseInvitePhones(typed: string): { readonly valid: readonly InvitePhone[]; readonly invalid: readonly string[] } {
+  const valid: InvitePhone[] = [];
+  const invalid: string[] = [];
+  for (const part of typed.split(/[\n,;]+/).map((p) => p.trim()).filter((p) => p !== '')) {
+    const phone = parseInvitePhone(part);
+    if (phone === null) invalid.push(part);
+    else if (!valid.some((v) => v.whatsapp === phone.whatsapp)) valid.push(phone);
+  }
+  return { valid, invalid };
+}
+
 /** Whether the platform has a share sheet; the Android WebView has none of its own, so the app uses the Capacitor plugin. */
 export const canShare = isNative || typeof navigator.share === 'function';
 
