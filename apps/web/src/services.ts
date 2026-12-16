@@ -77,6 +77,7 @@ export class SyncController {
   accountId: string | null = null;
   private debounce: number | undefined;
   private running = false;
+  private renewing = false;
   /** A renewal in progress, shared so a tap and the Reconnect button never open two Google windows. */
   private renewal: Promise<void> | null = null;
   /** The person closed Google's window: stop opening it on every tap until they reconnect themselves. */
@@ -162,9 +163,18 @@ export class SyncController {
     return this.renewal;
   }
 
+  /** True while a renewal is under way, so the page can say why Google's window flashes open. */
+  isRenewing = (): boolean => this.renewing;
+
+  private setRenewing(on: boolean): void {
+    this.renewing = on;
+    for (const l of this.listeners) l();
+  }
+
   private async runRenewal(fromGesture: boolean): Promise<void> {
     if (!this.auth) return;
     const disconnects = this.disconnects;
+    this.setRenewing(true);
     try {
       await this.auth.renew();
       // The tap that started this renewal may have been on Disconnect: then drop the new token too.
@@ -177,6 +187,8 @@ export class SyncController {
         if (fromGesture) this.gestureRenewalDeclined = true;
         if (this.status.state !== 'synced') this.set({ state: 'needsReconnect' });
       } else this.set({ state: 'error', error: err });
+    } finally {
+      this.setRenewing(false);
     }
   }
 

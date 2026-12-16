@@ -377,6 +377,7 @@ AzKavanu/
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
+│       │   ├── SyncStartNotice.tsx
 │       │   ├── TourDialog.tsx
 │       │   ├── ViewBoundary.tsx
 │       │   ├── calendarFile.ts                   # Downloads a track's upcoming reminders as an .ics calendar file
@@ -414,6 +415,7 @@ AzKavanu/
 │       │   ├── App.test.tsx
 │       │   ├── InstallBanner.test.tsx
 │       │   ├── StartupError.test.tsx
+│       │   ├── SyncStartNotice.test.tsx
 │       │   ├── TourDialog.test.ts
 │       │   ├── TourDialogLanguage.test.tsx
 │       │   ├── ViewBoundary.test.tsx
