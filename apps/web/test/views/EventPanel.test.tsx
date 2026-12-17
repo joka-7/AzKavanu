@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EventPanel } from '../../src/views/EventPanel';
-import { renderWith, testServices } from '../services';
+import { renderWith, setTime, testServices } from '../services';
 
 describe('EventPanel', () => {
   afterEach(cleanup);
@@ -41,20 +41,40 @@ describe('EventPanel', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add another time' }));
-    fireEvent.change(screen.getByLabelText('Start 2, hour'), { target: { value: '21' } });
-    fireEvent.change(screen.getByLabelText('Start 2, minute'), { target: { value: '00' } });
+    setTime('Start 2', '21:00');
 
     const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(links).toHaveLength(2);
     for (const href of links) expect(href).toContain('FREQ=WEEKLY;INTERVAL=2');
     expect(links[1]).toContain('T2100');
-    expect(screen.getByRole('combobox', { name: 'Each lasts' })).toBeTruthy();
   });
 
-  it('lets separate daily events be limited to chosen weekdays', async () => {
+  it('asks for a start and a length, never an end time', async () => {
     await open();
-    fireEvent.click(screen.getByLabelText(/A separate event for each day/));
-    expect(screen.getByRole('group', { name: 'Only on these days (none selected = every study day)' })).toBeTruthy();
+    expect(screen.queryByText(/End \(optional\)/)).toBeNull();
+    expect(screen.getByRole('spinbutton', { name: /Length/ })).toBeTruthy();
+  });
+
+  it('makes the event as long as the length typed', async () => {
+    await open();
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Length/ }), { target: { value: '45' } });
+    const href = decodeURIComponent(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href') ?? '');
+    expect(href).toMatch(/20261112T2000\d*\/20261112T2045/);
+  });
+
+  it('puts a day with its own time into an event of its own, starting on that day', async () => {
+    await open();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
+    // 2026-11-12 is a Thursday, the day chosen at first; add Sunday.
+    fireEvent.click(screen.getByRole('button', { name: 'Sun' }));
+    fireEvent.click(screen.getByLabelText('A different time on some days'));
+    setTime('Sun', '09:30');
+
+    const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
+    expect(links).toHaveLength(2);
+    expect(links.find((l) => l.includes('T0930'))).toContain('BYDAY=SU');
+    expect(links.find((l) => l.includes('T0930'))).toContain('20261115T0930');
+    expect(links.find((l) => l.includes('T2000'))).toContain('BYDAY=TH');
   });
 
   it('makes the event as long as the track\'s session length', async () => {

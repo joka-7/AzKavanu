@@ -755,7 +755,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
     expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-11-20');
     expect(timeOf('Starts at')).toBe('21:30');
-    expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('90');
+    expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('90');
     expect(screen.getByText('Times are in Asia/Jerusalem.')).toBeTruthy();
     expect(screen.getByText('Filled in from LetsTalk. Check the time before you create the meeting.')).toBeTruthy();
     expect(dana.groups.groups()).toHaveLength(0);
@@ -806,7 +806,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     rerender(view({ ...draft, name: 'Another evening', durationMinutes: 45 }));
 
     expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Another evening');
-    expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('45');
+    expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('45');
   });
 
   it('tells a person who has not connected Drive that a meeting is waiting', async () => {

@@ -39,8 +39,8 @@ export async function answerConfirm(accept: boolean) {
 
 /** The time a TimeField shows, as `HH:MM`. */
 export function timeOf(label: string): string {
-  const hour = screen.getByLabelText<HTMLSelectElement>(`${label}, hour`).value;
-  const minute = screen.getByLabelText<HTMLSelectElement>(`${label}, minute`).value;
+  const hour = screen.getByLabelText<HTMLInputElement>(`${label}, hour`).value;
+  const minute = screen.getByLabelText<HTMLInputElement>(`${label}, minute`).value;
   return `${hour}:${minute}`;
 }
 

@@ -1,9 +1,11 @@
 import {
+  addDays,
   deviceCalendarEvent,
   googleCalendarUrl,
   recurrenceOf,
   repeatFromRecurrence,
   resolveLink,
+  toLocalDate,
   type EventEnd,
   type EventRepeat,
   type EventSpec,
@@ -12,13 +14,23 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useState } from 'react';
-import { downloadDailyEvents, downloadEvents } from '../calendarFile';
+import { downloadEvents } from '../calendarFile';
 import { describeError } from '../errors';
 import { NoCalendarAppError, addToDeviceCalendar } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
 import { weekdayNames } from '../describe';
 import { useLocale } from '../context';
+import { DurationField } from './DurationField';
 import { TimeField } from './TimeField';
+
+/** The first day on or after `from` that falls on one of the weekdays, so a weekly event never starts on a day it skips. */
+function firstOn(from: ISODate, weekdays: readonly number[]): ISODate {
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(from, i);
+    if (weekdays.includes(toLocalDate(day).getDay())) return day;
+  }
+  return from;
+}
 
 type RepeatKind = 'schedule' | 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -55,21 +67,18 @@ export function EventPanel({
   const session = repo.session(track, date);
   const dayUrl = session ? resolveLink(track, session, locale) : null;
   const scheduleRepeat = repeatFromRecurrence(recurrenceOf(track.schedule));
-  const flexible = recurrenceOf(track.schedule).type === 'flexible';
   const names = weekdayNames(locale);
   const dow = new Date(`${date}T12:00:00`).getDay();
 
-  // One event per day needs a calendar file, which the Android app cannot hand to the calendar: it adds the repeating event.
-  const [mode, setMode] = useState<'recurring' | 'daily'>('recurring');
   const [title, setTitle] = useState(defaultTitle ?? track.title);
   const [first, setFirst] = useState<ISODate>(date);
   /** One event per time of day: several times make several events, each lasting `lengthMin`. */
   const [starts, setStarts] = useState<string[]>([track.time?.start ?? track.reminders[0]?.time ?? '20:00']);
-  const [end, setEnd] = useState(track.time?.end ?? '');
   const [lengthMin, setLengthMin] = useState(String(track.sessionMinutes ?? 30));
   const [every, setEvery] = useState('1');
-  /** Separate events only: the weekdays to add them on; none means every study day. */
-  const [dailyDays, setDailyDays] = useState<number[]>([]);
+  /** Weekly only: a time of its own for some of the chosen days; a day not in here uses the start times above. */
+  const [dayTimes, setDayTimes] = useState<Record<number, string>>({});
+  const [perDay, setPerDay] = useState(false);
   const [kind, setKind] = useState<RepeatKind>(scheduleRepeat ? 'schedule' : 'weekly');
   const [days, setDays] = useState<number[]>([dow]);
   const [monthDays, setMonthDays] = useState<number[]>([Number(date.slice(8))]);
@@ -99,97 +108,59 @@ export function EventPanel({
   const repeats = repeat.freq !== 'none';
   const withLink = linkChoice ?? !repeats;
   const alarmMinutes = alarm === 'none' ? null : Number(alarm);
-  const single = starts.length === 1;
-  const firstStart = starts[0] ?? '20:00';
-  // One time keeps its own end; several share a length, since one end time cannot fit them all.
-  const durationMin = single
-    ? end && end > firstStart
-      ? Number(end.slice(0, 2)) * 60 + Number(end.slice(3)) - Number(firstStart.slice(0, 2)) * 60 - Number(firstStart.slice(3))
-      : (track.sessionMinutes ?? 30)
-    : Number(lengthMin);
-  // The same time twice would be the same event twice.
-  const specs: EventSpec[] = [...new Set(starts)].map((start) => ({
-    uid: `${track.id}|${first}|${start}`,
-    title: title.trim() || track.title,
-    description: details,
-    ...(withLink && dayUrl ? { url: dayUrl } : {}),
-    date: first,
-    start,
-    ...(single && end ? { end } : { durationMin }),
-    repeat,
-    alarmMinutes,
-  }));
+  const durationMin = Math.min(1440, Math.max(1, Math.floor(Number(lengthMin)) || 30));
+  // Each distinct start time becomes one event, on the weekdays that use it.
+  const weekdaysByStart = new Map<string, number[]>();
+  if (repeat.freq === 'weekly') {
+    for (const day of repeat.days ?? []) {
+      for (const start of perDay && dayTimes[day] ? [dayTimes[day]] : starts) weekdaysByStart.set(start, [...(weekdaysByStart.get(start) ?? []), day]);
+    }
+  } else {
+    for (const start of starts) weekdaysByStart.set(start, []);
+  }
+  const specs: EventSpec[] = [...weekdaysByStart].map(([start, weekdays]) => {
+    const own: EventRepeat = repeat.freq === 'weekly' ? { ...repeat, days: weekdays } : repeat;
+    const date0 = repeat.freq === 'weekly' ? firstOn(first, weekdays) : first;
+    return {
+      uid: `${track.id}|${date0}|${start}`,
+      title: title.trim() || track.title,
+      description: details,
+      ...(withLink && dayUrl ? { url: dayUrl } : {}),
+      date: date0,
+      start,
+      durationMin,
+      repeat: own,
+      alarmMinutes,
+    };
+  });
+  const single = specs.length === 1;
   const setStartAt = (i: number, value: string) => setStarts(starts.map((x, j) => (j === i ? value : x)));
 
   return (
     <form className="session-panel event-panel" onSubmit={(e) => e.preventDefault()}>
       <strong>{t.addToCalendarBtn}</strong>
-      {!flexible && !isNative && (
-        <div className="choices column">
-          <label>
-            <input type="radio" checked={mode === 'recurring'} onChange={() => setMode('recurring')} /> {t.eventModeRecurring}
-          </label>
-          <label>
-            <input type="radio" checked={mode === 'daily'} onChange={() => setMode('daily')} /> {t.eventModeDaily}
-          </label>
-        </div>
-      )}
-
-      <div className={single ? 'row times' : 'times-column'}>
-        <div className="field">
-          <span>{t.eventStart}</span>
-          {starts.map((start, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- a time's place in the list is its identity while it is edited
-            <div className="time-row" key={i}>
-              <TimeField label={`${t.eventStart} ${i + 1}`} value={start} onChange={(v) => setStartAt(i, v)} />
-              {!single && (
-                <button type="button" className="btn" onClick={() => setStarts(starts.filter((_, j) => j !== i))}>
-                  {t.remove}
-                </button>
-              )}
-            </div>
-          ))}
-          {starts.length < MAX_TIMES && (
-            <button type="button" className="btn" onClick={() => setStarts([...starts, hourAfter(starts.at(-1) ?? '19:00')])}>
-              {t.addTime}
-            </button>
-          )}
-        </div>
-        {single ? (
-          <div className="field">
-            <span>{t.eventEnd}</span>
-            <TimeField label={t.eventEnd} optional value={end} onChange={setEnd} />
+      <div className="field">
+        <span>{t.eventStart}</span>
+        {starts.map((start, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- a time's place in the list is its identity while it is edited
+          <div className="time-row" key={i}>
+            <TimeField label={`${t.eventStart} ${i + 1}`} value={start} onChange={(v) => setStartAt(i, v)} />
+            {starts.length > 1 && (
+              <button type="button" className="btn" onClick={() => setStarts(starts.filter((_, j) => j !== i))}>
+                {t.remove}
+              </button>
+            )}
           </div>
-        ) : (
-          <label className="field">
-            <span>{t.eventLength}</span>
-            <select value={lengthMin} onChange={(e) => setLengthMin(e.target.value)}>
-              {[...new Set([15, 30, 45, 60, 90, 120, track.sessionMinutes ?? 30])].sort((a, b) => a - b).map((n) => (
-                <option key={n} value={n}>
-                  {n} {t.minutesShort}
-                </option>
-              ))}
-            </select>
-          </label>
+        ))}
+        {starts.length < MAX_TIMES && (
+          <button type="button" className="btn" onClick={() => setStarts([...starts, hourAfter(starts.at(-1) ?? '19:00')])}>
+            {t.addTime}
+          </button>
         )}
       </div>
+      <DurationField label={t.eventLength} value={lengthMin} onChange={setLengthMin} />
 
-      {mode === 'daily' && (
-        <div className="field">
-          <span>{t.reminderDays}</span>
-          <div className="days" role="group" aria-label={t.reminderDays}>
-            {names.map((n, i) => (
-              // oxlint-disable-next-line react/no-array-index-key -- a fixed list of weekdays; the index is the weekday number
-              <button type="button" key={i} className="day-toggle" aria-pressed={dailyDays.includes(i)} onClick={() => setDailyDays(toggle(dailyDays, i))}>
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {mode === 'recurring' && (
-        <>
+      <>
           <label className="field">
             <span>{t.eventRepeat}</span>
             <select
@@ -222,6 +193,20 @@ export function EventPanel({
                 </button>
               ))}
             </div>
+          )}
+          {kind === 'weekly' && days.length > 0 && (
+            <>
+              <label className="choice">
+                <input type="checkbox" checked={perDay} onChange={(e) => setPerDay(e.target.checked)} /> {t.eventDayTimes}
+              </label>
+              {perDay &&
+                [...days].sort((a, b) => a - b).map((d) => (
+                  <div className="field" key={d}>
+                    <span>{names[d]}</span>
+                    <TimeField label={names[d] ?? ''} value={dayTimes[d] ?? starts[0] ?? '20:00'} onChange={(v) => setDayTimes({ ...dayTimes, [d]: v })} />
+                  </div>
+                ))}
+            </>
           )}
           {kind === 'monthly' && (
             <div className="days month-days" role="group" aria-label={t.repeatMonthly}>
@@ -283,8 +268,7 @@ export function EventPanel({
               {repeats && <span className="muted small">{t.eventRecurringNote}</span>}
             </div>
           </details>
-        </>
-      )}
+      </>
 
       {/* Android's new-event screen takes no alert, so the person picks it there. */}
       {isNative ? (
@@ -306,54 +290,27 @@ export function EventPanel({
 
       {message && <span role="status">{message}</span>}
       <div className="actions tight">
-        {mode === 'recurring' ? (
-          <>
-            {/* The phone's or computer's own calendar app first; Google Calendar only for those who use it. */}
-            <button
-              type="button"
-              className="btn primary"
-              title={isNative ? undefined : t.addToMyCalendarHint}
-              onClick={() => {
-                if (!isNative) return downloadEvents(specs);
-                // Android's insert screen takes one event: each time opens its own, saved one after another.
-                void (async () => {
-                  for (const spec of specs) await addToDeviceCalendar(deviceCalendarEvent(spec));
-                })().catch((err: unknown) => setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)));
-              }}
-            >
-              {t.addToMyCalendar}
-            </button>
-            {/* A Google Calendar link carries one event, so several times get one link each. */}
-            {specs.map((spec) => (
-              <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
-                {single ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
-              </a>
-            ))}
-          </>
-        ) : (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              const n = downloadDailyEvents(repo, track, {
-                locale,
-                appName: t.appName,
-                starts,
-                days: dailyDays,
-                durationMin,
-                alarmMinutes,
-                from: date,
-                link: (d) => {
-                  const s = repo.session(track, d);
-                  return s ? resolveLink(track, s, locale) : null;
-                },
-              });
-              setMessage(`${n} × ${t.downloadEvent}`);
-            }}
-          >
-            {t.downloadEvent}
-          </button>
-        )}
+        {/* The phone's or computer's own calendar app first; Google Calendar only for those who use it. */}
+        <button
+          type="button"
+          className="btn primary"
+          title={isNative ? undefined : t.addToMyCalendarHint}
+          onClick={() => {
+            if (!isNative) return downloadEvents(specs);
+            // Android's insert screen takes one event: each time opens its own, saved one after another.
+            void (async () => {
+              for (const spec of specs) await addToDeviceCalendar(deviceCalendarEvent(spec));
+            })().catch((err: unknown) => setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)));
+          }}
+        >
+          {t.addToMyCalendar}
+        </button>
+        {/* A Google Calendar link carries one event, so several times get one link each. */}
+        {specs.map((spec) => (
+          <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
+            {single ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
+          </a>
+        ))}
         <button type="button" className="btn" onClick={onClose}>
           {closeLabel ?? t.cancel}
         </button>

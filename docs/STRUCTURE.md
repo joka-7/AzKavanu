@@ -366,6 +366,7 @@ AzKavanu/
 │       │   │   └── share.ts
 │       │   ├── views/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── KeyMissingNotice.tsx

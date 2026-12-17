@@ -780,15 +780,9 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         </label>
         {draft.timed && (
           <>
-            <div className="row times">
-              <div className="field">
-                <span>{t.timeFrom}</span>
-                <TimeField label={t.timeFrom} value={draft.timeStart} onChange={(v) => set({ timeStart: v })} />
-              </div>
-              <div className="field">
-                <span>{t.timeTo}</span>
-                <TimeField label={t.timeTo} optional value={draft.timeEnd} onChange={(v) => set({ timeEnd: v })} />
-              </div>
+            <div className="field">
+              <span>{t.timeFrom}</span>
+              <TimeField label={t.timeFrom} value={draft.timeStart} onChange={(v) => set({ timeStart: v })} />
             </div>
             <label className="choice">
               <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}

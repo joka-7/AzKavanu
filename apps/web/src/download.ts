@@ -11,3 +11,10 @@ export function saveFile(content: string, name: string, type: string): void {
   // Revoked later, not at once: the download may not have started when click() returns.
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+/** Open the file the way the device opens that kind of file, instead of saving it: on a phone, in its calendar app. */
+export function openFile(content: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  window.location.assign(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

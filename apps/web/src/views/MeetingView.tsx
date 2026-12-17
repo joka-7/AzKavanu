@@ -10,6 +10,7 @@ import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
+import { DurationField } from './DurationField';
 import { TimeField } from './TimeField';
 
 /** A meeting group, which has a meeting and no study track behind it. */
@@ -176,10 +177,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
           </div>
         </>
       )}
-      <label className="field narrow">
-        <span>{t.meetingLength}</span>
-        <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
-      </label>
+      <DurationField label={t.meetingLength} value={length} onChange={setLength} />
       <p className="muted small">{t.meetingZoneNote(zone)}</p>
       <label className="field">
         <span>{t.meetingWhere}</span>
@@ -269,10 +267,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
           </div>
         </>
       )}
-      <label className="field narrow">
-        <span>{t.meetingLength}</span>
-        <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
-      </label>
+      <DurationField label={t.meetingLength} value={length} onChange={setLength} />
       <p className="muted small">{t.meetingZoneNote(meeting.timeZone)}</p>
       <label className="field">
         <span>{t.meetingWhere}</span>
