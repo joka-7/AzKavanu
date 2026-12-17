@@ -17,6 +17,7 @@ import {
   parseGroupDoc,
   PRIVATE_GROUP_SCHEMA_VERSION,
   APPROVAL_GROUP_SCHEMA_VERSION,
+  RECURRING_MEETING_SCHEMA_VERSION,
   recordMessage,
   type TrackInput,
 } from '../src';
@@ -340,7 +341,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(APPROVAL_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(RECURRING_MEETING_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 
   describe('owner-only groups', () => {
@@ -869,7 +870,7 @@ describe('member approval in groups with a size limit', () => {
       const { files, fileId } = await approving();
       const parsed = parseGroupDoc(await files.download(fileId));
       expect(parsed.schemaVersion).toBe(APPROVAL_GROUP_SCHEMA_VERSION);
-      expect(() => parseGroupDoc({ ...parsed, schemaVersion: APPROVAL_GROUP_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
+      expect(() => parseGroupDoc({ ...parsed, schemaVersion: RECURRING_MEETING_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
 
       const open = await setup();
       expect((await open.dana.groups.peek(open.fileId)).approval).toBe(false);
