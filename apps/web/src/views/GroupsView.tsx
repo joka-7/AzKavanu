@@ -13,7 +13,8 @@ import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
-import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
+import { Sheet } from './Sheet';
+import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
@@ -224,8 +225,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (makingTrack) {
-    return (
+  const trackSheet = makingTrack && (
+    <Sheet title={t.newTrack} onClose={() => setMakingTrack(false)}>
       <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         <TracksView
           startNew
@@ -236,11 +237,12 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           onCancel={() => setMakingTrack(false)}
         />
       </Suspense>
-    );
-  }
+    </Sheet>
+  );
 
   if (tracks.length === 0) {
     return (
+      <>
       <section className="card">
         <p>{t.groupNeedsTrack}</p>
         <button className="btn primary" onClick={() => setMakingTrack(true)}>
@@ -250,6 +252,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           {t.cancel}
         </button>
       </section>
+      {trackSheet}
+      </>
     );
   }
 
@@ -286,6 +290,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   };
 
   return (
+    <>
     <form
       className="card form"
       onSubmit={(e) => {
@@ -332,6 +337,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         </select>
       </label>
       <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
+      <p className="muted small">{t.groupCallHint}</p>
+      <StartCallLinks />
       {mode === 'progress' && (
         <>
           <label className="field narrow">
@@ -391,6 +398,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         </button>
       </div>
     </form>
+      {trackSheet}
+    </>
   );
 }
 
@@ -712,10 +721,12 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       setNotice(t.groupSettingsSaved);
     });
 
-  const changeAccess = (kind: 'link' | 'accounts') =>
+  /** Closing is one way: reopening a group to the link would let back in anyone who was removed or who got the link since. */
+  const closeAccess = () =>
     run(async () => {
-      await groups.setAccess(group.id, kind);
-      setNotice(t.groupSettingsSaved);
+      if (!(await confirm(t.confirmCloseAccess, { confirmLabel: t.closeAccess }))) return;
+      await groups.setAccess(group.id, 'accounts');
+      setNotice(t.groupAccessClosed);
     });
 
   const removeMember = (memberId: string, name: string) =>
@@ -940,6 +951,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       )}
 
       {owner && inviteOpen && (
+        <Sheet title={t.invitePeople} onClose={() => setInviteOpen(false)}>
         <div className="invite-panel">
           <p className="muted small">{closed ? t.inviteClosedSteps : t.inviteOpenLink}</p>
           <label className="field">
@@ -1051,6 +1063,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </div>
           <input readOnly dir="ltr" aria-label={t.linkField} value={link} onFocus={(e) => e.currentTarget.select()} />
         </div>
+        </Sheet>
       )}
       {owner && moreOpen && (
         <div className="invite-panel">
@@ -1120,16 +1133,15 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </button>
           <fieldset className="field">
             <legend>{t.joinWho}</legend>
-            <div className="choice-rows">
-              {(['link', 'accounts'] as const).map((a) => (
-                <label key={a} className="choice-row">
-                  <input type="radio" name={`access-${group.id}`} checked={(group.access ?? 'link') === a} disabled={busy} onChange={() => void changeAccess(a)} />
-                  <span>
-                    <strong>{a === 'link' ? t.accessLink : group.mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
-                  </span>
-                </label>
-              ))}
-            </div>
+            <p>
+              <strong>{!closed ? t.accessLink : group.mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
+            </p>
+            <p className="muted small">{closed ? t.accessClosedFixed : t.accessLinkCanClose}</p>
+            {!closed && (
+              <button type="button" className="btn" disabled={busy} onClick={() => void closeAccess()}>
+                {t.closeAccess}
+              </button>
+            )}
           </fieldset>
           {group.mode === 'progress' && others.length > 0 && (
             <>

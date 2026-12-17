@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
@@ -99,6 +99,16 @@ describe('GroupsView', () => {
     expect(eliRow.textContent).toContain('On your list');
     expect(noaRow.textContent).toContain('052-999-8888');
     expect(noaRow.textContent).not.toContain('On your list');
+  });
+
+  it('offers Meet and Zoom start links in the new-group form', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.repo.saveTrack(daf);
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+
+    expect(screen.getByRole('link', { name: /Meet/ }).getAttribute('href')).toBe('https://meet.google.com/new');
+    expect(screen.getByRole('link', { name: /Zoom/ }).getAttribute('href')).toBe('https://zoom.us/start/videomeeting');
   });
 
   it('creates a group that approves every member when the owner ticks the box, with no size limit', async () => {
@@ -221,6 +231,22 @@ describe('GroupsView', () => {
 
     await show(dana);
     expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it('lets the owner close a link group for good, and shows no button once it is closed', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close to the link' }));
+    await answerConfirm(true);
+    await settle();
+
+    expect(dana.groups.groups()[0]?.access).toBe('accounts');
+    expect(screen.queryByRole('button', { name: 'Close to the link' })).toBeNull();
+    expect(screen.getByText('Only the people you added can open it. This cannot be changed.')).toBeTruthy();
   });
 
   it.each([
@@ -618,7 +644,7 @@ describe('GroupsView meeting with several times', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-17' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thu' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
     setTime('Thu', '09:00');
@@ -632,6 +658,25 @@ describe('GroupsView meeting with several times', () => {
     });
   });
 
+  it.each([
+    { name: 'every week', preset: 'Every week', pressed: 'Thu', expected: { type: 'weekly', daysOfWeek: [4] } },
+    { name: 'every month', preset: 'Every month', pressed: '19', expected: { type: 'monthly', daysOfMonth: [19], calendar: 'gregorian' } },
+  ])('starts $name on the day of the date that was typed', async ({ preset, pressed, expected }) => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Study' } });
+    // 2026-11-19 is a Thursday.
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-19' } });
+    fireEvent.click(screen.getByRole('button', { name: preset }));
+
+    expect(screen.getByRole('button', { name: pressed }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+    expect(dana.groups.groups()[0]!.meeting?.recurrence).toEqual(expected);
+  });
+
   it('starts a repeating meeting on the first chosen day on or after the date typed', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await show(dana, undefined, 'meet');
@@ -640,7 +685,9 @@ describe('GroupsView meeting with several times', () => {
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
     // 2026-11-18 is a Wednesday and the meeting is on Tuesdays.
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-18' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await settle();
 
@@ -903,7 +950,7 @@ describe('GroupsView owner-only groups', () => {
 
 describe('GroupsView making the group\'s track', () => {
   afterEach(cleanup);
-  const submitForm = () => act(async () => void fireEvent.submit(document.querySelector('form') as HTMLFormElement));
+  const submitForm = () => act(async () => void fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement));
   const makePsalms = async () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'What do you want to study?' }), { target: { value: 'psalms' } });
     fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
@@ -935,8 +982,9 @@ describe('GroupsView making the group\'s track', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Evening' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Track to study together' }), { target: { value: '__new__' } });
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'New track' })).getByRole('button', { name: 'Cancel' }));
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Group name' }).value).toBe('Evening');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Track to study together' }).selectedOptions[0]?.textContent).toBe('Daf Yomi');
   });

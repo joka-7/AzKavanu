@@ -19,6 +19,7 @@ import { NoCalendarAppError, addToDeviceCalendar } from '../platform/deviceCalen
 import { isNative } from '../platform/notifications';
 import { useLocale } from '../context';
 import { DurationField } from './DurationField';
+import { Sheet } from './Sheet';
 import { WhenFields } from './WhenFields';
 import { dayStartsToStore, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
 
@@ -128,9 +129,9 @@ export function EventPanel({
   const single = specs.length === 1;
 
   return (
+    <Sheet title={t.addToCalendarBtn} onClose={onClose}>
     <form className="session-panel event-panel" onSubmit={(e) => e.preventDefault()}>
-      <strong>{t.addToCalendarBtn}</strong>
-      <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={EVENT_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.eventStart} />
+      <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={EVENT_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.eventStart} anchorDate={first} />
       <DurationField label={t.eventLength} value={lengthMin} onChange={setLengthMin} />
 
       <>
@@ -242,5 +243,6 @@ export function EventPanel({
         </button>
       </div>
     </form>
+    </Sheet>
   );
 }
