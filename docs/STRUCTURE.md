@@ -377,6 +377,7 @@ AzKavanu/
 │       │   │   ├── PendingMembers.tsx
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
+│       │   │   ├── Sheet.tsx
 │       │   │   ├── TimeField.tsx
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   ├── WeekdayPicker.tsx
@@ -421,6 +422,7 @@ AzKavanu/
 │       │   │   ├── KeyMissingNotice.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
+│       │   │   ├── Sheet.test.tsx
 │       │   │   ├── TimeField.test.tsx
 │       │   │   └── TracksView.test.tsx
 │       │   ├── App.test.tsx

@@ -87,6 +87,7 @@ export const fr: Strings = {
   doneFromApp: (title, date) => `Marqué comme fait : ${title} (${date})`,
   doneFromAppUnknown: 'Ce parcours d’étude n’est pas dans cette application.',
   dismiss: 'Fermer',
+  sheetClose: 'Fermer',
   loading: 'Chargement…',
   viewFailed: 'Une erreur est survenue en affichant cet écran. Recharger suffit généralement, et vos données sont conservées.',
   reloadApp: 'Recharger',

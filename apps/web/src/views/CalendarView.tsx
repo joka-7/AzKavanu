@@ -21,6 +21,7 @@ import { useLocale, useRepo, useServices } from '../context';
 import { intlFor, type Locale } from '../i18n';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
+import { Sheet } from './Sheet';
 import { WeekdayPicker } from './WeekdayPicker';
 import { TimeField } from './TimeField';
 import { startOnDay } from '../when';
@@ -467,6 +468,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                   )}
 
                   {open === 'reminder' && (
+                    <Sheet title={t.remindMe} onClose={() => setPanel(null)}>
                     <form
                       className="session-panel"
                       onSubmit={(e) => {
@@ -475,7 +477,6 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         void repo.addReminder(track.id, reminderTime, reminderOnlyIfNotDone, reminderDays).then(() => setMessage(t.reminderSaved(reminderTime)));
                       }}
                     >
-                      <strong>{t.remindMe}</strong>
                       {times && <span className="muted small">{t.reminderExisting(times)}</span>}
                       <div className="field narrow">
                         <span>{t.reminderAt}</span>
@@ -509,6 +510,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                         </button>
                       </div>
                     </form>
+                    </Sheet>
                   )}
                 </li>
               );

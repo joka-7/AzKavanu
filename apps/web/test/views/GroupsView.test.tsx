@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
@@ -244,7 +244,7 @@ describe('GroupsView', () => {
     await answerConfirm(true);
     await settle();
 
-    expect((await dana.groups.groups())[0]?.access).toBe('accounts');
+    expect(dana.groups.groups()[0]?.access).toBe('accounts');
     expect(screen.queryByRole('button', { name: 'Close to the link' })).toBeNull();
     expect(screen.getByText('Only the people you added can open it. This cannot be changed.')).toBeTruthy();
   });
@@ -950,7 +950,7 @@ describe('GroupsView owner-only groups', () => {
 
 describe('GroupsView making the group\'s track', () => {
   afterEach(cleanup);
-  const submitForm = () => act(async () => void fireEvent.submit(document.querySelector('form') as HTMLFormElement));
+  const submitForm = () => act(async () => void fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement));
   const makePsalms = async () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'What do you want to study?' }), { target: { value: 'psalms' } });
     fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
@@ -982,8 +982,9 @@ describe('GroupsView making the group\'s track', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Evening' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Track to study together' }), { target: { value: '__new__' } });
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'New track' })).getByRole('button', { name: 'Cancel' }));
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Group name' }).value).toBe('Evening');
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Track to study together' }).selectedOptions[0]?.textContent).toBe('Daf Yomi');
   });

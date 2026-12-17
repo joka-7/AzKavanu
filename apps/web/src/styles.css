@@ -565,3 +565,12 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .confirm-box { width: min(100%, 380px); display: grid; gap: 16px; padding: 20px; border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); }
 .confirm-box p { margin: 0; line-height: 1.5; }
 .confirm-box .actions { margin: 0; justify-content: flex-end; }
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.45); }
+.sheet { width: min(100%, 560px); max-height: 90vh; display: flex; flex-direction: column; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface); color: var(--text); box-shadow: 0 -8px 32px rgb(0 0 0 / 0.3); animation: sheet-rise 0.18s ease-out; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 0; font-size: 1.1rem; }
+.sheet-body { padding: 16px; overflow-y: auto; display: grid; gap: 12px; }
+.sheet-body > .session-panel, .sheet-body > .invite-panel { margin: 0; padding: 0; border: 0; background: transparent; }
+@keyframes sheet-rise { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
