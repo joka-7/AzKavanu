@@ -712,10 +712,12 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       setNotice(t.groupSettingsSaved);
     });
 
-  const changeAccess = (kind: 'link' | 'accounts') =>
+  /** Closing is one way: reopening a group to the link would let back in anyone who was removed or who got the link since. */
+  const closeAccess = () =>
     run(async () => {
-      await groups.setAccess(group.id, kind);
-      setNotice(t.groupSettingsSaved);
+      if (!(await confirm(t.confirmCloseAccess, { confirmLabel: t.closeAccess }))) return;
+      await groups.setAccess(group.id, 'accounts');
+      setNotice(t.groupAccessClosed);
     });
 
   const removeMember = (memberId: string, name: string) =>
@@ -1120,16 +1122,15 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </button>
           <fieldset className="field">
             <legend>{t.joinWho}</legend>
-            <div className="choice-rows">
-              {(['link', 'accounts'] as const).map((a) => (
-                <label key={a} className="choice-row">
-                  <input type="radio" name={`access-${group.id}`} checked={(group.access ?? 'link') === a} disabled={busy} onChange={() => void changeAccess(a)} />
-                  <span>
-                    <strong>{a === 'link' ? t.accessLink : group.mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
-                  </span>
-                </label>
-              ))}
-            </div>
+            <p>
+              <strong>{!closed ? t.accessLink : group.mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
+            </p>
+            <p className="muted small">{closed ? t.accessClosedFixed : t.accessLinkCanClose}</p>
+            {!closed && (
+              <button type="button" className="btn" disabled={busy} onClick={() => void closeAccess()}>
+                {t.closeAccess}
+              </button>
+            )}
           </fieldset>
           {group.mode === 'progress' && others.length > 0 && (
             <>

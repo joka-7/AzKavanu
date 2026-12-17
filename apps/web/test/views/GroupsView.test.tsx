@@ -223,6 +223,22 @@ describe('GroupsView', () => {
     expect(screen.getByText(line)).toBeTruthy();
   });
 
+  it('lets the owner close a link group for good, and shows no button once it is closed', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close to the link' }));
+    await answerConfirm(true);
+    await settle();
+
+    expect((await dana.groups.groups())[0]?.access).toBe('accounts');
+    expect(screen.queryByRole('button', { name: 'Close to the link' })).toBeNull();
+    expect(screen.getByText('Only the people you added can open it. This cannot be changed.')).toBeTruthy();
+  });
+
   it.each([
     ['a number with the country code', '+972 50-123-4567', 'https://wa.me/972501234567?text=', 'sms:+972501234567?body='],
     ['no number', '', 'https://wa.me/?text=', null],

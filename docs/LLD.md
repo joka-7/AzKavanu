@@ -207,7 +207,7 @@ reads it like `#join=`, clears the fragment at once, switches to Meet mode and p
 opens `CreateMeetingPanel` with `initial`. The panel shows the draft's start on this device's clock (via `meetingStart`),
 because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Groups or Meet, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
 
-The owner's settings panel also edits the group's name and size limit (`updateGroup`, never below the members already counted) and switches the file between link access and named accounts (`setAccess`, which changes Drive sharing and `meta.access`).
+The owner's settings panel also edits the group's name and size limit (`updateGroup`, never below the members already counted) and can close a link group to named accounts, one way (`setAccess`, which changes Drive sharing and `meta.access`; the UI offers no way back).
 
 A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned
 key to its own (`chainLeads`), each step verified. Since an owner signs a step only after the member
