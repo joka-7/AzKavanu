@@ -191,7 +191,8 @@ server of ours that could read it, and there must never be one.
 - `.ai/` — ogen-ai submodule (this config). Don't edit files under `.ai/` from this repo.
 
 ### Commands
-- `npm ci`, then `npm run typecheck && npm test && npm run build` (all must pass before a commit)
+- `npm ci`, then `npm run typecheck && npm run lint && npm test && npm run build` (all must pass before a commit)
+- Lint is Oxlint with type-aware rules (`.oxlintrc.json`, `oxlint-tsgolint`), not ESLint: typescript-eslint does not support TypeScript 7. Tests may use `!` and `any`; source may not, except on a line disabled with a reason.
 - APK locally: `npm run build && (cd apps/web && npx cap sync android) && (cd apps/web/android && ./gradlew assembleDebug)`
 - Regenerate the repo map after adding, renaming or deleting a file: `python .ai/skills/repo-tree/gen_tree.py --project .`
 - Regenerate AI config after editing `ai-config.*`: `python .ai/bin/ai-sync`
@@ -212,7 +213,7 @@ server of ours that could read it, and there must never be one.
   an adapter in `apps/web/src/platform/`; core tests use the in-memory doubles in `memory.ts`.
 - **Every user-facing string goes through `apps/web/src/i18n.ts`** in English and Hebrew;
   layouts must work right-to-left.
-- Access tokens stay in memory on the web; never write them to storage or logs.
+- On the web the one-hour access token lives in memory and in `sessionStorage` (so a reload keeps sync going); never in `localStorage`, never in logs.
 - **The privacy policy (`apps/web/public/privacy.html`) states what leaves the device.** A change that
   sends data anywhere new, or shows group members anything new, updates it (both languages) in the
   same commit.
