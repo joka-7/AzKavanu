@@ -1,5 +1,5 @@
 import { gematriya } from '@hebcal/core';
-import { getCurriculum, recurrenceOf, type Schedule } from '@kavanu/core';
+import { getCurriculum, recurrenceOf, type Recurrence, type Schedule } from '@kavanu/core';
 import { textName } from './materialSearch';
 import { intlFor, type cycleNames, type strings } from './i18n';
 
@@ -11,13 +11,11 @@ export function weekdayNames(locale: string): string[] {
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2026, 10, 1 + i)));
 }
 
-/** One-line human summary of what a schedule studies and when. */
-export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)['en'], locale: string): string {
-  const rec = recurrenceOf(s);
+/** "Every day", the weekdays, the dates of the month, or how many times a week or month. */
+export function describeRecurrence(rec: Recurrence, t: T, locale: string): string {
   const days = weekdayNames(locale);
-  const when =
-    rec.type === 'daily'
-      ? t.whenDaily
+  return rec.type === 'daily'
+    ? t.whenDaily
       : rec.type === 'weekly'
         ? [...rec.daysOfWeek].sort((a, b) => a - b).map((d) => days[d]).join(', ')
         : rec.type === 'monthly'
@@ -32,6 +30,12 @@ export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)[
           : rec.per === 'week'
             ? t.xPerWeek(rec.times)
             : t.xPerMonth(rec.times);
+}
+
+/** One-line human summary of what a schedule studies and when. */
+export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)['en'], locale: string): string {
+  const rec = recurrenceOf(s);
+  const when = describeRecurrence(rec, t, locale);
 
   let what = '';
   if (s.kind === 'fixedCycle') {

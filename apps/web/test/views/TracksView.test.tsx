@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { getCurriculum } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
-import { answerConfirm, renderWith, testServices } from '../services';
+import { answerConfirm, renderWith, setTime, testServices } from '../services';
 
 async function openNewTrackForm() {
   const services = await testServices();
@@ -122,6 +122,23 @@ describe('TracksView', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(repo.tracks()[0]?.color).toBe('#c05621');
     expect(repo.tracks()[0]?.schedule).toMatchObject({ kind: 'freeform', recurrence: { type: 'weekly', daysOfWeek: [0, 2, 3, 4] } });
+  });
+
+  it('gives a weekday its own start time, and reminds at that time on that day', async () => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.change(screen.getByLabelText('Time of day'), { target: { value: 'fixed' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
+    setTime('Sun', '08:00');
+    await submit();
+
+    const track = repo.tracks()[0]!;
+    expect(track.time).toEqual({ start: '20:00', dayStarts: { 0: '08:00' } });
+    expect(track.reminders).toEqual([
+      { id: 'at-start', time: '20:00', onlyIfNotDone: true, days: [1, 2, 3, 4] },
+      { id: 'at-start:08:00', time: '08:00', onlyIfNotDone: true, days: [0] },
+    ]);
   });
 
   it('offers numbered units, not the Talmud, the Mishnah or cycles, for something that is not Jewish study', async () => {

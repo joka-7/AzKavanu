@@ -36,17 +36,13 @@ describe('EventPanel', () => {
     renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
   }
 
-  it('repeats every N weeks, and gives Google Calendar one link per time when there are several', async () => {
+  it('repeats every N weeks on the chosen days', async () => {
     await open();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add another time' }));
-    setTime('Start 2', '21:00');
 
-    const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
-    expect(links).toHaveLength(2);
-    for (const href of links) expect(href).toContain('FREQ=WEEKLY;INTERVAL=2');
-    expect(links[1]).toContain('T2100');
+    const href = decodeURIComponent(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href') ?? '');
+    expect(href).toContain('FREQ=WEEKLY;INTERVAL=2');
   });
 
   it('asks for a start and a length, never an end time', async () => {
@@ -64,17 +60,19 @@ describe('EventPanel', () => {
 
   it('puts a day with its own time into an event of its own, starting on that day', async () => {
     await open();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
-    // 2026-11-12 is a Thursday, the day chosen at first; add Sunday.
-    fireEvent.click(screen.getByRole('button', { name: 'Sun' }));
-    fireEvent.click(screen.getByLabelText('A different time on some days'));
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
+    // The days start as Sunday to Thursday; 2026-11-12 is a Thursday.
     setTime('Sun', '09:30');
 
     const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(links).toHaveLength(2);
-    expect(links.find((l) => l.includes('T0930'))).toContain('BYDAY=SU');
-    expect(links.find((l) => l.includes('T0930'))).toContain('20261115T0930');
-    expect(links.find((l) => l.includes('T2000'))).toContain('BYDAY=TH');
+    const sunday = links.find((l) => l.includes('T0930')) ?? '';
+    const others = links.find((l) => l.includes('T2000')) ?? '';
+    expect(sunday).toContain('BYDAY=SU');
+    expect(sunday).toContain('20261115T0930');
+    expect(others).toContain('BYDAY=MO,TU,WE,TH');
+    expect(others).toContain('20261112T2000');
   });
 
   it('makes the event as long as the track\'s session length', async () => {

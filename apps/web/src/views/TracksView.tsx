@@ -9,21 +9,21 @@ import {
   unitsPerSessionToFinish,
   toISODate,
   type FixedCycle,
-  type Recurrence,
   type ReminderRule,
   type StudyTrack,
   type TrackInput,
 } from '@kavanu/core';
-import { gematriya } from '@hebcal/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo } from '../context';
 import { useConfirm } from '../confirm';
-import { describeSchedule, weekdayNames } from '../describe';
+import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
 import { WeekdayPicker } from './WeekdayPicker';
-import { CATEGORIES, curriculumOf, type Category, type Material, type Preset, type When } from '../presets';
+import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
 import { TimeField } from './TimeField';
+import { WhenFields } from './WhenFields';
+import { dayStartsToStore, int, recurrenceFromWhen, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
 
 const DEFAULT_COLOR = '#27408b';
 const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#6f4299', '#b83232', '#8c4d28'];
@@ -36,7 +36,10 @@ function withDays({ days: _previous, ...rule }: ReminderRule, days: readonly num
 /** Id of the reminder that is tied to the session's start time. */
 const AT_START = 'at-start';
 
-interface Draft {
+/** The repeats a track can have. */
+const WHENS: readonly WhenKind[] = ['daily', 'weekly', 'monthly', 'perWeek', 'perMonth'];
+
+interface Draft extends WhenValue {
   id?: string;
   title: string;
   /** Suggested title, used when the field is left empty. */
@@ -59,18 +62,10 @@ interface Draft {
   finishBy: string;
   goal: 'finish' | 'exam';
   sessionMinutes: string;
-  when: When;
-  daysOfWeek: number[];
-  daysOfMonth: number[];
-  monthCalendar: 'gregorian' | 'hebrew';
-  times: string;
   advance: 'calendar' | 'completion';
   builtinLink: boolean;
   urlTemplate: string;
   notes: string;
-  timed: boolean;
-  timeStart: string;
-  timeEnd: string;
   remindAtStart: boolean;
   /** `key` exists only in the form, to keep each row's identity while rows are removed. */
   extraLinks: { key: string; label: string; urlTemplate: string }[];
@@ -101,13 +96,14 @@ function blankDraft(count: number): Draft {
     daysOfMonth: [1],
     monthCalendar: 'gregorian',
     times: '2',
+    perDay: false,
+    dayStarts: {},
     advance: 'completion',
     builtinLink: true,
     urlTemplate: '',
     notes: '',
     timed: false,
     timeStart: '20:00',
-    timeEnd: '',
     remindAtStart: true,
     extraLinks: [],
     reminders: [],
@@ -124,12 +120,13 @@ function toDraft(t: StudyTrack): Draft {
   d.id = t.id;
   d.title = t.title;
   d.color = t.color;
-  d.reminders = t.reminders.filter((r) => r.id !== AT_START);
+  d.reminders = t.reminders.filter((r) => !r.id.startsWith(AT_START));
   d.timed = !!t.time;
   if (t.time) {
     d.timeStart = t.time.start;
-    d.timeEnd = t.time.end ?? '';
-    d.remindAtStart = t.reminders.some((r) => r.id === AT_START);
+    d.perDay = t.time.dayStarts !== undefined;
+    d.dayStarts = { ...t.time.dayStarts };
+    d.remindAtStart = t.reminders.some((r) => r.id.startsWith(AT_START));
   }
   d.extraLinks = (t.extraLinks ?? []).map((l) => ({ ...l, key: crypto.randomUUID() }));
   d.notes = t.notes ?? '';
@@ -141,20 +138,7 @@ function toDraft(t: StudyTrack): Draft {
   d.builtinLink = t.link.provider === 'builtin';
   d.urlTemplate = t.link.provider === 'template' ? t.link.urlTemplate : '';
 
-  const rec = recurrenceOf(t.schedule);
-  if (rec.type === 'weekly') {
-    d.when = 'weekly';
-    d.daysOfWeek = rec.daysOfWeek;
-  } else if (rec.type === 'monthly') {
-    d.when = 'monthly';
-    d.daysOfMonth = rec.daysOfMonth;
-    d.monthCalendar = rec.calendar;
-  } else if (rec.type === 'flexible') {
-    d.when = rec.per === 'week' ? 'perWeek' : 'perMonth';
-    d.times = String(rec.times);
-  } else {
-    d.when = 'daily';
-  }
+  Object.assign(d, whenFromRecurrence(recurrenceOf(t.schedule)), { when: whenFromRecurrence(recurrenceOf(t.schedule)).when });
 
   const s = t.schedule;
   if (s.kind === 'fixedCycle') {
@@ -191,22 +175,7 @@ const hasMoreFields = (d: Draft): boolean =>
 
 const withJudaism = (d: Draft): Draft => ({ ...d, judaism: isJudaism(d) });
 
-const int = (s: string, min: number, max = Number.MAX_SAFE_INTEGER) =>
-  Math.min(max, Math.max(min, Math.floor(Number(s)) || min));
-
-function toRecurrence(d: Draft): Recurrence {
-  if (d.when === 'weekly' && d.daysOfWeek.length > 0) return { type: 'weekly', daysOfWeek: [...d.daysOfWeek].sort((a, b) => a - b) };
-  if (d.when === 'monthly' && d.daysOfMonth.length > 0) {
-    return {
-      type: 'monthly',
-      daysOfMonth: [...d.daysOfMonth].filter((x) => d.monthCalendar === 'gregorian' || x <= 30).sort((a, b) => a - b),
-      calendar: d.monthCalendar,
-    };
-  }
-  if (d.when === 'perWeek') return { type: 'flexible', times: int(d.times, 1, 7), per: 'week' };
-  if (d.when === 'perMonth') return { type: 'flexible', times: int(d.times, 1, 31), per: 'month' };
-  return { type: 'daily' };
-}
+const toRecurrence = recurrenceFromWhen;
 
 /**
  * Units per session that finish the material by the chosen date: undefined when the form has no such
@@ -216,6 +185,19 @@ function finishPace(d: Draft): number | null | undefined {
   if (d.material !== 'units' || !d.finishBy || !d.totalUnits.trim()) return undefined;
   const remaining = int(d.totalUnits, 1) - int(d.startUnit, 1) + 1;
   return remaining < 1 ? undefined : unitsPerSessionToFinish(remaining, toRecurrence(d), d.startDate, d.finishBy);
+}
+
+/** One reminder at the usual start, and one per weekday that starts at its own time, so that day is reminded at its own time. */
+function startReminders(d: Draft): ReminderRule[] {
+  const own = dayStartsToStore(d) ?? {};
+  const ownDays = Object.keys(own).map(Number);
+  const usual = ownDays.length > 0 ? d.daysOfWeek.filter((x) => !ownDays.includes(x)) : [];
+  const byTime = new Map<string, number[]>();
+  for (const [day, start] of Object.entries(own)) byTime.set(start, [...(byTime.get(start) ?? []), Number(day)]);
+  return [
+    ...(ownDays.length === 0 || usual.length > 0 ? [withDays({ id: AT_START, time: d.timeStart, onlyIfNotDone: true }, usual)] : []),
+    ...[...byTime].map(([start, days]) => withDays({ id: `${AT_START}:${start}`, time: start, onlyIfNotDone: true }, days)),
+  ];
 }
 
 function toInput(d: Draft): TrackInput {
@@ -260,13 +242,13 @@ function toInput(d: Draft): TrackInput {
     color: d.color,
     archived: false,
     reminders: [
-      ...(d.timed && d.remindAtStart ? [{ id: AT_START, time: d.timeStart, onlyIfNotDone: true }] : []),
+      ...(d.timed && d.remindAtStart ? startReminders(d) : []),
       ...d.reminders,
     ],
     ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
     ...(d.sessionMinutes.trim() ? { sessionMinutes: int(d.sessionMinutes, 1, 600) } : {}),
     ...(d.material === 'units' && d.finishBy ? { goal: { date: d.finishBy, kind: d.goal } } : {}),
-    ...(d.timed ? { time: { start: d.timeStart, ...(d.timeEnd ? { end: d.timeEnd } : {}) } } : {}),
+    ...(d.timed ? { time: { start: d.timeStart, ...(dayStartsToStore(d) ? { dayStarts: dayStartsToStore(d) } : {}) } } : {}),
     ...(extra.length ? { extraLinks: extra } : {}),
     schedule,
     link: hasBuiltin
@@ -303,7 +285,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   const [undoable, setUndoable] = useState<{ id: string; title: string } | null>(null);
   const todayIso = toISODate(new Date());
   const duplicateCount = findDuplicateTracks(repo).reduce((n, set) => n + set.extras.length, 0);
-  const dayNames = weekdayNames(locale);
 
   const mergeDuplicates = async () => {
     if (!(await confirm(t.confirmMergeDuplicates))) return;
@@ -514,15 +495,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           ['units', t.matUnitsGeneral],
           ['none', t.matNone],
         ];
-    const whens: [When, string][] = [
-      ['daily', t.whenDaily],
-      ['weekly', t.whenWeekly],
-      ['monthly', t.whenMonthly],
-      ['perWeek', t.whenPerWeek],
-      ['perMonth', t.whenPerMonth],
-    ];
-    const toggle = (list: number[], v: number) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-
     return (
       <form
         className="card form"
@@ -696,73 +668,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
 
         <section className="form-section">
           <h3>{t.formSchedule}</h3>
-        <fieldset className="field">
-          <legend>{t.when}</legend>
-          <div className="presets" role="group" aria-label={t.when}>
-            {whens.map(([k, label]) => (
-              <button type="button" key={k} className="preset" aria-pressed={draft.when === k} onClick={() => set({ when: k })}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        {draft.when === 'weekly' && (
-          <div className="days" role="group" aria-label={t.whenWeekly}>
-            {dayNames.map((name, i) => (
-              <button
-                type="button"
-                // oxlint-disable-next-line react/no-array-index-key -- a fixed list of weekdays; the index is the weekday number
-                key={i}
-                className="day-toggle"
-                aria-pressed={draft.daysOfWeek.includes(i)}
-                onClick={() => set({ daysOfWeek: toggle(draft.daysOfWeek, i) })}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
-        {draft.when === 'monthly' && (
-          <label className="field narrow">
-            <span>{t.monthOf}</span>
-            <select
-              value={draft.monthCalendar}
-              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the two options below are the two calendars
-              onChange={(e) => set({ monthCalendar: e.target.value as Draft['monthCalendar'] })}
-            >
-              <option value="gregorian">{t.monthGregorian}</option>
-              <option value="hebrew">{t.monthHebrew}</option>
-            </select>
-          </label>
-        )}
-        {draft.when === 'monthly' && (
-          <div className="days month-days" role="group" aria-label={t.whenMonthly}>
-            {Array.from({ length: draft.monthCalendar === 'hebrew' ? 30 : 31 }, (_, i) => i + 1).map((d) => (
-              <button
-                type="button"
-                key={d}
-                className="day-toggle"
-                aria-pressed={draft.daysOfMonth.includes(d)}
-                onClick={() => set({ daysOfMonth: toggle(draft.daysOfMonth, d) })}
-              >
-                {draft.monthCalendar === 'hebrew' && locale === 'he' ? gematriya(d) : d}
-              </button>
-            ))}
-          </div>
-        )}
-        {flexible && (
-          <label className="field narrow">
-            <span>{draft.when === 'perWeek' ? t.timesPerWeek : t.timesPerMonth}</span>
-            <input
-              type="number"
-              min={1}
-              max={draft.when === 'perWeek' ? 7 : 31}
-              value={draft.times}
-              onChange={(e) => set({ times: e.target.value })}
-            />
-          </label>
-        )}
+        <WhenFields value={draft} onChange={set} kinds={WHENS} timeOptional hebrewMonths />
 
         {draft.material !== 'cycle' && (
           <label className="field narrow">
@@ -771,24 +677,11 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
 
-        <label className="field">
-          <span>{t.timeOfDay}</span>
-          <select value={draft.timed ? 'fixed' : 'any'} onChange={(e) => set({ timed: e.target.value === 'fixed' })}>
-            <option value="any">{t.timeAny}</option>
-            <option value="fixed">{t.timeFixed}</option>
-          </select>
-        </label>
-        {draft.timed && (
-          <>
-            <div className="field">
-              <span>{t.timeFrom}</span>
-              <TimeField label={t.timeFrom} value={draft.timeStart} onChange={(v) => set({ timeStart: v })} />
-            </div>
-            <label className="choice">
-              <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}
-              {t.remindAtStart}
-            </label>
-          </>
+        {draft.timed && !flexible && (
+          <label className="choice">
+            <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}
+            {t.remindAtStart}
+          </label>
         )}
 
         {sequential && !flexible && (
