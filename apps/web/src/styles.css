@@ -550,11 +550,17 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .group-actions.meeting-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .group-actions.meeting-actions .btn { overflow-wrap: break-word; }
 .slot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-.time-field, .field .time-field { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-size: 1rem; font-weight: 400; }
-.time-field input:not(.time-native) { width: 3.2ch; min-width: 0; text-align: center; padding-inline: 6px; box-sizing: content-box; }
-.time-clock { display: inline-grid; place-items: center; padding: 6px; border: 1px solid var(--border, currentColor); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+/* One pill: hour : minutes and the clock button, so a time reads as a single value. */
+.time-field, .field .time-field {
+  position: relative; display: inline-flex; width: fit-content; align-items: center; gap: 2px; min-height: 44px; padding-inline: 14px 4px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 1.2rem; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.time-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.time-field input:not(.time-native) { width: 2.2ch; min-width: 0; min-height: 0; padding: 4px 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-align: center; font: inherit; color: inherit; }
+.time-field input:not(.time-native):focus { outline: none; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.time-clock { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-inline-start: 8px; padding: 0; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0 8px 8px 0; background: transparent; color: var(--accent); cursor: pointer; }
+[dir='rtl'] .time-clock, .time-field[dir='ltr'] .time-clock { border-radius: 0 8px 8px 0; }
 .time-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.time-field { position: relative; }
 .confirm-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.45); }
 .confirm-box { width: min(100%, 380px); display: grid; gap: 16px; padding: 20px; border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); }
 .confirm-box p { margin: 0; line-height: 1.5; }
