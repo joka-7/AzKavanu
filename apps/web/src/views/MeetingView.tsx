@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, nextMeetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
 import { downloadEvents } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
@@ -10,7 +10,16 @@ import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
+import { DurationField } from './DurationField';
 import { TimeField } from './TimeField';
+import { WhenFields } from './WhenFields';
+import { describeRecurrence } from '../describe';
+import { dayStartsToStore, firstMeetingDate, meetingRecurrenceFromWhen, whenFromMeeting, type WhenKind, type WhenValue } from '../when';
+
+const MEETING_WHENS: readonly WhenKind[] = ['none', 'daily', 'weekly', 'monthly'];
+
+/** A new meeting's repeat fields: once, at 19:00. */
+const ONCE_AT_19: WhenValue = { when: 'none', daysOfWeek: [2], daysOfMonth: [1], monthCalendar: 'gregorian', times: '1', timed: true, timeStart: '19:00', perDay: false, dayStarts: {} };
 
 /** A meeting group, which has a meeting and no study track behind it. */
 export type MeetingGroup = GroupView & { meeting: Meeting };
@@ -21,21 +30,42 @@ export function isMeeting(group: GroupView): group is MeetingGroup {
 
 const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-/** The meeting as a calendar event in this device's own time zone, whatever zone it was made in. */
-function calendarSpec(group: MeetingGroup): EventSpec {
-  const start = new Date(meetingStart(group.meeting));
-  const where = group.meeting.where;
-  return {
-    uid: `meeting-${group.id}@az-kavanu`,
+/** The meeting as calendar events in this device's own time zone, whatever zone it was made in: one for a single meeting, one per start time for a repeating one. */
+function calendarSpecs(group: MeetingGroup, now: number): EventSpec[] {
+  const { meeting } = group;
+  const where = meeting.where;
+  const shared = {
     title: group.name,
-    description: [group.meeting.note, where].filter(Boolean).join('\n'),
+    description: [meeting.note, where].filter(Boolean).join('\n'),
     ...(where && /^https?:\/\//.test(where) ? { url: where } : {}),
-    date: toISODate(start),
-    start: hhmm(start),
-    durationMin: group.meeting.durationMinutes,
-    repeat: { freq: 'none', end: { type: 'never' } },
+    durationMin: meeting.durationMinutes,
     alarmMinutes: 30,
   };
+  const rec = meeting.recurrence;
+  if (!rec) {
+    const start = new Date(meetingStart(meeting));
+    return [{ ...shared, uid: `meeting-${group.id}@az-kavanu`, date: toISODate(start), start: hhmm(start), repeat: { freq: 'none', end: { type: 'never' } } }];
+  }
+  const usual = meeting.startsAt.slice(11);
+  // Weekdays (or dates) that start at the same time share one event.
+  const slots = new Map<string, number[]>();
+  const units = rec.type === 'weekly' ? rec.daysOfWeek : rec.type === 'monthly' ? rec.daysOfMonth : [0];
+  for (const unit of units) {
+    const start = rec.type === 'weekly' ? (meeting.dayStarts?.[String(unit)] ?? usual) : usual;
+    slots.set(start, [...(slots.get(start) ?? []), unit]);
+  }
+  return [...slots].flatMap(([start, list]): EventSpec[] => {
+    const next = list.map((unit) => {
+      const one: Meeting['recurrence'] = rec.type === 'weekly' ? { type: 'weekly', daysOfWeek: [unit] } : rec.type === 'monthly' ? { type: 'monthly', daysOfMonth: [unit], calendar: 'gregorian' } : rec;
+      const at = nextMeetingStart({ ...meeting, recurrence: one }, now);
+      return at === null ? null : new Date(at);
+    }).filter((d): d is Date => d !== null);
+    const first = next.sort((x, y) => x.getTime() - y.getTime())[0];
+    if (!first) return [];
+    const repeat: EventSpec['repeat'] =
+      rec.type === 'weekly' ? { freq: 'weekly', days: next.map((d) => d.getDay()), end: { type: 'never' } } : rec.type === 'monthly' ? { freq: 'monthly', monthDays: next.map((d) => d.getDate()), end: { type: 'never' } } : { freq: 'daily', end: { type: 'never' } };
+    return [{ ...shared, uid: `meeting-${group.id}-${start}@az-kavanu`, date: toISODate(first), start: hhmm(first), repeat }];
+  });
 }
 
 /** A draft's start as the date and time on this device's clock, which is what the form's fields hold. */
@@ -54,7 +84,8 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
   const [name, setName] = useState(initial?.name ?? '');
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
   const [date, setDate] = useState(() => (initial ? deviceDateAndTime(initial).date : ''));
-  const [time, setTime] = useState(() => (initial ? deviceDateAndTime(initial).time : '19:00'));
+  const [when, setWhen] = useState<WhenValue>(() => ({ ...ONCE_AT_19, ...(initial ? { timeStart: deviceDateAndTime(initial).time } : {}) }));
+  const time = when.timeStart;
   const [poll, setPoll] = useState(false);
   const nextSlotKey = useRef(2);
   const [slots, setSlots] = useState<{ key: number; date: string; time: string }[]>([{ key: 0, date: '', time: '19:00' }, { key: 1, date: '', time: '19:00' }]);
@@ -78,6 +109,8 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       if (invalid.length > 0) return setError(t.emailsInvalid(invalid.join(', ')));
     }
     const times = slots.map((x) => `${x.date}T${x.time}`);
+    const recurrence = poll ? undefined : meetingRecurrenceFromWhen(when);
+    const dayStarts = poll || !recurrence ? undefined : dayStartsToStore(when);
     if (poll && new Set(times).size !== times.length) return setError(t.pollDuplicate);
     setBusy(true);
     try {
@@ -86,7 +119,9 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       await groups.createMeeting({
         name,
         displayName,
-        startsAt: poll ? (times[0] ?? '') : `${date}T${time}`,
+        startsAt: poll ? (times[0] ?? '') : `${firstMeetingDate(when, date)}T${time}`,
+        ...(recurrence ? { recurrence } : {}),
+        ...(dayStarts ? { dayStarts } : {}),
         ...(poll ? { options: times } : {}),
         timeZone: zone,
         durationMinutes: Math.floor(Number(length)),
@@ -167,19 +202,13 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       ) : (
         <>
           <label className="field narrow">
-            <span>{t.meetingDate}</span>
+            <span>{when.when === 'none' ? t.meetingDate : t.meetingFirstDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <div className="field narrow">
-            <span>{t.meetingTime}</span>
-            <TimeField label={t.meetingTime} value={time} onChange={setTime} />
-          </div>
+          <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} />
         </>
       )}
-      <label className="field narrow">
-        <span>{t.meetingLength}</span>
-        <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
-      </label>
+      <DurationField label={t.meetingLength} value={length} onChange={setLength} />
       <p className="muted small">{t.meetingZoneNote(zone)}</p>
       <label className="field">
         <span>{t.meetingWhere}</span>
@@ -240,11 +269,11 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
 }
 
 /** Owner: change when or where the meeting is, in the time zone it was made in. */
-function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup; onSave: (patch: { startsAt: string; durationMinutes: number; where: string; note: string }) => void; onCancel: () => void; busy: boolean }) {
+function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup; onSave: (patch: { startsAt: string; durationMinutes: number; where: string; note: string; recurrence?: Meeting['recurrence'] | null; dayStarts?: Meeting['dayStarts'] | null }) => void; onCancel: () => void; busy: boolean }) {
   const { t } = useLocale();
   const { meeting } = group;
   const [date, setDate] = useState(meeting.startsAt.slice(0, 10));
-  const [time, setTime] = useState(meeting.startsAt.slice(11));
+  const [when, setWhen] = useState<WhenValue>(() => whenFromMeeting(meeting));
   const [length, setLength] = useState(String(meeting.durationMinutes));
   const [where, setWhere] = useState(meeting.where ?? '');
   const [note, setNote] = useState(meeting.note ?? '');
@@ -254,25 +283,28 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
       className="form"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ startsAt: polling ? meeting.startsAt : `${date}T${time}`, durationMinutes: Math.floor(Number(length)), where, note });
+        if (polling) return onSave({ startsAt: meeting.startsAt, durationMinutes: Math.floor(Number(length)), where, note });
+        const recurrence = meetingRecurrenceFromWhen(when);
+        onSave({
+          startsAt: `${firstMeetingDate(when, date)}T${when.timeStart}`,
+          durationMinutes: Math.floor(Number(length)),
+          where,
+          note,
+          recurrence: recurrence ?? null,
+          dayStarts: (recurrence && dayStartsToStore(when)) ?? null,
+        });
       }}
     >
       {!polling && (
         <>
           <label className="field narrow">
-            <span>{t.meetingDate}</span>
+            <span>{when.when === 'none' ? t.meetingDate : t.meetingFirstDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <div className="field narrow">
-            <span>{t.meetingTime}</span>
-            <TimeField label={t.meetingTime} value={time} onChange={setTime} />
-          </div>
+          <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} />
         </>
       )}
-      <label className="field narrow">
-        <span>{t.meetingLength}</span>
-        <input required type="number" min={1} max={1440} value={length} onChange={(e) => setLength(e.target.value)} />
-      </label>
+      <DurationField label={t.meetingLength} value={length} onChange={setLength} />
       <p className="muted small">{t.meetingZoneNote(meeting.timeZone)}</p>
       <label className="field">
         <span>{t.meetingWhere}</span>
@@ -312,6 +344,8 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const mine = picked ?? group.members.find((m) => m.isMe)?.rsvp;
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const chatLink = whatsappGroupLink(`${meeting.note ?? ''} ${meeting.where ?? ''}`);
+  // A repeating meeting shows its next occurrence, and what it repeats on.
+  const nextAt = nextMeetingStart(meeting, Date.now());
   const when = new Intl.DateTimeFormat(intlFor(locale), {
     weekday: 'long',
     day: 'numeric',
@@ -320,13 +354,13 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     hour: '2-digit',
     minute: '2-digit',
     timeZone: meeting.timeZone,
-  }).format(new Date(meetingStart(meeting)));
+  }).format(new Date(nextAt ?? meetingStart(meeting)));
   const polling = meeting.options !== undefined && meeting.chosen === undefined;
   // Members of an owner-only meeting answer blind: only the organizer's device can read the answers.
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
   const count = (answer: RsvpAnswer) => group.members.filter((m) => m.rsvp === answer).length;
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
-  const spec = calendarSpec(group);
+  const specs = calendarSpecs(group, Date.now());
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -357,6 +391,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         <p className="when">
           <span>{polling ? t.pollOpen : when}</span>
           <span className="chip">{t.meetingMinutes(meeting.durationMinutes)}</span>
+          {meeting.recurrence && <span className="chip">{describeRecurrence(meeting.recurrence, t, locale)}</span>}
         </p>
         {meeting.where &&
           (/^https?:\/\//.test(meeting.where) ? (
@@ -443,12 +478,14 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       <div className="actions group-actions meeting-actions">
         {!polling && (
           <>
-            <button className="btn primary" onClick={() => downloadEvents([spec])}>
+            <button className="btn primary" onClick={() => downloadEvents(specs)}>
               {t.meetingCalendar}
             </button>
-            <a className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
-              {t.meetingGoogleCalendar}
-            </a>
+            {specs.map((spec) => (
+              <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
+                {specs.length === 1 ? t.meetingGoogleCalendar : `${t.meetingGoogleCalendar} · ${spec.start}`}
+              </a>
+            ))}
           </>
         )}
         {owner && (

@@ -3,6 +3,7 @@ import {
   GroupManager,
   MEETING_GROUP_SCHEMA_VERSION,
   MEETING_POLL_SCHEMA_VERSION,
+  RECURRING_MEETING_SCHEMA_VERSION,
   MAX_MEETING_OPTIONS,
   MemoryGroupFiles,
   MemoryStore,
@@ -213,7 +214,7 @@ describe('meeting group files', () => {
   });
 
   it('refuses a file newer than the poll version', () => {
-    expect(() => parseGroupDoc(doc(APPROVAL_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(RECURRING_MEETING_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
   });
 
   it.each([
@@ -432,5 +433,49 @@ describe('GroupManager owner-only meetings', () => {
     expect(answers(dana)).toEqual([['Dana', 'maybe'], ['Eli', 'yes']]);
     expect(answers(eli)).toEqual([['Eli', 'yes']]);
     expect(eli.groups.groups()[0]!.memberCount).toBe(2);
+  });
+});
+
+describe('a meeting that repeats', () => {
+  const weekly = { type: 'weekly' as const, daysOfWeek: [2, 4] };
+
+  it('keeps its repeat and the Thursday time, and is written at the version that allows it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const id = await dana.groups.createMeeting({ ...MEETING, startsAt: '2026-11-17T20:00', recurrence: weekly, dayStarts: { 4: '09:00' } });
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({ recurrence: weekly, dayStarts: { 4: '09:00' } });
+    const file = (await files.download(dana.repo.memberships()[id]!.driveFileId)) as { schemaVersion: number };
+    expect(file.schemaVersion).toBe(RECURRING_MEETING_SCHEMA_VERSION);
+  });
+
+  it('lets the organizer change the repeat or remove it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const id = await dana.groups.createMeeting({ ...MEETING, recurrence: { type: 'daily' } });
+
+    await dana.groups.updateMeeting(id, { recurrence: weekly });
+    expect(dana.groups.groups()[0]!.meeting?.recurrence).toEqual(weekly);
+    await dana.groups.updateMeeting(id, { recurrence: null });
+    expect(dana.groups.groups()[0]!.meeting?.recurrence).toBeUndefined();
+  });
+
+  it.each([
+    { name: 'a number of times a week, which a meeting cannot be', recurrence: { type: 'flexible', times: 2, per: 'week' } },
+    { name: 'a Hebrew-calendar month', recurrence: { type: 'monthly', daysOfMonth: [1], calendar: 'hebrew' } },
+    { name: 'no days at all', recurrence: { type: 'weekly', daysOfWeek: [] } },
+  ])('refuses $name', async ({ recurrence }) => {
+    const dana = await user('Dana', new MemoryGroupFiles());
+    // @ts-expect-error the point is that a bad value is refused at runtime
+    await expect(dana.groups.createMeeting({ ...MEETING, recurrence })).rejects.toThrow();
+  });
+
+  it('refuses a repeating meeting in a file written below the version that allows repeats', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const id = await dana.groups.createMeeting({ ...MEETING, recurrence: weekly });
+    const file = (await files.download(dana.repo.memberships()[id]!.driveFileId)) as { schemaVersion: number; records: unknown };
+
+    expect(() => parseGroupDoc({ ...file, schemaVersion: APPROVAL_GROUP_SCHEMA_VERSION })).toThrow();
   });
 });

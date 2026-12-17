@@ -4,6 +4,7 @@ import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
 import {
   APPROVAL_GROUP_SCHEMA_VERSION,
+  RECURRING_MEETING_SCHEMA_VERSION,
   GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
   MEETING_GROUP_SCHEMA_VERSION,
@@ -183,6 +184,8 @@ function parseMeeting(input: {
   note?: string | undefined;
   options?: Meeting['options'];
   chosen?: string | undefined;
+  recurrence?: Meeting['recurrence'];
+  dayStarts?: Meeting['dayStarts'];
 }): Meeting {
   const where = input.where?.trim();
   const note = input.note?.trim();
@@ -194,6 +197,8 @@ function parseMeeting(input: {
     ...(note ? { note } : {}),
     ...(input.options ? { options: input.options } : {}),
     ...(input.chosen !== undefined ? { chosen: input.chosen } : {}),
+    ...(input.recurrence ? { recurrence: input.recurrence } : {}),
+    ...(input.dayStarts && Object.keys(input.dayStarts).length > 0 ? { dayStarts: input.dayStarts } : {}),
   });
 }
 
@@ -798,6 +803,10 @@ export class GroupManager {
     note?: string;
     /** Several candidate times (2 to `MAX_MEETING_OPTIONS`) for members to vote on; `startsAt` is then replaced by the earliest. */
     options?: string[];
+    /** A meeting that repeats: `startsAt` is its first date. Not combined with `options`. */
+    recurrence?: Meeting['recurrence'];
+    /** A weekly meeting's own time on some weekdays (0 = Sunday), where it differs from `startsAt`'s. */
+    dayStarts?: Meeting['dayStarts'];
     access?: GroupAccess;
     inviteMessage?: (fileId: string, ownerKey?: string) => string;
     /** `owner-only`: members' answers are sealed so only this device can read them. */
@@ -822,7 +831,9 @@ export class GroupManager {
         ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
         : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub }),
     };
-    const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION;
+    if (meeting.options && (meeting.recurrence || meeting.dayStarts)) throw new Error('A meeting with times to vote on does not repeat until one is chosen');
+    const repeating = meeting.recurrence || meeting.dayStarts ? RECURRING_MEETING_SCHEMA_VERSION : 0;
+    const written = Math.max(repeating, sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : meeting.options ? MEETING_POLL_SCHEMA_VERSION : MEETING_GROUP_SCHEMA_VERSION);
     const doc = parseGroupDoc({ schemaVersion: approval ? Math.max(written, APPROVAL_GROUP_SCHEMA_VERSION) : written, records });
     const file = await this.files.create(`Kavanu meeting - ${name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', left: false, ownerKey: pub });
@@ -832,19 +843,24 @@ export class GroupManager {
   }
 
   /** Owner: change when or where the meeting is. An empty `where` or `note` clears it. */
-  async updateMeeting(groupId: string, patch: Partial<Pick<Meeting, 'startsAt' | 'timeZone' | 'durationMinutes'>> & { where?: string; note?: string }): Promise<void> {
+  async updateMeeting(
+    groupId: string,
+    patch: Partial<Pick<Meeting, 'startsAt' | 'timeZone' | 'durationMinutes'>> & { where?: string; note?: string; recurrence?: Meeting['recurrence'] | null; dayStarts?: Meeting['dayStarts'] | null },
+  ): Promise<void> {
     const m = this.owner(groupId, 'meeting');
     await this.changeMeta(groupId, m, (meta) => {
       if (!meta.meeting) throw new Error('This group has no meeting');
-      const { where: _where, note: _note, options, chosen, ...rest } = meta.meeting;
+      const { where: _where, note: _note, options, chosen, recurrence: kept, dayStarts: keptStarts, ...rest } = meta.meeting;
+      const recurrence = patch.recurrence === undefined ? kept : (patch.recurrence ?? undefined);
+      const dayStarts = patch.dayStarts === undefined ? keptStarts : (patch.dayStarts ?? undefined);
       const moved = patch.startsAt !== undefined && patch.startsAt !== meta.meeting.startsAt;
       if (moved && options && chosen === undefined) throw new Error('Choose a time before moving the meeting');
       // Moving a meeting whose time was chosen makes it an ordinary meeting at the new time.
       const poll = !moved ? { ...(options ? { options } : {}), ...(chosen !== undefined ? { chosen } : {}) } : {};
       const where = patch.where === undefined ? meta.meeting.where : patch.where.trim();
       const note = patch.note === undefined ? meta.meeting.note : patch.note.trim();
-      const { where: _w, note: _n, ...fields } = { ...rest, ...patch };
-      return { ...meta, meeting: parseMeeting({ ...fields, ...(where ? { where } : {}), ...(note ? { note } : {}), ...poll }) };
+      const { where: _w, note: _n, recurrence: _r, dayStarts: _d, ...fields } = { ...rest, ...patch };
+      return { ...meta, meeting: parseMeeting({ ...fields, ...(where ? { where } : {}), ...(note ? { note } : {}), ...poll, ...(recurrence ? { recurrence } : {}), ...(dayStarts ? { dayStarts } : {}) }) };
     });
   }
 
@@ -1238,7 +1254,8 @@ export class GroupManager {
     // Validated before upload: a file this app cannot read back would lock every member out.
     const written = next.track && followsListedText(next.track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
     const approving = next.admitted !== undefined && next.maxMembers === undefined ? APPROVAL_GROUP_SCHEMA_VERSION : 0;
-    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving), records: { ...doc.records, meta: next } });
+    const repeating = next.meeting?.recurrence || next.meeting?.dayStarts ? RECURRING_MEETING_SCHEMA_VERSION : 0;
+    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving, repeating), records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }

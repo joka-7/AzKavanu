@@ -368,6 +368,7 @@ AzKavanu/
 │       │   │   └── share.ts
 │       │   ├── views/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── KeyMissingNotice.tsx
@@ -378,7 +379,8 @@ AzKavanu/
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── TimeField.tsx
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
-│       │   │   └── WeekdayPicker.tsx
+│       │   │   ├── WeekdayPicker.tsx
+│       │   │   └── WhenFields.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
@@ -402,7 +404,8 @@ AzKavanu/
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
-│       │   └── vite-env.d.ts
+│       │   ├── vite-env.d.ts
+│       │   └── when.ts
 │       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
 │       │   ├── platform/
 │       │   │   ├── googleAuth.test.ts

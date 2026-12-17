@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EventPanel } from '../../src/views/EventPanel';
-import { renderWith, testServices } from '../services';
+import { renderWith, setTime, testServices } from '../services';
 
 describe('EventPanel', () => {
   afterEach(cleanup);
@@ -36,25 +36,43 @@ describe('EventPanel', () => {
     renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
   }
 
-  it('repeats every N weeks, and gives Google Calendar one link per time when there are several', async () => {
+  it('repeats every N weeks on the chosen days', async () => {
     await open();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Repeat' }), { target: { value: 'weekly' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add another time' }));
-    fireEvent.change(screen.getByLabelText('Start 2, hour'), { target: { value: '21' } });
-    fireEvent.change(screen.getByLabelText('Start 2, minute'), { target: { value: '00' } });
+
+    const href = decodeURIComponent(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href') ?? '');
+    expect(href).toContain('FREQ=WEEKLY;INTERVAL=2');
+  });
+
+  it('asks for a start and a length, never an end time', async () => {
+    await open();
+    expect(screen.queryByText(/End \(optional\)/)).toBeNull();
+    expect(screen.getByRole('spinbutton', { name: /Length/ })).toBeTruthy();
+  });
+
+  it('makes the event as long as the length typed', async () => {
+    await open();
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Length/ }), { target: { value: '45' } });
+    const href = decodeURIComponent(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href') ?? '');
+    expect(href).toMatch(/20261112T2000\d*\/20261112T2045/);
+  });
+
+  it('puts a day with its own time into an event of its own, starting on that day', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
+    // The days start as Sunday to Thursday; 2026-11-12 is a Thursday.
+    setTime('Sun', '09:30');
 
     const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(links).toHaveLength(2);
-    for (const href of links) expect(href).toContain('FREQ=WEEKLY;INTERVAL=2');
-    expect(links[1]).toContain('T2100');
-    expect(screen.getByRole('combobox', { name: 'Each lasts' })).toBeTruthy();
-  });
-
-  it('lets separate daily events be limited to chosen weekdays', async () => {
-    await open();
-    fireEvent.click(screen.getByLabelText(/A separate event for each day/));
-    expect(screen.getByRole('group', { name: 'Only on these days (none selected = every study day)' })).toBeTruthy();
+    const sunday = links.find((l) => l.includes('T0930')) ?? '';
+    const others = links.find((l) => l.includes('T2000')) ?? '';
+    expect(sunday).toContain('BYDAY=SU');
+    expect(sunday).toContain('20261115T0930');
+    expect(others).toContain('BYDAY=MO,TU,WE,TH');
+    expect(others).toContain('20261112T2000');
   });
 
   it('makes the event as long as the track\'s session length', async () => {

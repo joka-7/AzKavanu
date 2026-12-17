@@ -34,6 +34,8 @@ export const TEXT_GROUP_SCHEMA_VERSION = 8;
 export const PRIVATE_GROUP_SCHEMA_VERSION = 9;
 /** 10 is a group or meeting whose owner approves every member even without a size limit (`meta.admitted` without `maxMembers`), and whose members' sections may carry a phone number or other `contact` for the owner to recognise them by. */
 export const APPROVAL_GROUP_SCHEMA_VERSION = 10;
+/** 11 is a meeting that repeats (`meeting.recurrence`), possibly with a time of its own on some weekdays (`meeting.dayStarts`); an older app would show only its first date. */
+export const RECURRING_MEETING_SCHEMA_VERSION = 11;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -47,6 +49,8 @@ const hlc = z.string().min(23);
 const publicKey = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** A time of day of its own for some weekdays (0 = Sunday), instead of the usual start. */
+const dayStartsSchema = z.record(z.string().regex(/^[0-6]$/), timeOfDay);
 
 /** The longest group note (the group's `description`). */
 export const GROUP_NOTE_MAX = 300;
@@ -150,7 +154,7 @@ export const trackSchema = z.object({
   reminders: z.array(reminderRuleSchema).max(10),
   notes: z.string().max(500).optional(),
   /** Time of day for the session; absent means any time of day. */
-  time: z.object({ start: timeOfDay, end: timeOfDay.optional() }).optional(),
+  time: z.object({ start: timeOfDay, dayStarts: dayStartsSchema.optional() }).optional(),
   /** Additional resources per session (audio, a second site); same placeholders as the link template. */
   extraLinks: z.array(z.object({ label: z.string().min(1).max(40), urlTemplate: z.string().min(1).max(2000) })).max(5).optional(),
   /** How long a session is meant to take, in minutes; it sets the default length of a calendar event. */
@@ -219,6 +223,13 @@ const localDateTime = z
 export const meetingOptionSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), startsAt: localDateTime });
 export type MeetingOption = z.infer<typeof meetingOptionSchema>;
 
+/** Repeats a meeting can have: dates the calendar can express, so no "twice a week", and the Gregorian calendar. */
+const meetingRecurrenceSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('daily') }),
+  z.object({ type: z.literal('weekly'), daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1) }),
+  z.object({ type: z.literal('monthly'), daysOfMonth: z.array(z.number().int().min(1).max(31)).min(1), calendar: z.literal('gregorian') }),
+]);
+
 export const meetingSchema = z.object({
   /** While a poll is open, the earliest option; once a time is chosen, that option's start. */
   startsAt: localDateTime,
@@ -227,6 +238,10 @@ export const meetingSchema = z.object({
   /** A place, or a link to a call. */
   where: z.string().min(1).max(300).optional(),
   note: z.string().min(1).max(GROUP_NOTE_MAX).optional(),
+  /** Present for a meeting that repeats; `startsAt` is then its first date, and a number of times a week or month is not allowed. */
+  recurrence: meetingRecurrenceSchema.optional(),
+  /** A repeating weekly meeting's time on weekdays where it differs from `startsAt`'s. */
+  dayStarts: dayStartsSchema.optional(),
   /** Candidate times members vote on; absent for a meeting with one time. */
   options: z.array(meetingOptionSchema).min(2).max(MAX_MEETING_OPTIONS).optional(),
   /** The id of the option the owner picked, which makes it an ordinary meeting at that time. */
@@ -355,12 +370,16 @@ const groupDocSchema = z.object({
   const approving = meta?.kind === 'meta' && meta.admitted !== undefined && meta.maxMembers === undefined;
   const hasContact = Object.values(records).some((r) => r.kind === 'member' && r.contact !== undefined);
   return !(approving || hasContact) || schemaVersion >= APPROVAL_GROUP_SCHEMA_VERSION;
-}, 'An approving group, or a member number, is written at the version that allows it');
+}, 'An approving group, or a member number, is written at the version that allows it').refine(({ schemaVersion, records }) => {
+  const meta = records.meta;
+  const repeats = meta?.kind === 'meta' && (meta.meeting?.recurrence !== undefined || meta.meeting?.dayStarts !== undefined);
+  return !repeats || schemaVersion >= RECURRING_MEETING_SCHEMA_VERSION;
+}, 'A repeating meeting is written at the version that allows it');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > APPROVAL_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, APPROVAL_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > RECURRING_MEETING_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, RECURRING_MEETING_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 

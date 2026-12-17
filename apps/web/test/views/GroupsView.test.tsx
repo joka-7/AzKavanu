@@ -457,6 +457,18 @@ describe('GroupsView meetings', () => {
   afterEach(cleanup);
   const meeting = { name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, where: 'Beit Midrash', note: 'Bring Bava Metzia' };
 
+  it.each([
+    { name: 'one time for every day', extra: {}, links: 1 },
+    { name: 'a time of its own on Thursday', extra: { dayStarts: { 4: '09:00' } }, links: 2 },
+  ])('shows what a repeating meeting repeats on, and gives the calendar $links link(s) for $name', async ({ extra, links }) => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30', recurrence: { type: 'weekly', daysOfWeek: [2, 4] }, ...extra });
+    await show(dana, undefined, 'meet');
+
+    expect(screen.getByText('Tue, Thu')).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /Open in Google Calendar/ })).toHaveLength(links);
+  });
+
   it('shows a join button for a WhatsApp group link in the note, and lets the owner open WhatsApp with the invitation', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -597,6 +609,42 @@ describe('GroupsView meeting with several times', () => {
 
     const fileId = dana.groups.groups()[0]!.driveFileId;
     expect((await dana.groups.peek(fileId)).approval).toBe(true);
+  });
+
+  it('creates a meeting that repeats on chosen weekdays, with its own time on one of them', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-17' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thu' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
+    setTime('Thu', '09:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]!.meeting).toMatchObject({
+      startsAt: '2026-11-17T19:00',
+      recurrence: { type: 'weekly', daysOfWeek: [2, 4] },
+      dayStarts: { 4: '09:00' },
+    });
+  });
+
+  it('starts a repeating meeting on the first chosen day on or after the date typed', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
+    // 2026-11-18 is a Wednesday and the meeting is on Tuesdays.
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-18' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]!.meeting?.startsAt).toBe('2026-11-24T19:00');
   });
 
   it('offers links that open Google Meet and Zoom to start a call whose address is then pasted in', async () => {
@@ -755,7 +803,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
     expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-11-20');
     expect(timeOf('Starts at')).toBe('21:30');
-    expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('90');
+    expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('90');
     expect(screen.getByText('Times are in Asia/Jerusalem.')).toBeTruthy();
     expect(screen.getByText('Filled in from LetsTalk. Check the time before you create the meeting.')).toBeTruthy();
     expect(dana.groups.groups()).toHaveLength(0);
@@ -806,7 +854,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     rerender(view({ ...draft, name: 'Another evening', durationMinutes: 45 }));
 
     expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Another evening');
-    expect(screen.getByLabelText<HTMLInputElement>('Length (minutes)').value).toBe('45');
+    expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('45');
   });
 
   it('tells a person who has not connected Drive that a meeting is waiting', async () => {

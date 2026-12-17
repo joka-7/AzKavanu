@@ -23,6 +23,7 @@ import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 import { WeekdayPicker } from './WeekdayPicker';
 import { TimeField } from './TimeField';
+import { startOnDay } from '../when';
 
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
 function isSefaria(url: string): boolean {
@@ -250,8 +251,8 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
 
   // Timed sessions first, in order of the day; the rest follow by name.
   const sessions = repo.sessions(selected).sort((a, b) => {
-    const ta = trackById.get(a.trackId)?.time?.start ?? '99';
-    const tb = trackById.get(b.trackId)?.time?.start ?? '99';
+    const ta = startOnDay(trackById.get(a.trackId)?.time, selected) ?? '99';
+    const tb = startOnDay(trackById.get(b.trackId)?.time, selected) ?? '99';
     return ta < tb ? -1 : ta > tb ? 1 : 0;
   });
   const assigned = sessions.filter((s) => !s.optional);
@@ -333,8 +334,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       {run > 1 && <span className="chip chip-streak">{t.streak(run)}</span>}
                       {track.time && (
                         <span className="chip" dir="ltr">
-                          {track.time.start}
-                          {track.time.end ? `–${track.time.end}` : ''}
+                          {startOnDay(track.time, selected)}
                         </span>
                       )}
                     </div>

@@ -182,12 +182,12 @@ Signed groups at file version 4 add three optional fields to the owner-signed `m
 
 A meeting group (`createMeeting`, `updateMeeting`, `setRsvp`) is a signed `progress`-mode file at
 `MEETING_GROUP_SCHEMA_VERSION` = 6 whose `meta` has `meeting` (`meetingSchema`: `startsAt` as a
-wall-clock time, `timeZone`, `durationMinutes`, optional `where` and `note`) instead of `track`;
+wall-clock time, `timeZone`, `durationMinutes`, optional `where` and `note`, and optional `recurrence` and `dayStarts` for a meeting that repeats) instead of `track`;
 `parseGroupDoc` requires exactly one of the two. Each `member:` section may carry `rsvp`
 (`yes`, `no`, `maybe`), signed with the rest of it; the member's own answer is kept in the local
 store under `rsvp:<groupId>` and republished on every sync. A meeting has no `Membership.trackId`
 and joining one creates no track. `meetingStart` turns the wall-clock time into a moment in the
-meeting's own zone, for the calendar event.
+meeting's own zone, for the calendar event. A repeating meeting (`recurrence`: daily, weekly or monthly on Gregorian dates, never "n times a week") treats `startsAt` as its first date and usual time; `dayStarts` maps a weekday (0 = Sunday) to its own `HH:MM`, and `nextMeetingStart` finds the next occurrence that has not ended. It is written at `RECURRING_MEETING_SCHEMA_VERSION` = 11 and `parseGroupDoc` refuses it below that. A meeting that is still a poll does not repeat. Members' answers (`rsvp`) are one per meeting, not per occurrence.
 
 A meeting may instead list 2 to `MAX_MEETING_OPTIONS` candidate times (`createMeeting({ options })`):
 `meeting.options` (`{ id, startsAt }`, ids `o1`…) and the file is written at

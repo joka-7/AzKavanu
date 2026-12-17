@@ -31,7 +31,7 @@ Implemented (architecture phases 1a and 1b):
 - Every day's study has a large check to mark it done, its links as plain links, and a ⋯ menu with an add-or-change link control (for when no link is found or you prefer your own page), a quick reminder and add-to-calendar
 - A separate page, `apps/hub`, explains the author's study apps (Shas Radar, Ot va-Ot, Helech va-Ruach, Az Kavanu, KachMispar) and links to each, with a "what's inside" dialog of screenshots and a line each for every app (`apps/hub/tours.js`, images in `apps/hub/tour/`); the settings of Az Kavanu link to it, in Hebrew, English and French. It is plain HTML with no build; deploy it as its own Vercel project with the root directory `apps/hub`. A test checks its addresses against the ones in `packages/core/src/apps.ts`. The app itself shows the same four screens as a tour (`apps/web/src/TourDialog.tsx`, images in `apps/web/public/tour/`) on the first visit, unless the person arrives by a link, and again from the settings.
 - Direct links into the author's own study apps: Talmud days (Daf Yomi, Amud Yomi, Daf Weekly, own-pace Talmud) open the page in Shas Radar, and Mishnah days (Mishna Yomi, own-pace Mishnah) open the chapter there (`#/mishnah/<tractate>/<chapter>`, all 63 tractates); the day card labels its links "Open in Sefaria", "Open in Shas Radar" and "Open in אות ואות"; the daily cycles Helech va-Ruach also has (Daily Rambam in one and three chapters, Kitzur Shulchan Arukh, Arukh HaShulchan, Shemirat HaLashon, Chafetz Chaim, Sefer HaMitzvot, Dirshu's Daf Halacha) open that day in it ("Open in Helech va-Ruach", `#/daily/<cycle>/<date>`); Nach Yomi, 929, Tanakh Yomi and Tehillim open the chapter in אות ואות, and the weekly parasha opens its "פרשה" tab (`#/week`), which splits the portion into days. The two addresses are set in `packages/core/src/apps.ts`. Each link carries the track and day (`?kavanu=<track>&day=<date>`); the app then offers a "Done · back to Az Kavanu" button that marks its page done and returns here as `#done=<track>&day=<date>`, which marks that day done (`parseDoneHash`, shown as a banner).
-- Add a study to your own calendar (the phone's or computer's calendar app first: in the Android app it opens the phone's calendar on a filled-in event; in a browser it downloads a calendar file; Google Calendar is offered beside it) with details, a repeat rule (the track's own schedule, daily, weekly, monthly; ends never, on a date or after N times) and an alert, either as one repeating event (Google Calendar link or calendar file) or as a separate event per day carrying that day's study and link
+- Add a study to your own calendar (the phone's or computer's calendar app first: in the Android app it opens the phone's calendar on a filled-in event; on a phone browser the calendar file is handed to the calendar app; on a computer it downloads a calendar file; Google Calendar is offered beside it) with a start time and a length, a repeat rule (the same "when" fields as a track and a meeting: once, daily, weekly on chosen days with a different time for some of them, monthly; ends never, on a date or after N times) and an alert
 - Shared-progress groups sign every entry (a key per device, kept on that device), so a change another member makes to your entry is ignored; the owner can restore the group file from their device's copy
 - Reminders: optionally only on chosen weekdays; while the app is open, or as a downloadable calendar file that fires with the app closed on any phone or computer (the Android app schedules them itself)
 - Export everything as JSON and import it back (validated first, merged per record), from Settings
@@ -39,7 +39,7 @@ Implemented (architecture phases 1a and 1b):
 - Study groups on any track, in one of two modes. **Schedule only** (the default): the shared Drive file holds just the plan, members add it to their own calendar and keep their progress to themselves, and the link can be view-only for anyone or limited to listed Google accounts. **Shared progress**: members see each other's days and streaks, with invitations by email, an optional description and maximum size, and a seven-day view of each member's progress. In a group with a size limit the owner approves each new member, so made-up members cannot fill it; an owner can hand the group over to another member; when the owner changes their track, they can update the group's plan and each member chooses whether to apply it
 
 - Two modes behind a small switch at the top: **Study** (calendar, tracks, progress, groups) and **Meet** (groups for now). Settings and invitation links open in whichever mode you are in; the last mode is remembered on the device (`apps/web/src/App.tsx`)
-- Meetings: in Meet mode, a one-time gathering with a date, time (kept in its own time zone), length, place or call link and note, shared as a signed group file. The owner can instead suggest up to 10 times; members vote yes, maybe or no on each and the owner chooses one (`setVote`, `chooseTime`). Members answer yes, no or maybe, everyone in the meeting sees the answers, and the meeting can be added to the device's calendar in the device's own time zone (`GroupManager.createMeeting`, `setRsvp`, `apps/web/src/views/MeetingView.tsx`). A confirmed LetsTalk meet can open Az Kavanu with `#meeting=1&name=…&start=…&tz=…&dur=…`, which only pre-fills the new-meeting form (`parseMeetingLink`, `packages/core/src/meetingLink.ts`); the person still taps Create.
+- Meetings: in Meet mode, a gathering with a date, time (kept in its own time zone), an optional repeat (every day, chosen weekdays with a time of their own on some, chosen dates of the month; `nextMeetingStart`), length, place or call link and note, shared as a signed group file. The owner can instead suggest up to 10 times; members vote yes, maybe or no on each and the owner chooses one (`setVote`, `chooseTime`). Members answer yes, no or maybe, everyone in the meeting sees the answers, and the meeting can be added to the device's calendar in the device's own time zone (`GroupManager.createMeeting`, `setRsvp`, `apps/web/src/views/MeetingView.tsx`). A confirmed LetsTalk meet can open Az Kavanu with `#meeting=1&name=…&start=…&tz=…&dur=…`, which only pre-fills the new-meeting form (`parseMeetingLink`, `packages/core/src/meetingLink.ts`); the person still taps Create.
 - A Progress tab: each track's streak, the days done in the last 30, a year heat map and a catch-up list of days missed in the last two weeks, each with a button to mark it done; missed days count only from the track's start or first day done. A deleted track can be brought back with Undo
 - Notes: a track's note shows on its card; the owner of a group can edit the group's note, which members see after their next sync
 - Invitations: an email-only group (Google account emails the owner adds) is worded the same in both group types; the owner can add a note to an invitation and send it to a phone number through the phone's own SMS or WhatsApp (the number is never stored or sent by the app)
@@ -425,6 +425,7 @@ AzKavanu/
 │       │   │   └── share.ts
 │       │   ├── views/
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── KeyMissingNotice.tsx
@@ -435,7 +436,8 @@ AzKavanu/
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── TimeField.tsx
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
-│       │   │   └── WeekdayPicker.tsx
+│       │   │   ├── WeekdayPicker.tsx
+│       │   │   └── WhenFields.tsx
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
@@ -459,7 +461,8 @@ AzKavanu/
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
-│       │   └── vite-env.d.ts
+│       │   ├── vite-env.d.ts
+│       │   └── when.ts
 │       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
 │       │   ├── platform/
 │       │   │   ├── googleAuth.test.ts

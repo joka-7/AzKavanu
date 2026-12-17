@@ -5,21 +5,22 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TimeField } from '../../src/views/TimeField';
 import { renderWith, testServices } from '../services';
 
-function Harness({ initial, optional }: { initial: string; optional?: boolean }) {
+function Harness({ initial }: { initial: string }) {
   const [value, setValue] = useState(initial);
   return (
     <>
-      <TimeField label="Start" value={value} onChange={setValue} {...(optional ? { optional: true } : {})} />
+      <TimeField label="Start" value={value} onChange={setValue} />
       <output>{value}</output>
     </>
   );
 }
 
-async function show(initial: string, optional?: boolean) {
-  renderWith(await testServices(), <Harness initial={initial} {...(optional ? { optional } : {})} />);
+async function show(initial: string) {
+  renderWith(await testServices(), <Harness initial={initial} />);
 }
-const hours = () => screen.getByLabelText<HTMLSelectElement>('Start, hour');
-const minutes = () => screen.getByLabelText<HTMLSelectElement>('Start, minute');
+const hours = () => screen.getByLabelText<HTMLInputElement>('Start, hour');
+const minutes = () => screen.getByLabelText<HTMLInputElement>('Start, minute');
+const value = () => screen.getByRole('status').textContent;
 
 describe('TimeField', () => {
   afterEach(cleanup);
@@ -28,27 +29,40 @@ describe('TimeField', () => {
     await show('19:00');
     expect(hours().value).toBe('19');
     expect(minutes().value).toBe('00');
-    expect(Array.from(hours().options).map((o) => o.textContent)).toEqual(Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')));
   });
 
   it.each([
-    { name: 'the hour', pick: () => fireEvent.change(hours(), { target: { value: '07' } }), expected: '07:30' },
-    { name: 'the minutes', pick: () => fireEvent.change(minutes(), { target: { value: '45' } }), expected: '19:45' },
-  ])('changes $name and keeps the other part', async ({ pick, expected }) => {
-    await show(expected === '07:30' ? '19:30' : '19:00');
-    pick();
-    expect(screen.getByRole('status').textContent).toBe(expected);
+    { name: 'the hour', initial: '19:30', type: () => fireEvent.change(hours(), { target: { value: '07' } }), expected: '07:30' },
+    { name: 'the minutes', initial: '19:00', type: () => fireEvent.change(minutes(), { target: { value: '45' } }), expected: '19:45' },
+    { name: 'a one-digit hour, padded', initial: '19:00', type: () => fireEvent.change(hours(), { target: { value: '7' } }), expected: '07:00' },
+    { name: 'an hour past 23, held at 23', initial: '19:00', type: () => fireEvent.change(hours(), { target: { value: '45' } }), expected: '23:00' },
+    { name: 'minutes past 59, held at 59', initial: '19:00', type: () => fireEvent.change(minutes(), { target: { value: '90' } }), expected: '19:59' },
+    { name: 'letters, ignored', initial: '19:00', type: () => fireEvent.change(hours(), { target: { value: 'ab' } }), expected: '19:00' },
+  ])('types $name and keeps the other part', async ({ initial, type, expected }) => {
+    await show(initial);
+    type();
+    expect(value()).toBe(expected);
   });
 
-  it('keeps a minute that is not a multiple of five, so a loaded time is never altered', async () => {
-    await show('19:07');
-    expect(minutes().value).toBe('07');
+  it('lets the minute be typed as one digit without jumping while typing', async () => {
+    await show('19:00');
+    fireEvent.change(minutes(), { target: { value: '5' } });
+    expect(minutes().value).toBe('5');
+    expect(value()).toBe('19:05');
+    fireEvent.blur(minutes());
+    expect(minutes().value).toBe('05');
   });
 
-  it('lets an optional time be empty, and fills the other part when one is chosen', async () => {
-    await show('', true);
-    expect(hours().value).toBe('');
-    fireEvent.change(hours(), { target: { value: '20' } });
-    expect(screen.getByRole('status').textContent).toBe('20:00');
+  it('takes the time picked on the phone\'s own clock', async () => {
+    await show('19:00');
+    const native = document.querySelector<HTMLInputElement>('input[type="time"]');
+    expect(native).not.toBeNull();
+    if (native) fireEvent.change(native, { target: { value: '21:15' } });
+    expect(value()).toBe('21:15');
+  });
+
+  it('has a button for the phone\'s clock', async () => {
+    await show('19:00');
+    expect(screen.getByRole('button', { name: 'Start, open the clock' })).toBeTruthy();
   });
 });
