@@ -618,7 +618,7 @@ describe('GroupsView meeting with several times', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-17' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thu' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
     setTime('Thu', '09:00');
@@ -632,6 +632,25 @@ describe('GroupsView meeting with several times', () => {
     });
   });
 
+  it.each([
+    { name: 'every week', preset: 'Every week', pressed: 'Thu', expected: { type: 'weekly', daysOfWeek: [4] } },
+    { name: 'every month', preset: 'Every month', pressed: '19', expected: { type: 'monthly', daysOfMonth: [19], calendar: 'gregorian' } },
+  ])('starts $name on the day of the date that was typed', async ({ preset, pressed, expected }) => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana, undefined, 'meet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Study' } });
+    // 2026-11-19 is a Thursday.
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-19' } });
+    fireEvent.click(screen.getByRole('button', { name: preset }));
+
+    expect(screen.getByRole('button', { name: pressed }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+    expect(dana.groups.groups()[0]!.meeting?.recurrence).toEqual(expected);
+  });
+
   it('starts a repeating meeting on the first chosen day on or after the date typed', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await show(dana, undefined, 'meet');
@@ -640,7 +659,9 @@ describe('GroupsView meeting with several times', () => {
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
     // 2026-11-18 is a Wednesday and the meeting is on Tuesdays.
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-18' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await settle();
 

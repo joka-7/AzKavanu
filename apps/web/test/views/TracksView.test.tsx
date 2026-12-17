@@ -115,7 +115,7 @@ describe('TracksView', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Terracotta' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mon' }));
     await submit();
 
@@ -127,7 +127,7 @@ describe('TracksView', () => {
   it('gives a weekday its own start time, and reminds at that time on that day', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.change(screen.getByLabelText('Time of day'), { target: { value: 'fixed' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
     setTime('Sun', '08:00');

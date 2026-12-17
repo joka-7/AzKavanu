@@ -4,6 +4,16 @@ import { weekdayNames } from '../describe';
 import { toggle, type WhenKind, type WhenValue } from '../when';
 import { TimeField } from './TimeField';
 
+/** The weekday or day of the month a repeat starts on, when the date is known. */
+function anchoredDays(kind: WhenKind, anchorDate: string | undefined): Partial<WhenValue> {
+  if (!anchorDate) return {};
+  const date = new Date(`${anchorDate}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return {};
+  if (kind === 'weekly') return { daysOfWeek: [date.getDay()] };
+  if (kind === 'monthly') return { daysOfMonth: [date.getDate()] };
+  return {};
+}
+
 interface Props {
   value: WhenValue;
   onChange: (patch: Partial<WhenValue>) => void;
@@ -15,10 +25,12 @@ interface Props {
   hebrewMonths: boolean;
   /** Names the start time; a track says "From", a meeting "Time". */
   timeLabel?: string;
+  /** The date the first occurrence is on, if known: "every week" then starts on that weekday and "every month" on that date. */
+  anchorDate?: string;
 }
 
 /** Every day, some weekdays or dates, a number of times, or once; and at what time. One form part for a track, a meeting and a calendar event. */
-export function WhenFields({ value, onChange, kinds, timeOptional, hebrewMonths, timeLabel }: Props) {
+export function WhenFields({ value, onChange, kinds, timeOptional, hebrewMonths, timeLabel, anchorDate }: Props) {
   const { locale, t } = useLocale();
   const dayNames = weekdayNames(locale);
   const labels: Record<WhenKind, string> = {
@@ -37,7 +49,7 @@ export function WhenFields({ value, onChange, kinds, timeOptional, hebrewMonths,
         <legend>{t.when}</legend>
         <div className="presets" role="group" aria-label={t.when}>
           {kinds.map((k) => (
-            <button type="button" key={k} className="preset" aria-pressed={value.when === k} onClick={() => onChange({ when: k })}>
+            <button type="button" key={k} className="preset" aria-pressed={value.when === k} onClick={() => onChange({ when: k, ...anchoredDays(k, anchorDate) })}>
               {labels[k]}
             </button>
           ))}

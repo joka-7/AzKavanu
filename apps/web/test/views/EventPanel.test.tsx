@@ -38,7 +38,7 @@ describe('EventPanel', () => {
 
   it('repeats every N weeks on the chosen days', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: /Every/ }), { target: { value: '2' } });
 
     const href = decodeURIComponent(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href') ?? '');
@@ -60,9 +60,10 @@ describe('EventPanel', () => {
 
   it('puts a day with its own time into an event of its own, starting on that day', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Chosen days of the week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'A different time on some days' }));
-    // The days start as Sunday to Thursday; 2026-11-12 is a Thursday.
+    // 2026-11-12 is a Thursday, the day "every week" starts on; add Sunday.
+    fireEvent.click(screen.getByRole('button', { name: 'Sun' }));
     setTime('Sun', '09:30');
 
     const links = screen.getAllByRole('link').map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
@@ -71,7 +72,7 @@ describe('EventPanel', () => {
     const others = links.find((l) => l.includes('T2000')) ?? '';
     expect(sunday).toContain('BYDAY=SU');
     expect(sunday).toContain('20261115T0930');
-    expect(others).toContain('BYDAY=MO,TU,WE,TH');
+    expect(others).toContain('BYDAY=TH');
     expect(others).toContain('20261112T2000');
   });
 

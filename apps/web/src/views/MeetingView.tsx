@@ -205,7 +205,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
             <span>{when.when === 'none' ? t.meetingDate : t.meetingFirstDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} />
+          <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} anchorDate={date} />
         </>
       )}
       <DurationField label={t.meetingLength} value={length} onChange={setLength} />
@@ -301,7 +301,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
             <span>{when.when === 'none' ? t.meetingDate : t.meetingFirstDate}</span>
             <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} />
+          <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} anchorDate={date} />
         </>
       )}
       <DurationField label={t.meetingLength} value={length} onChange={setLength} />

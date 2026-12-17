@@ -130,7 +130,7 @@ export function EventPanel({
   return (
     <form className="session-panel event-panel" onSubmit={(e) => e.preventDefault()}>
       <strong>{t.addToCalendarBtn}</strong>
-      <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={EVENT_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.eventStart} />
+      <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={EVENT_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.eventStart} anchorDate={first} />
       <DurationField label={t.eventLength} value={lengthMin} onChange={setLengthMin} />
 
       <>
