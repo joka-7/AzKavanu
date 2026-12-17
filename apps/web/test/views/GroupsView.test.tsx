@@ -101,6 +101,16 @@ describe('GroupsView', () => {
     expect(noaRow.textContent).not.toContain('On your list');
   });
 
+  it('offers Meet and Zoom start links in the new-group form', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await dana.repo.saveTrack(daf);
+    await show(dana);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+
+    expect(screen.getByRole('link', { name: /Meet/ }).getAttribute('href')).toBe('https://meet.google.com/new');
+    expect(screen.getByRole('link', { name: /Zoom/ }).getAttribute('href')).toBe('https://zoom.us/start/videomeeting');
+  });
+
   it('creates a group that approves every member when the owner ticks the box, with no size limit', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);

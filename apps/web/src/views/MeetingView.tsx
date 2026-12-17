@@ -525,7 +525,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
 }
 
 /** Opens the call services' own "new meeting" pages; the organizer copies the address they show into the place field. */
-function StartCallLinks() {
+export function StartCallLinks() {
   const { t } = useLocale();
   return (
     <p className="muted small start-call">

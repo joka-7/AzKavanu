@@ -432,6 +432,7 @@ export const fr: Strings = {
   israel: 'Israël',
   diaspora: 'Hors d’Israël',
   groupDescription: 'Ce que fait le groupe (facultatif)',
+  groupCallHint: "Vous étudiez ensemble en appel ? Ouvrez une salle Meet ou Zoom ici, puis collez son lien dans la description ci-dessus.",
   groupNote: 'Note du groupe',
   invitePhone: 'Envoyer à une ou plusieurs personnes (facultatif)',
   invitePhoneUnread: (numbers) => `Numéro illisible : ${numbers}. Numéro israélien : 050-123-4567 ; depuis l’étranger, commencez par + ou 00.`,

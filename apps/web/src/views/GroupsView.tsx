@@ -13,7 +13,7 @@ import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
-import { CreateMeetingPanel, MeetingCard, isMeeting } from './MeetingView';
+import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
@@ -332,6 +332,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         </select>
       </label>
       <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
+      <p className="muted small">{t.groupCallHint}</p>
+      <StartCallLinks />
       {mode === 'progress' && (
         <>
           <label className="field narrow">
