@@ -1,7 +1,5 @@
 import {
   addDays,
-  deviceCalendarEvent,
-  googleCalendarUrl,
   recurrenceOf,
   resolveLink,
   toLocalDate,
@@ -13,9 +11,9 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useState } from 'react';
-import { downloadEvents } from '../calendarFile';
+import { addEventsToCalendar } from '../calendarFile';
 import { describeError } from '../errors';
-import { NoCalendarAppError, addToDeviceCalendar } from '../platform/deviceCalendar';
+import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
 import { useLocale } from '../context';
 import { DurationField } from './DurationField';
@@ -126,7 +124,6 @@ export function EventPanel({
       alarmMinutes,
     };
   });
-  const single = specs.length === 1;
 
   return (
     <Sheet title={t.addToCalendarBtn} onClose={onClose}>
@@ -217,27 +214,14 @@ export function EventPanel({
 
       {message && <span role="status">{message}</span>}
       <div className="actions tight">
-        {/* The phone's or computer's own calendar app first; Google Calendar only for those who use it. */}
         <button
           type="button"
           className="btn primary"
           title={isNative ? undefined : t.addToMyCalendarHint}
-          onClick={() => {
-            if (!isNative) return downloadEvents(specs);
-            // Android's insert screen takes one event: each time opens its own, saved one after another.
-            void (async () => {
-              for (const spec of specs) await addToDeviceCalendar(deviceCalendarEvent(spec));
-            })().catch((err: unknown) => setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)));
-          }}
+          onClick={() => void addEventsToCalendar(specs).catch((err: unknown) => setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)))}
         >
           {t.addToMyCalendar}
         </button>
-        {/* A Google Calendar link carries one event, so several times get one link each. */}
-        {specs.map((spec) => (
-          <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
-            {single ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
-          </a>
-        ))}
         <button type="button" className="btn" onClick={onClose}>
           {closeLabel ?? t.cancel}
         </button>

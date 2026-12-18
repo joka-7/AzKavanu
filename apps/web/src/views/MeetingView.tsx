@@ -1,11 +1,12 @@
-import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, nextMeetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, meetingStart, nextMeetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
-import { downloadEvents } from '../calendarFile';
+import { addEventsToCalendar } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
 import { PendingMembers } from './PendingMembers';
 import { describeError } from '../errors';
+import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
@@ -376,6 +377,11 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     }
   };
 
+  const addToCalendar = () => {
+    setError(null);
+    return addEventsToCalendar(specs).catch((err: unknown) => setError(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)));
+  };
+
   const leave = () =>
     run(async () => {
       if (!(await confirm(owner ? t.confirmLeaveOwner : t.confirmLeaveMeeting, { confirmLabel: t.leaveMeeting }))) return;
@@ -478,14 +484,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       <div className="actions group-actions meeting-actions">
         {!polling && (
           <>
-            <button className="btn primary" onClick={() => downloadEvents(specs)}>
+            <button className="btn primary" onClick={() => void addToCalendar()}>
               {t.meetingCalendar}
             </button>
-            {specs.map((spec) => (
-              <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
-                {specs.length === 1 ? t.meetingGoogleCalendar : `${t.meetingGoogleCalendar} · ${spec.start}`}
-              </a>
-            ))}
           </>
         )}
         {owner && (

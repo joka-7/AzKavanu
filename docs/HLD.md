@@ -16,7 +16,7 @@ to open, see [`STRUCTURE.md`](STRUCTURE.md); for per-module contracts, see [`LLD
   Radar and Ot va-Ot for the studies they cover, URL templates otherwise), and a link of your own
   for any one day.
 - Reminders, in the app or as a downloaded calendar file; adding a study to your own calendar
-  (a Google Calendar link or an `.ics` file).
+  (the phone's calendar app or an `.ics` file).
 - Optional sync between the user's devices through their Google Drive.
 - Study groups: one shared Drive file per group, invitations by email, a seven-day view of
   each member's progress.
