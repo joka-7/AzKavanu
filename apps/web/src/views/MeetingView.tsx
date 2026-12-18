@@ -10,6 +10,7 @@ import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { Icon } from './Icon';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { DurationField } from './DurationField';
 import { TimeField } from './TimeField';
@@ -485,6 +486,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         {!polling && (
           <>
             <button className="btn primary" onClick={() => void addToCalendar()}>
+              <Icon name="calendar" />
               {t.meetingCalendar}
             </button>
           </>
@@ -504,6 +506,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
               })
             }
           >
+            <Icon name="copy" />
             {t.copyLink}
           </button>
         )}
@@ -518,6 +521,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       )}
       <div className="actions tight">
         <button className="btn danger" disabled={busy} onClick={() => void leave()}>
+          <Icon name="leave" />
           {t.leaveMeeting}
         </button>
       </div>

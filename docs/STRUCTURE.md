@@ -371,6 +371,7 @@ AzKavanu/
 │       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
+│       │   │   ├── Icon.tsx
 │       │   │   ├── KeyMissingNotice.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── NoteWithChat.tsx
@@ -419,6 +420,7 @@ AzKavanu/
 │       │   │   ├── CalendarView.test.tsx
 │       │   │   ├── EventPanel.test.tsx
 │       │   │   ├── GroupsView.test.tsx
+│       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── SettingsView.test.tsx

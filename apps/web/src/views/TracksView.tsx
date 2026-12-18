@@ -19,6 +19,7 @@ import { useConfirm } from '../confirm';
 import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
+import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
 import { TimeField } from './TimeField';
@@ -757,6 +758,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           ))}
           {draft.extraLinks.length < 5 && (
             <button type="button" className="btn" onClick={() => set({ extraLinks: [...draft.extraLinks, { key: crypto.randomUUID(), label: '', urlTemplate: '' }] })}>
+              <Icon name="link" />
               {t.addLink}
             </button>
           )}
@@ -826,6 +828,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           )}
           {draft.id && (
             <button type="button" className="btn danger" onClick={() => void remove()}>
+              <Icon name="trash" />
               {t.delete}
             </button>
           )}

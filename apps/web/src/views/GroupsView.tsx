@@ -13,6 +13,7 @@ import { EventPanel } from './EventPanel';
 
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
+import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
@@ -1058,6 +1059,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
                 })
               }
             >
+              <Icon name="copy" />
               {t.copyLink}
             </button>
           </div>
@@ -1077,9 +1079,11 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             {restoreFailed ? t.recreateFile : t.restoreFile}
           </button>
           <button className="btn danger" disabled={busy} onClick={() => void leave()}>
+            <Icon name="leave" />
             {t.leaveGroup}
           </button>
           <button className="btn danger" disabled={busy} onClick={() => void remove()}>
+            <Icon name="trash" />
             {t.deleteGroup}
           </button>
         </div>
@@ -1166,11 +1170,13 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       <div className="group-actions">
         {owner && (
           <button className="btn primary" aria-expanded={inviteOpen} onClick={toggleInvite}>
+            <Icon name="userPlus" />
             {t.invitePeople}
           </button>
         )}
         {myTrack && (
           <button className="btn" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+            <Icon name="calendar" />
             {t.addToCalendarBtn}
           </button>
         )}
@@ -1184,6 +1190,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
               setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
             }}
           >
+            <Icon name="gear" />
             {t.groupSettings}
           </button>
         )}
@@ -1200,6 +1207,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </button>
         ) : (
           <button className="btn danger" disabled={busy} onClick={() => void leave()}>
+            <Icon name="leave" />
             {t.leaveGroup}
           </button>
         )}
