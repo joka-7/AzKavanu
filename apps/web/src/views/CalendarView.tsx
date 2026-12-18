@@ -21,6 +21,7 @@ import { useLocale, useRepo, useServices } from '../context';
 import { intlFor, type Locale } from '../i18n';
 import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
+import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { WeekdayPicker } from './WeekdayPicker';
 import { TimeField } from './TimeField';
@@ -396,6 +397,7 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                     ))}
                     {!url && (
                       <button className="session-link" aria-expanded={open === 'link'} onClick={() => togglePanel('link')}>
+                        <Icon name="link" />
                         {t.addLink}
                       </button>
                     )}
@@ -406,13 +408,16 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                     <div className="session-actions session-more" id={`more-${track.id}`}>
                       {url && (
                         <button className="btn" aria-expanded={open === 'link'} onClick={() => togglePanel('link')}>
+                          <Icon name="link" />
                           {t.changeLink}
                         </button>
                       )}
                       <button className="btn" aria-expanded={open === 'reminder'} onClick={() => togglePanel('reminder')}>
+                        <Icon name="bell" />
                         {t.remindMe}
                       </button>
                       <button className="btn" aria-expanded={open === 'event'} onClick={() => togglePanel('event')}>
+                        <Icon name="calendar" />
                         {t.addToCalendarBtn}
                       </button>
                     </div>
