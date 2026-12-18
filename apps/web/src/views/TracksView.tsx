@@ -377,7 +377,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       setPicking(false);
       setCategory(null);
       setQuery('');
-      onCancel?.();
     };
     const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (
@@ -390,9 +389,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 {t.back}
               </button>
             )}
-            <button className="btn" onClick={closePicker}>
-              {t.cancel}
-            </button>
+            {/* Inside a sheet, the sheet's own Close button does this. */}
+            {!onCancel && (
+              <button className="btn" onClick={closePicker}>
+                {t.cancel}
+              </button>
+            )}
           </div>
         </div>
         {!category && (
@@ -817,9 +819,11 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           <button type="submit" className="btn primary">
             {t.save}
           </button>
-          <button type="button" className="btn" onClick={() => { setDraft(null); onCancel?.(); }}>
-            {t.cancel}
-          </button>
+          {!onCancel && (
+            <button type="button" className="btn" onClick={() => setDraft(null)}>
+              {t.cancel}
+            </button>
+          )}
           {draft.id && (
             <button type="button" className="btn danger" onClick={() => void remove()}>
               {t.delete}

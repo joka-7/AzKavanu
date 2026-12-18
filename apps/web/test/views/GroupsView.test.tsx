@@ -982,7 +982,7 @@ describe('GroupsView making the group\'s track', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Evening' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Track to study together' }), { target: { value: '__new__' } });
     await settle();
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'New track' })).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'New track' })).getByRole('button', { name: 'Close' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Group name' }).value).toBe('Evening');
