@@ -1,5 +1,6 @@
 import {
   buildIcs,
+  deviceCalendarEvent,
   eventsIcs,
   planReminders,
   toISODate,
@@ -8,6 +9,8 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { openFile, saveFile } from './download';
+import { addToDeviceCalendar } from './platform/deviceCalendar';
+import { isNative } from './platform/notifications';
 
 function save(text: string, name: string): void {
   // A phone can hand the file straight to its calendar app; a computer can only keep it, so it is downloaded.
@@ -32,6 +35,15 @@ export function downloadEvents(specs: readonly EventSpec[]): void {
   const first = specs[0];
   if (!first) return;
   save(eventsIcs(specs), fileName(first.title));
+}
+
+/**
+ * Puts the events in the person's own calendar: on Android each opens the phone's calendar on a filled-in event
+ * (one after another, since its insert screen takes one), elsewhere a calendar file is opened or downloaded.
+ */
+export async function addEventsToCalendar(specs: readonly EventSpec[]): Promise<void> {
+  if (!isNative) return downloadEvents(specs);
+  for (const spec of specs) await addToDeviceCalendar(deviceCalendarEvent(spec));
 }
 
 export const todayISO = (): string => toISODate(new Date());
