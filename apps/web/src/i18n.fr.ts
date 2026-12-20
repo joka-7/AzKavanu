@@ -414,6 +414,8 @@ export const fr: Strings = {
   pTalmudOwn: 'Un daf à mon rythme',
   pMishnahOwn: 'Une mishna à mon rythme',
   pKitzurOwn: 'Une halakha à mon rythme (Kitsour Choulhan Aroukh)',
+  pRambamOwn: 'Les lois du Rambam, par le livre que je choisis',
+  pShulchanArukhOwn: 'Choulhan Aroukh, par la partie que je choisis',
   pMishnahBeruraOwn: 'Mishna Beroura à mon rythme',
   pLanguage: 'Une langue',
   pExam: 'Préparation d’un examen',

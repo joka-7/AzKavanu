@@ -180,6 +180,25 @@ describe('TracksView', () => {
     expect(track?.link).toEqual({ provider: 'template', urlTemplate: 'https://ot-va-ot.vercel.app/#/week' });
   });
 
+  it.each([
+    ['Halachot of the Rambam, by the book I choose', 'rambam'],
+    ['Shulchan Arukh, by the part I choose', 'shulchanArukh'],
+  ])('starts "%s" from a book and a chapter the person picks', async (label, curriculum) => {
+    const services = await testServices();
+    renderWith(services, <TracksView />);
+    fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Judaism' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Halacha' }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
+
+    const section = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Start from' });
+    fireEvent.change(section, { target: { value: section.options[1]?.value ?? '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Where are you up to?' }), { target: { value: '2' } });
+    await submit();
+
+    expect(services.repo.tracks()[0]?.schedule).toMatchObject({ kind: 'sequential', curriculum });
+  });
+
   it('offers the Talmud, the Mishnah and cycles for Jewish study', async () => {
     renderWith(await testServices(), <TracksView />);
     fireEvent.click(screen.getByRole('button', { name: 'New track' }));
