@@ -58,6 +58,8 @@ function fill(template: string, session: Session): string {
 export function resolveLink(track: StudyTrack, session: Session, locale?: string): string | null {
   const custom = safe(session.customUrl);
   if (custom) return custom;
+  const step = session.firstUnit === undefined ? null : safe(track.steps?.[session.firstUnit - 1]?.url);
+  if (step) return step;
   if (track.link.provider === 'builtin') {
     const url = (locale === 'he' && session.builtinUrlHe) || session.builtinUrl;
     return safe(url && localizeUrl(url, locale));

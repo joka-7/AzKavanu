@@ -354,7 +354,9 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       if (finishPace(draft) === null) return setError(t.errPace);
       const input = toInput(draft);
       if (!input.title) return setError(t.errTitleRequired);
-      const saved = await repo.saveTrack(input);
+      // The form has no field for a path's steps; saving it must not drop them.
+      const steps = input.id ? repo.track(input.id)?.steps : undefined;
+      const saved = await repo.saveTrack(steps ? { ...input, steps } : input);
       setDraft(null);
       setError(null);
       onSaved?.(saved.id);

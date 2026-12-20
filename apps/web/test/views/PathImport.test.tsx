@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { pathTrackId } from '@kavanu/core';
+import { pathTrackId, resolveLink } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceLocale } from '../../src/deviceLanguage';
 import { PathImport } from '../../src/views/PathImport';
@@ -36,7 +36,9 @@ describe('PathImport', () => {
 
     const track = services.repo.track(pathTrackId('p1'));
     expect(track?.title).toBe('Learn Python');
-    expect(services.repo.session(track!, '2026-12-21')?.customUrl).toBe('https://example.com/1');
+    const session = services.repo.session(track!, '2026-12-21');
+    expect(session?.label).toBe('Basics');
+    expect(resolveLink(track!, session!)).toBe('https://example.com/1');
     expect(screen.getByRole('status').textContent).toBe('Added “Learn Python” to your plan.');
   });
 
@@ -68,6 +70,27 @@ describe('PathImport', () => {
     expect(services.repo.tracks()).toHaveLength(0);
   });
 
+  it('keeps a live region on screen from the start, so the result of an import is announced', async () => {
+    const services = await testServices();
+    renderWith(services, <PathImport />);
+
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('shows the date and weekday fields again when the earlier track is no longer a sequential plan', async () => {
+    const services = await testServices();
+    renderWith(services, <PathImport />);
+    await chooseFile(JSON.stringify(exported));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add to my plan' })));
+    const first = services.repo.track(pathTrackId('p1'))!;
+    await services.repo.saveTrack({ ...first, schedule: { kind: 'freeform', startDate: '2026-12-21', recurrence: { type: 'daily' } } });
+
+    await chooseFile(JSON.stringify(exported));
+
+    expect(screen.getByLabelText('Start date')).toBeTruthy();
+    expect(screen.queryByText(/already in your plan/)).toBeNull();
+  });
+
   it('speaks Hebrew when the device language is Hebrew', async () => {
     const services = await testServices();
     await setDeviceLocale(services.repo, 'he');
@@ -76,6 +99,7 @@ describe('PathImport', () => {
     await chooseFile(JSON.stringify(exported));
 
     expect(screen.getByText('Learn Python: 2 שלבים, שלב אחד בכל מפגש.')).toBeTruthy();
+    expect(screen.getByRole('group').getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'הוספה לתוכנית' })).toBeTruthy();
   });
 });

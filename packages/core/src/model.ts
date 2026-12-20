@@ -15,6 +15,12 @@ export const TRACK_GOAL_SCHEMA_VERSION = 2;
  */
 export const TRACK_TEXT_SCHEMA_VERSION = 3;
 /**
+ * 4 is a tracks document that holds a track with its own `steps` (an imported learning path). An older app
+ * would drop them when it saved the track, so it must refuse the document instead; written only once such
+ * a track is saved.
+ */
+export const TRACK_STEPS_SCHEMA_VERSION = 4;
+/**
  * Group files have their own version so that an app which predates a kind of group refuses it
  * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
  * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
@@ -145,6 +151,10 @@ export const reminderRuleSchema = z.object({
 });
 export type ReminderRule = z.infer<typeof reminderRuleSchema>;
 
+/** One unit of a track that has its own list of units, such as a learning path: what it is called and where its material is. */
+export const trackStepSchema = z.object({ title: z.string().min(1).max(200), url: z.string().max(2000).optional() });
+export type TrackStep = z.infer<typeof trackStepSchema>;
+
 export const trackSchema = z.object({
   id: z.string(),
   title: z.string().min(1).max(120),
@@ -161,6 +171,8 @@ export const trackSchema = z.object({
   sessionMinutes: z.number().int().min(1).max(600).optional(),
   /** A date the track works towards: the day of an exam, or when the material should be finished. */
   goal: z.object({ date: isoDate, kind: z.enum(['exam', 'finish']) }).optional(),
+  /** Names and links of the track's units, in order; a session shows the one its unit number points at. */
+  steps: z.array(trackStepSchema).max(200).optional(),
   archived: z.boolean(),
   deleted: z.boolean(),
   hlc,
@@ -433,7 +445,7 @@ export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = schemaVersionOf(raw);
-  const supported = kind === 'tracks' ? TRACK_TEXT_SCHEMA_VERSION : SCHEMA_VERSION;
+  const supported = kind === 'tracks' ? TRACK_STEPS_SCHEMA_VERSION : SCHEMA_VERSION;
   if (typeof version === 'number' && version > supported) throw new SchemaTooNewError(name, version, supported);
   return schemas[kind].parse(raw);
 }

@@ -162,7 +162,8 @@ describe('parseDoc and the tracks document version', () => {
   it.each([
     ['tracks at 2', 'tracks', 2, true],
     ['tracks at 3', 'tracks', 3, true],
-    ['tracks at 4', 'tracks', 4, false],
+    ['tracks at 4', 'tracks', 4, true],
+    ['tracks at 5', 'tracks', 5, false],
     ['settings at 2', 'settings', 2, false],
     ['progress at 2', 'progress-2026', 2, false],
   ])('%s', (_label, name, version, accepted) => {

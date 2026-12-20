@@ -7,6 +7,7 @@ import { HlcClock, formatHlc, parseHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
+  TRACK_STEPS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   docKind,
   parseDoc,
@@ -169,7 +170,7 @@ export class Repository {
     const track = trackSchema.parse({ ...input, id, deleted: false, hlc: this.clock.tick() });
     const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
     const needsTextVersion = followsListedText(track.schedule);
-    const version = needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
+    const version = track.steps !== undefined ? TRACK_STEPS_SCHEMA_VERSION : needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
     await this.put('tracks', id, track, version);
     return track;
   }
