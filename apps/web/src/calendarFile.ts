@@ -1,12 +1,8 @@
 import {
-  buildIcs,
   deviceCalendarEvent,
   eventsIcs,
-  planReminders,
   toISODate,
   type EventSpec,
-  type Repository,
-  type StudyTrack,
 } from '@kavanu/core';
 import { openFile, saveFile } from './download';
 import { addToDeviceCalendar } from './platform/deviceCalendar';
@@ -22,12 +18,6 @@ function save(text: string, name: string): void {
 function fileName(title: string): string {
   const slug = title.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   return `az-kavanu${slug ? `-${slug}` : ''}.ics`;
-}
-
-/** Download the track's upcoming reminders as a calendar file (works with the app closed). */
-export function downloadCalendarFile(repo: Repository, track: StudyTrack, locale: string, appName: string): void {
-  const plan = planReminders([track], repo.context, new Date(), { windowDays: 60, locale });
-  save(buildIcs(plan, `${appName}: ${track.title}`), fileName(track.title || 'reminders'));
 }
 
 /** One calendar file with these events: one per time of day chosen. */

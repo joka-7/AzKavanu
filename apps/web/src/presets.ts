@@ -91,6 +91,8 @@ const JUDAISM: PresetGroup[] = [
         totalUnits: 697,
         urlTemplate: 'https://www.sefaria.org/Mishnah_Berurah.{firstUnit}?lang=bi',
       },
+      { key: 'rambamOwn', label: (t) => t.pRambamOwn, material: 'rambam', when: 'perWeek', times: 2 },
+      { key: 'shulchanArukhOwn', label: (t) => t.pShulchanArukhOwn, material: 'shulchanArukh', when: 'perWeek', times: 2 },
       cycle('arukhHaShulchanYomi'),
       cycle('rambam1'),
       cycle('rambam3'),

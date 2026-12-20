@@ -1,4 +1,4 @@
-import { parseDoneHash, parseMeetingLink, type MeetingDraft } from '@kavanu/core';
+import { parseDoneHash, parseMeetingLink, type ISODate, type MeetingDraft } from '@kavanu/core';
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { InstallBanner } from './InstallBanner';
@@ -54,6 +54,8 @@ export function App() {
   const [mode, setMode] = useState<Mode>(savedMode);
   const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : MODE_TABS[mode][0] ?? 'calendar'));
   const firstTab = useRef(tab);
+  // A day picked on the Progress tab; the day page starts there once, and the next visit to it starts on today again.
+  const [openDay, setOpenDay] = useState<ISODate | undefined>(undefined);
 
   const showTab = useCallback((next: Tab) => {
     // A tab both modes show leaves the mode as it is.
@@ -72,6 +74,7 @@ export function App() {
   const goTab = (next: Tab) => {
     // A meeting link waits only while the person stays on Groups; leaving drops it, so it cannot come back stale.
     if (next !== 'groups') setMeetingDraft(null);
+    if (next !== 'calendar') setOpenDay(undefined);
     if (next === tab) return;
     history.pushState({ kavanuTab: next }, '');
     showTab(next);
@@ -235,9 +238,16 @@ export function App() {
       <main id="main" tabIndex={-1} className="main">
         <ViewBoundary key={tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
-        {tab === 'calendar' && <CalendarView onAddTrack={() => goTab('tracks')} />}
+        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => goTab('tracks')} />}
         {tab === 'tracks' && <TracksView />}
-        {tab === 'progress' && <ProgressView />}
+        {tab === 'progress' && (
+          <ProgressView
+            onOpenDay={(date) => {
+              setOpenDay(date);
+              goTab('calendar');
+            }}
+          />
+        )}
         {tab === 'groups' && (
           <GroupsView
             join={join}

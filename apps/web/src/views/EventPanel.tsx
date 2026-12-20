@@ -1,5 +1,6 @@
 import {
   addDays,
+  googleCalendarUrl,
   recurrenceOf,
   resolveLink,
   toLocalDate,
@@ -222,6 +223,13 @@ export function EventPanel({
         >
           {t.addToMyCalendar}
         </button>
+        {/* In a browser the calendar file is the only way into the device's calendar, so Google Calendar is offered too. A link carries one event, so several times get one link each. */}
+        {!isNative &&
+          specs.map((spec) => (
+            <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
+              {specs.length === 1 ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
+            </a>
+          ))}
         <button type="button" className="btn" onClick={onClose}>
           {closeLabel ?? t.cancel}
         </button>

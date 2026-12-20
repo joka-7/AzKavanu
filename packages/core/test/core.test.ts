@@ -7,6 +7,7 @@ import {
   eventsIcs,
   deviceCalendarEvent,
   firstOccurrence,
+  googleCalendarUrl,
   parashaRef,
   type Recurrence,
   repeatFromRecurrence,
@@ -756,6 +757,16 @@ describe('calendar events with recurrence', () => {
     expect(eventIcs(spec({ freq: 'none', end: { type: 'never' } }, ), 0)).not.toContain('RRULE');
     expect(eventIcs(spec({ freq: 'none', end: { type: 'never' } }, ), 0)).toContain('PT15M');
     expect(eventIcs({ ...spec({ freq: 'none', end: { type: 'never' } }), alarmMinutes: null }, 0)).not.toContain('VALARM');
+  });
+
+  it('builds a Google Calendar link carrying the details and the recurrence', () => {
+    const u = new URL(googleCalendarUrl(spec({ freq: 'daily', end: { type: 'never' } })));
+    expect(u.origin + u.pathname).toBe('https://calendar.google.com/calendar/render');
+    expect(u.searchParams.get('action')).toBe('TEMPLATE');
+    expect(u.searchParams.get('text')).toBe('Daf Yomi, בכורות');
+    expect(u.searchParams.get('dates')).toBe('20261111T063000/20261111T071500');
+    expect(u.searchParams.get('recur')).toBe('RRULE:FREQ=DAILY');
+    expect(u.searchParams.get('details')).toContain('Bekhorot.54a');
   });
 
   it('gives an event without an end time a default length', () => {

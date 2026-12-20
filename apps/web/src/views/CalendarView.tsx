@@ -16,10 +16,8 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { downloadCalendarFile } from '../calendarFile';
 import { useLocale, useRepo, useServices } from '../context';
 import { intlFor, type Locale } from '../i18n';
-import { isNative } from '../platform/notifications';
 import { EventPanel } from './EventPanel';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -158,7 +156,7 @@ function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthMode
   }
 }
 
-export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
+export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => void; initialDate?: ISODate | undefined }) {
   const repo = useRepo();
   const { notifier } = useServices();
   const { locale, t } = useLocale();
@@ -193,10 +191,10 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
     setAnchor(next);
   };
   const today = toISODate(new Date());
-  const [selected, setSelected] = useState<ISODate>(today);
+  const [selected, setSelected] = useState<ISODate>(initialDate ?? today);
   const hebrew = repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === 'hebrew';
   /** Any date inside the month being shown. */
-  const [anchor, setAnchor] = useState<ISODate>(today);
+  const [anchor, setAnchor] = useState<ISODate>(initialDate ?? today);
 
   const tracks = repo.tracks();
   const trackById = useMemo(() => new Map(tracks.map((x) => [x.id, x])), [tracks]);
@@ -500,16 +498,6 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
                       {message && <span role="status">{message}</span>}
                       <div className="actions tight">
                         <button className="btn primary">{t.save}</button>
-                        {!isNative && track.reminders.length > 0 && (
-                          <button
-                            type="button"
-                            className="btn"
-                            title={t.calendarHint}
-                            onClick={() => downloadCalendarFile(repo, track, locale, t.appName)}
-                          >
-                            {t.addToCalendar}
-                          </button>
-                        )}
                         <button type="button" className="btn" onClick={() => setPanel(null)}>
                           {t.cancel}
                         </button>

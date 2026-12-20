@@ -39,6 +39,16 @@ describe('CalendarView', () => {
     expect(label).toMatch(/, 2 Kislev 5787, /);
   });
 
+  it('starts on the day it is given, not on today', async () => {
+    const services = await testServices();
+    await services.repo.setSetting('calendar', 'gregorian');
+    await services.repo.saveTrack(daf);
+
+    renderWith(services, <CalendarView onAddTrack={() => {}} initialDate="2026-11-03" />);
+
+    expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
+  });
+
   it('builds the month grid from rows: a header row of weekdays, then one row per week', async () => {
     await renderCalendar();
 

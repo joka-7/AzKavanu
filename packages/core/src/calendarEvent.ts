@@ -160,5 +160,20 @@ export function deviceCalendarEvent(spec: EventSpec): DeviceCalendarEvent {
   return { title: spec.title, ...(description ? { description } : {}), begin: start, end, ...(rrule ? { rrule } : {}) };
 }
 
+/** Opens Google Calendar's "new event" page already filled in, recurrence included. */
+export function googleCalendarUrl(spec: EventSpec): string {
+  const { start, end } = span(spec);
+  const rrule = rruleOf(spec.repeat);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: spec.title,
+    dates: `${localStamp(start)}/${localStamp(end)}`,
+  });
+  const details = descriptionOf(spec);
+  if (details) params.set('details', details);
+  if (rrule) params.set('recur', `RRULE:${rrule}`);
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
 /** Number of days between two dates; handy for "ends after N weeks" style defaults. */
 export const daysBetween = diffDays;
