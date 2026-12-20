@@ -19,6 +19,7 @@ import { useConfirm } from '../confirm';
 import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
+import { EventPanel } from './EventPanel';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
@@ -283,6 +284,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   const [error, setError] = useState<string | null>(null);
   const [mergeError, setMergeError] = useState<string | null>(null);
   /** The track just deleted, until the person deletes another or leaves this screen: one tap brings it back. */
+  const [calendarFor, setCalendarFor] = useState<StudyTrack | null>(null);
   const [undoable, setUndoable] = useState<{ id: string; title: string } | null>(null);
   const todayIso = toISODate(new Date());
   const duplicateCount = findDuplicateTracks(repo).reduce((n, set) => n + set.extras.length, 0);
@@ -895,6 +897,10 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                   {tr.sessionMinutes && <span className="chip">{t.minutesChip(tr.sessionMinutes)}</span>}
                   {tr.goal && <span className="chip">{t.goalCountdown(tr.goal.kind, diffDays(tr.goal.date, todayIso))}</span>}
                   {tr.notes && <span className="muted small">{tr.notes}</span>}
+                  <button type="button" className="btn" onClick={() => setCalendarFor(tr)}>
+                    <Icon name="calendar" />
+                    {t.addToCalendarBtn}
+                  </button>
                 </div>
                 <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(withJudaism(toDraft(tr)))}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -906,6 +912,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           })}
         </ul>
       )}
+      {calendarFor && <EventPanel repo={repo} track={calendarFor} date={todayIso} onClose={() => setCalendarFor(null)} />}
     </section>
   );
 }

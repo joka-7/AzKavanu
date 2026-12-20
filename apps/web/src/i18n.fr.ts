@@ -588,8 +588,6 @@ export const fr: Strings = {
   reminderSaved: (time) => `Rappel fixé à ${time}. Il se répète les jours d’étude de ce parcours.`,
   reminderExisting: (times) => `Rappels sur ce parcours : ${times}`,
   browserReminderNote: 'Dans un navigateur, les rappels n’apparaissent que lorsque l’application est ouverte. Pour être rappelé quand elle est fermée, ajoutez-les à votre calendrier.',
-  addToCalendar: 'Ajouter les rappels à mon calendrier',
-  calendarHint: 'Télécharge un fichier de calendrier avec les rappels des 60 prochains jours. Ouvrez-le pour les ajouter à Google Agenda, Apple Calendrier ou Outlook.',
   dayStudy: 'L’étude du jour',
   completedAt: (time) => `Terminé à ${time}`,
   activeTracks: (n) => `${n} actif(s)`,

@@ -110,6 +110,17 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
+  it('adds a saved track to the calendar from its row, with the same panel the day page uses', async () => {
+    const services = await testServices();
+    await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false });
+    renderWith(services, <TracksView />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }));
+
+    expect(screen.getByRole('dialog', { name: 'Add to calendar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open in my calendar app' })).toBeTruthy();
+  });
+
   it('saves the colour the person picks and the days left selected', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
