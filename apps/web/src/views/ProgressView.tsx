@@ -19,7 +19,11 @@ const dayLabel = (date: ISODate, locale: string, calendar: Calendar) => {
   return formatter(locale, calendar, { weekday: 'short', day: 'numeric', month: 'short' }).format(at(date));
 };
 
-const monthLabel = (date: ISODate, locale: string) => formatter(locale, 'hebrew', { month: 'long', year: 'numeric' }).format(at(date));
+const monthLabel = (date: ISODate, locale: string) =>
+  // In Hebrew the year is written in letters (תשפ״ז), not as the number 5787.
+  locale === 'he'
+    ? new HDate(at(date)).renderGematriya(true).split(' ').slice(1).join(' ')
+    : formatter(locale, 'hebrew', { month: 'long', year: 'numeric' }).format(at(date));
 
 interface CellProps {
   day: Day;

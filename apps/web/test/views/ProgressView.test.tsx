@@ -80,6 +80,20 @@ describe('ProgressView', () => {
     expect(onOpenDay).toHaveBeenCalledWith('2026-11-10');
   });
 
+  it('names each month of the Hebrew year with the year in letters, not as 5787', async () => {
+    const services = await testServices();
+    await services.repo.setSetting('locale', 'he');
+    await services.repo.setSetting('calendar', 'hebrew');
+    await services.repo.saveTrack(daf);
+
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+
+    const names = Array.from(document.querySelectorAll('.hm-month-name')).map((e) => e.textContent ?? '');
+    expect(names).toContain('כסלו תשפ״ז');
+    expect(names.some((n) => /\d/.test(n))).toBe(false);
+  });
+
   it('writes a missed day of the Hebrew calendar in letters, not as a number', async () => {
     const services = await testServices();
     await services.repo.setSetting('locale', 'he');
