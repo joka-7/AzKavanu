@@ -484,15 +484,15 @@ describe('GroupsView meetings', () => {
   const meeting = { name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90, where: 'Beit Midrash', note: 'Bring Bava Metzia' };
 
   it.each([
-    { name: 'one time for every day', extra: {} },
-    { name: 'a time of its own on Thursday', extra: { dayStarts: { 4: '09:00' } } },
-  ])('shows what a repeating meeting repeats on, with one calendar button for $name', async ({ extra }) => {
+    { name: 'one time for every day', extra: {}, links: 1 },
+    { name: 'a time of its own on Thursday', extra: { dayStarts: { 4: '09:00' } }, links: 2 },
+  ])('shows what a repeating meeting repeats on, and gives the calendar $links link(s) for $name', async ({ extra, links }) => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30', recurrence: { type: 'weekly', daysOfWeek: [2, 4] }, ...extra });
     await show(dana, undefined, 'meet');
 
     expect(screen.getByText('Tue, Thu')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Google Calendar/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /Open in Google Calendar/ })).toHaveLength(links);
   });
 
   it('shows a join button for a WhatsApp group link in the note, and lets the owner open WhatsApp with the invitation', async () => {

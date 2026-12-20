@@ -22,7 +22,7 @@ describe('EventPanel', () => {
     saved.files.length = 0;
   });
 
-  it('offers the device\'s own calendar as the one way to add the event', async () => {
+  it('offers the device\'s own calendar first, and Google Calendar beside it in a browser', async () => {
     const services = await testServices();
     const track = await services.repo.saveTrack({
       title: 'Daf Yomi',
@@ -35,7 +35,7 @@ describe('EventPanel', () => {
     renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" onClose={() => {}} />);
 
     expect(screen.getByRole('button', { name: 'Open in my calendar app' }).className).toContain('primary');
-    expect(screen.queryByRole('link', { name: /Google Calendar/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href')).toContain('calendar.google.com');
   });
 
   async function open() {

@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, meetingStart, nextMeetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
+import { GROUP_NOTE_MAX, MAX_MEETING_OPTIONS, RSVP_ANSWERS, googleCalendarUrl, meetingStart, nextMeetingStart, toISODate, type EventSpec, type GroupView, type Meeting, type MemberView, type MeetingDraft, type RsvpAnswer } from '@kavanu/core';
 import { useRef, useState } from 'react';
 import { addEventsToCalendar } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
@@ -7,6 +7,7 @@ import { KeyMissingNotice } from './KeyMissingNotice';
 import { PendingMembers } from './PendingMembers';
 import { describeError } from '../errors';
 import { NoCalendarAppError } from '../platform/deviceCalendar';
+import { isNative } from '../platform/notifications';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
@@ -489,6 +490,12 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
               <Icon name="calendar" />
               {t.meetingCalendar}
             </button>
+            {!isNative &&
+              specs.map((spec) => (
+                <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
+                  {specs.length === 1 ? t.meetingGoogleCalendar : `${t.meetingGoogleCalendar} · ${spec.start}`}
+                </a>
+              ))}
           </>
         )}
         {owner && (
