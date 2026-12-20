@@ -35,6 +35,7 @@ Implemented (architecture phases 1a and 1b):
 - Shared-progress groups sign every entry (a key per device, kept on that device), so a change another member makes to your entry is ignored; the owner can restore the group file from their device's copy
 - Reminders: optionally only on chosen weekdays; while the app is open, or as a downloadable calendar file that fires with the app closed on any phone or computer (the Android app schedules them itself)
 - Export everything as JSON and import it back (validated first, merged per record), from Settings
+- Import a learning path exported by StepByLearn (`{ format: 'stepbylearn-path', version: 1, path: { id, title, steps: [{ title, url?, duration? }] } }`, validated by `parsePathExport`): one session per step on the chosen weekdays, each with its step's link; importing the same path again updates its steps and keeps the schedule and progress (`importPath`, `packages/core/src/pathImport.ts`), from Settings
 - Duplicate tracks (the same study created on two devices before they synced) are detected, and one button merges them without losing done days, notes or links
 - Study groups on any track, in one of two modes. **Schedule only** (the default): the shared Drive file holds just the plan, members add it to their own calendar and keep their progress to themselves, and the link can be view-only for anyone or limited to listed Google accounts. **Shared progress**: members see each other's days and streaks, with invitations by email, an optional description and maximum size, and a seven-day view of each member's progress. In a group with a size limit the owner approves each new member, so made-up members cannot fill it; an owner can hand the group over to another member; when the owner changes their track, they can update the group's plan and each member chooses whether to apply it
 
@@ -432,6 +433,7 @@ AzKavanu/
 │       │   │   ├── KeyMissingNotice.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── NoteWithChat.tsx
+│       │   │   ├── PathImport.tsx
 │       │   │   ├── PendingMembers.tsx
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
@@ -479,6 +481,7 @@ AzKavanu/
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
+│       │   │   ├── PathImport.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
@@ -555,6 +558,7 @@ AzKavanu/
 │       │   ├── meetingLink.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
+│       │   ├── pathImport.ts
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
@@ -573,6 +577,7 @@ AzKavanu/
 │       │   ├── meeting.test.ts
 │       │   ├── meetingLink.test.ts
 │       │   ├── meetings.test.ts
+│       │   ├── pathImport.test.ts
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── sealing.test.ts

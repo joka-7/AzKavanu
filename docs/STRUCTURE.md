@@ -375,6 +375,7 @@ AzKavanu/
 │       │   │   ├── KeyMissingNotice.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── NoteWithChat.tsx
+│       │   │   ├── PathImport.tsx
 │       │   │   ├── PendingMembers.tsx
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
@@ -422,6 +423,7 @@ AzKavanu/
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
+│       │   │   ├── PathImport.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
@@ -498,6 +500,7 @@ AzKavanu/
 │       │   ├── meetingLink.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
+│       │   ├── pathImport.ts
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
@@ -516,6 +519,7 @@ AzKavanu/
 │       │   ├── meeting.test.ts
 │       │   ├── meetingLink.test.ts
 │       │   ├── meetings.test.ts
+│       │   ├── pathImport.test.ts
 │       │   ├── progress.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── sealing.test.ts

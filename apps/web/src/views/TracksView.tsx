@@ -28,7 +28,7 @@ import { WhenFields } from './WhenFields';
 import { dayStartsToStore, int, recurrenceFromWhen, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
 
 const DEFAULT_COLOR = '#27408b';
-const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#6f4299', '#b83232', '#8c4d28'];
+export const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#6f4299', '#b83232', '#8c4d28'];
 
 /** The rule with its weekdays replaced; no days is stored as absent, not as an empty list. */
 function withDays({ days: _previous, ...rule }: ReminderRule, days: readonly number[]): ReminderRule {

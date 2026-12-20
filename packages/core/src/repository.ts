@@ -33,7 +33,7 @@ export class ImportError extends Error {}
 /** A stamp further ahead than this would outrank every later edit, so an import carrying one is refused. */
 const MAX_CLOCK_SKEW_MS = 86_400_000;
 /** The progress schema's limit on a day's link (`progressSchema.link`). */
-const MAX_LINK_LENGTH = 2000;
+export const MAX_LINK_LENGTH = 2000;
 
 export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string | undefined };
 
