@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { TrackInput } from '@kavanu/core';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProgressView } from '../../src/views/ProgressView';
 import { renderWith, testServices } from '../services';
@@ -18,7 +18,7 @@ describe('ProgressView', () => {
   });
 
   it('says there is nothing to show without a track', async () => {
-    renderWith(await testServices(), <ProgressView />);
+    renderWith(await testServices(), <ProgressView onOpenDay={() => {}} />);
     expect(screen.getByText('No study tracks yet.')).toBeTruthy();
   });
 
@@ -27,10 +27,10 @@ describe('ProgressView', () => {
     const track = await services.repo.saveTrack(daf);
     for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
 
     expect(screen.getByRole('button', { name: /Daf Yomi/ }).textContent).toMatch(/2-day streak.*1 missed/);
-    expect(screen.queryByRole('img', { name: /in the last year/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: /in the last year/ })).toBeNull();
   });
 
   it('opens a track to show its year and lets a missed day be marked done from the list', async () => {
@@ -38,15 +38,46 @@ describe('ProgressView', () => {
     const track = await services.repo.saveTrack(daf);
     for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
-    expect(screen.getByRole('img', { name: 'Daf Yomi: 3 days done, 1 missed, in the last year' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Daf Yomi: 3 days done, 1 missed, in the last year' })).toBeTruthy();
     expect(screen.getByText('1 day missed in the last two weeks')).toBeTruthy();
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark Daf Yomi as done (2026-11-10)' })));
 
     expect(screen.getByText(/^4-day streak/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark Daf Yomi as done (2026-11-10)' })).toBeNull();
+  });
+
+  async function openDaf(onOpenDay: (date: string) => void) {
+    const services = await testServices();
+    await services.repo.setSetting('calendar', 'gregorian');
+    const track = await services.repo.saveTrack(daf);
+    for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
+    renderWith(services, <ProgressView onOpenDay={onOpenDay} />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+  }
+
+  it('opens a missed day on the day page from the catch-up list', async () => {
+    const onOpenDay = vi.fn();
+    await openDaf(onOpenDay);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open this day (2026-11-10)' }));
+
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-10');
+  });
+
+  it('tells what a tapped square of the year was, and opens that day', async () => {
+    const onOpenDay = vi.fn();
+    await openDaf(onOpenDay);
+
+    fireEvent.click(within(screen.getByRole('group', { name: /in the last year/ })).getByRole('button', { name: 'Tue 10 Nov' }));
+
+    const info = screen.getByRole('status');
+    expect(info.textContent).toContain('Tue 10 Nov');
+    expect(info.textContent).toContain('Missed');
+    fireEvent.click(within(info).getByRole('button', { name: 'Open this day' }));
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-10');
   });
 
   it('writes a missed day of the Hebrew calendar in letters, not as a number', async () => {
@@ -56,7 +87,7 @@ describe('ProgressView', () => {
     const track = await services.repo.saveTrack(daf);
     for (const date of ['2026-11-12', '2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
 
     expect(screen.getByText('יום ג׳ ל׳ חשון')).toBeTruthy();
@@ -68,7 +99,7 @@ describe('ProgressView', () => {
     await services.repo.setDone(track.id, '2026-11-12', true);
     await services.repo.setDone(track.id, '2026-11-01', true);
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
     expect(screen.getAllByRole('button', { name: /^Mark Daf Yomi as done for the week of/ })).toHaveLength(2);
     for (let weeks = 2; weeks > 0; weeks--) {
@@ -85,7 +116,7 @@ describe('ProgressView', () => {
     await services.repo.saveTrack(daf);
     await services.repo.setSetting('calendar', 'hebrew');
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
 
     expect(screen.getByRole('button', { name: 'Hebrew', pressed: true })).toBeTruthy();
@@ -96,7 +127,7 @@ describe('ProgressView', () => {
     const services = await testServices();
     await services.repo.saveTrack(daf);
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
 
     expect(screen.getByText('Nothing missed in the last two weeks.')).toBeTruthy();
@@ -107,7 +138,7 @@ describe('ProgressView', () => {
     const services = await testServices();
     await services.repo.saveTrack({ ...daf, goal: { date: '2026-11-20', kind: 'exam' } });
 
-    renderWith(services, <ProgressView />);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
     expect(screen.getByText('Exam in 8 days')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));

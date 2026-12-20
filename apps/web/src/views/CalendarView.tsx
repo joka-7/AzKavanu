@@ -156,7 +156,7 @@ function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthMode
   }
 }
 
-export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
+export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => void; initialDate?: ISODate | undefined }) {
   const repo = useRepo();
   const { notifier } = useServices();
   const { locale, t } = useLocale();
@@ -191,10 +191,10 @@ export function CalendarView({ onAddTrack }: { onAddTrack: () => void }) {
     setAnchor(next);
   };
   const today = toISODate(new Date());
-  const [selected, setSelected] = useState<ISODate>(today);
+  const [selected, setSelected] = useState<ISODate>(initialDate ?? today);
   const hebrew = repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === 'hebrew';
   /** Any date inside the month being shown. */
-  const [anchor, setAnchor] = useState<ISODate>(today);
+  const [anchor, setAnchor] = useState<ISODate>(initialDate ?? today);
 
   const tracks = repo.tracks();
   const trackById = useMemo(() => new Map(tracks.map((x) => [x.id, x])), [tracks]);

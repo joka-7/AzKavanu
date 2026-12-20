@@ -361,7 +361,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .missed-week { margin-top: 6px; }
 .missed-week summary { cursor: pointer; padding: 6px 0; }
 .missed-week .access-list { margin-bottom: 8px; }
-.hm { width: 14px; height: 14px; border-radius: 4px; background: var(--surface-2); }
+.hm { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 4px; background: var(--surface-2); cursor: pointer; }
 .hm-done { background: var(--track, var(--accent)); }
 .hm-missed { background: transparent; border: 1px solid var(--danger); }
 .hm-due { background: transparent; border: 1px solid var(--track, var(--accent)); }
@@ -574,3 +574,7 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .sheet-body > .session-panel, .sheet-body > .invite-panel { margin: 0; padding: 0; border: 0; background: transparent; }
 @keyframes sheet-rise { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+.hm[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+.day-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
+.day-info .btn { margin-inline-start: auto; }

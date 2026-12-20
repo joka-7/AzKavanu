@@ -21,12 +21,24 @@ const dayLabel = (date: ISODate, locale: string, calendar: Calendar) => {
 
 const monthLabel = (date: ISODate, locale: string) => formatter(locale, 'hebrew', { month: 'long', year: 'numeric' }).format(at(date));
 
-function Cell({ day, calendar, locale, style }: { day: Day; calendar: Calendar; locale: string; style?: { gridRow: number } | undefined }) {
-  return <span className={`hm hm-${day.state}`} title={dayLabel(day.date, locale, calendar)} style={style} />;
+interface CellProps {
+  day: Day;
+  calendar: Calendar;
+  locale: string;
+  style?: { gridRow: number } | undefined;
+  /** Without it the cell is only a picture, as in the strip of recent days inside another button. */
+  onPick?: ((date: ISODate) => void) | undefined;
+  picked?: boolean;
+}
+
+function Cell({ day, calendar, locale, style, picked, onPick }: CellProps) {
+  const label = dayLabel(day.date, locale, calendar);
+  if (!onPick) return <span className={`hm hm-${day.state}`} title={label} style={style} />;
+  return <button type="button" className={`hm hm-${day.state}`} title={label} aria-label={label} aria-pressed={picked ?? false} style={style} onClick={() => onPick(day.date)} />;
 }
 
 /** A year of days, one cell each. It opens scrolled to today, which is at the end. */
-function Heatmap({ days, calendar, locale, label }: { days: readonly Day[]; calendar: Calendar; locale: string; label: string }) {
+function Heatmap({ days, calendar, locale, label, picked, onPick }: { days: readonly Day[]; calendar: Calendar; locale: string; label: string; picked: ISODate | null; onPick: (date: ISODate) => void }) {
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (grid.current) grid.current.scrollLeft = grid.current.scrollWidth;
@@ -34,14 +46,14 @@ function Heatmap({ days, calendar, locale, label }: { days: readonly Day[]; cale
   // The grid fills a column at a time, so a run's first day is pushed down to its weekday's row.
   const weekdayRow = (date: ISODate) => ({ gridRow: at(date).getDay() + 1 });
   return (
-    <div ref={grid} className="heatmap" role="img" aria-label={label}>
+    <div ref={grid} className="heatmap" role="group" aria-label={label}>
       {calendar === 'hebrew' ? (
         groupByHebrewMonth(days).map((block) => (
           <div key={block.first} className="hm-month">
             <span className="hm-month-name">{monthLabel(block.first, locale)}</span>
             <div className="hm-grid">
               {block.days.map((d, i) => (
-                <Cell key={d.date} day={d} calendar={calendar} locale={locale} style={i === 0 ? weekdayRow(d.date) : undefined} />
+                <Cell key={d.date} day={d} calendar={calendar} locale={locale} style={i === 0 ? weekdayRow(d.date) : undefined} picked={picked === d.date} onPick={onPick} />
               ))}
             </div>
           </div>
@@ -49,7 +61,7 @@ function Heatmap({ days, calendar, locale, label }: { days: readonly Day[]; cale
       ) : (
         <div className="hm-grid">
           {days.map((d, i) => (
-            <Cell key={d.date} day={d} calendar={calendar} locale={locale} style={i === 0 ? weekdayRow(d.date) : undefined} />
+            <Cell key={d.date} day={d} calendar={calendar} locale={locale} style={i === 0 ? weekdayRow(d.date) : undefined} picked={picked === d.date} onPick={onPick} />
           ))}
         </div>
       )}
@@ -62,8 +74,30 @@ function useProgress(track: StudyTrack, today: ISODate): TrackProgress {
   return trackProgress(track.schedule, repo.doneDates(track.id), today, { hasSession: (date) => repo.session(track, date) !== null });
 }
 
+/** What a track studies on a day, in the interface language; empty when it studies nothing then. */
+function unitOf(session: { label: string; labelHe?: string | undefined } | null, locale: string): string {
+  return session ? ((locale === 'he' && session.labelHe) || session.label) : '';
+}
+
+/** What the tapped square of the year was: the day, whether it was done, what it held, and a way into that day. */
+function DayInfo({ track, day, calendar, onOpenDay }: { track: StudyTrack; day: Day; calendar: Calendar; onOpenDay: (date: ISODate) => void }) {
+  const repo = useRepo();
+  const { locale, t } = useLocale();
+  const state = { done: t.dayDone, missed: t.dayMissed, due: t.dayDue, off: t.dayOff }[day.state];
+  const unit = unitOf(repo.session(track, day.date), locale);
+  return (
+    <div className="day-info" role="status">
+      <strong>{dayLabel(day.date, locale, calendar)}</strong>
+      <span className="muted small">{unit ? `${state} · ${unit}` : state}</span>
+      <button className="btn" onClick={() => onOpenDay(day.date)}>
+        {t.openDay}
+      </button>
+    </div>
+  );
+}
+
 /** The days a track missed, a week at a time, so a long gap is a few lines rather than a long list. */
-function CatchUp({ track, missed, calendar }: { track: StudyTrack; missed: readonly ISODate[]; calendar: Calendar }) {
+function CatchUp({ track, missed, calendar, onOpenDay }: { track: StudyTrack; missed: readonly ISODate[]; calendar: Calendar; onOpenDay: (date: ISODate) => void }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
   const weeks = groupByWeek(missed);
@@ -88,10 +122,18 @@ function CatchUp({ track, missed, calendar }: { track: StudyTrack; missed: reado
               <ul className="access-list">
                 {week.dates.map((date) => (
                   <li key={date}>
-                    <span>{dayLabel(date, locale, calendar)}</span>
-                    <button className="btn" aria-label={`${t.markDone(track.title)} (${date})`} onClick={() => void repo.setDone(track.id, date, true)}>
-                      {t.markDoneBtn}
-                    </button>
+                    <span>
+                      {dayLabel(date, locale, calendar)}
+                      <span className="muted small"> · {unitOf(repo.session(track, date), locale)}</span>
+                    </span>
+                    <span className="actions tight">
+                      <button className="btn" aria-label={`${t.openDay} (${date})`} onClick={() => onOpenDay(date)}>
+                        {t.openDay}
+                      </button>
+                      <button className="btn" aria-label={`${t.markDone(track.title)} (${date})`} onClick={() => void repo.setDone(track.id, date, true)}>
+                        {t.markDoneBtn}
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -115,11 +157,13 @@ function Goal({ track, today }: { track: StudyTrack; today: ISODate }) {
   return <span className="muted small">{t.goalCountdown(track.goal.kind, diffDays(track.goal.date, today))}</span>;
 }
 
-function TrackDetail({ track, today, calendar }: { track: StudyTrack; today: ISODate; calendar: Calendar }) {
+function TrackDetail({ track, today, calendar, onOpenDay }: { track: StudyTrack; today: ISODate; calendar: Calendar; onOpenDay: (date: ISODate) => void }) {
   const { locale, t } = useLocale();
   const progress = useProgress(track, today);
   const doneDays = progress.days.filter((d) => d.state === 'done').length;
   const missedDays = progress.days.filter((d) => d.state === 'missed').length;
+  const [picked, setPicked] = useState<ISODate | null>(null);
+  const pickedDay = progress.days.find((d) => d.date === picked);
 
   return (
     <section className="card progress-card" style={{ '--track': track.color }}>
@@ -128,9 +172,10 @@ function TrackDetail({ track, today, calendar }: { track: StudyTrack; today: ISO
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </p>
       <Goal track={track} today={today} />
-      <Heatmap key={calendar} days={progress.days} calendar={calendar} locale={locale} label={t.heatmapLabel(track.title, doneDays, missedDays)} />
+      <Heatmap key={calendar} days={progress.days} calendar={calendar} locale={locale} label={t.heatmapLabel(track.title, doneDays, missedDays)} picked={picked} onPick={setPicked} />
       <p className="muted small">{t.heatmapLegend}</p>
-      <CatchUp track={track} missed={progress.missed} calendar={calendar} />
+      {pickedDay && <DayInfo track={track} day={pickedDay} calendar={calendar} onOpenDay={onOpenDay} />}
+      <CatchUp track={track} missed={progress.missed} calendar={calendar} onOpenDay={onOpenDay} />
     </section>
   );
 }
@@ -175,7 +220,7 @@ function Summary({ tracks, today }: { tracks: readonly StudyTrack[]; today: ISOD
 }
 
 /** Every active track at a glance; opening one shows its year, and the days it missed week by week. */
-export function ProgressView() {
+export function ProgressView({ onOpenDay }: { onOpenDay: (date: ISODate) => void }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -210,7 +255,7 @@ export function ProgressView() {
           <button className="btn" onClick={() => setOpenId(null)}>
             {t.progressAllTracks}
           </button>
-          <TrackDetail track={open} today={today} calendar={calendar} />
+          <TrackDetail track={open} today={today} calendar={calendar} onOpenDay={onOpenDay} />
         </>
       ) : (
         tracks.map((track) => <TrackRow key={track.id} track={track} today={today} onOpen={() => setOpenId(track.id)} />)
