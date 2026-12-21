@@ -175,6 +175,7 @@ describe('group options', () => {
     const me = dana.groups.groups()[0]!.members[0]!;
     expect(me.lastDays.at(-1)).toEqual({ date: TODAY, done: true });
     expect(me.lastDays.at(-2)!.done).toBeNull();
+    expect(me.streak).toBe(1);
   });
 });
 

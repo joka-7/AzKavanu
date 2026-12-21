@@ -86,6 +86,8 @@ export const fr: Strings = {
   markDone: (title) => `Marquer ${title} comme fait`,
   doneFromApp: (title, date) => `Marqué comme fait : ${title} (${date})`,
   doneFromAppUnknown: 'Ce parcours d’étude n’est pas dans cette application.',
+  saveFailed: 'Votre dernière modification n’a pas pu être enregistrée sur cet appareil. Vérifiez l’espace libre et réessayez.',
+  confirmDoneFromApp: (title, date) => `Un lien demande de marquer ${title} comme fait le ${date}. Le marquer ?`,
   dismiss: 'Fermer',
   sheetClose: 'Fermer',
   loading: 'Chargement…',

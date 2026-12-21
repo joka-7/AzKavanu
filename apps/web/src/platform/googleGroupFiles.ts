@@ -1,4 +1,5 @@
 import { z, type GroupFilePort, type GroupRole } from '@kavanu/core';
+import { readBoundedJson } from './boundedJson';
 import { API, DriveHttpError, UPLOAD, defaultDeps, driveFetch, multipartBody, readDrive, type DriveFetchDeps } from './googleDrive';
 
 /** A Google account the group file is shared with by name. */
@@ -74,7 +75,7 @@ export class GoogleGroupFiles implements GroupFilePort {
   }
 
   async download(id: string): Promise<unknown> {
-    return (await this.call(`${API}/files/${encodeURIComponent(id)}?alt=media`)).json();
+    return readBoundedJson(await this.call(`${API}/files/${encodeURIComponent(id)}?alt=media`));
   }
 
   async update(id: string, content: unknown): Promise<{ version: string }> {

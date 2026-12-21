@@ -1,6 +1,7 @@
 import { importPath, parsePathExport, toISODate, updatablePathTrack, type PathExport } from '@kavanu/core';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo } from '../context';
+import { readJsonFile } from '../readJsonFile';
 import { intlFor } from '../i18n';
 import { COLORS } from './TracksView';
 
@@ -24,7 +25,7 @@ export function PathImport() {
     e.currentTarget.value = ''; // Choosing the same file again must fire another change.
     if (!chosen) return;
     try {
-      setFile(parsePathExport(JSON.parse(await chosen.text())));
+      setFile(parsePathExport(await readJsonFile(chosen)));
       setNote(null);
     } catch (err) {
       console.warn('Path import failed', err);

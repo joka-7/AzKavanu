@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-release
@@ -27,14 +27,14 @@ env:
   VERSION_NAME: 1.0.${{ github.run_number }}
 
 jobs:
-  apk:
+  # Runs npm and Gradle, which execute third-party code: no signing key and no write token here.
+  build:
     # A manual run from another branch would sign unreviewed code with the permanent key.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The write token is only for publishing; keep it out of .git/config while npm and Gradle run.
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -66,6 +66,24 @@ jobs:
         working-directory: apps/web/android
         run: ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION_NAME
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          retention-days: 1
+          path: apps/web/android/app/build/outputs/apk/release/app-release-unsigned.apk
+
+  # Holds the signing key and the write token, and runs no project code: it only signs the file the build produced.
+  sign-and-publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+          path: unsigned
+
       - name: Sign the APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -85,7 +103,7 @@ jobs:
           echo "::notice::Signing key $(keytool -list -v -keystore release.jks -storepass:env KEY_PASSWORD -alias "$KEY_ALIAS" | grep -o 'SHA1:.*')"
           # Newest stable build-tools (skip rc/preview directories).
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -E '/[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
-          "$BT/zipalign" -f -p 4 apps/web/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/zipalign" -f -p 4 unsigned/app-release-unsigned.apk aligned.apk
           "$BT/apksigner" sign --ks release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD \
             --out "$APP_NAME.apk" aligned.apk
           "$BT/apksigner" verify "$APP_NAME.apk"
@@ -103,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # A re-run keeps the run number, so the release may already exist.
-          # No local credentials (persist-credentials: false), so name the repository.
+          # There is no checkout here, so name the repository.
           export GH_REPO="$GITHUB_REPOSITORY"
           if gh release view "android-$VERSION_NAME" > /dev/null 2>&1; then
             gh release upload "android-$VERSION_NAME" "$APP_NAME.apk" --clobber
