@@ -13,7 +13,21 @@ import '@fontsource-variable/noto-serif-hebrew/wght.css';
 import './styles.css';
 
 // The native shell serves bundled files itself; a service worker there would only add stale-cache risk.
-if (!isNative) registerSW({ immediate: true });
+// An installed app resumed from the recent-apps list does not navigate, so the browser never looks for a
+// new version on its own: ask when it comes back into view, and hourly while it stays open.
+if (!isNative) {
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_url, registration) {
+      if (!registration) return;
+      const check = () => void registration.update().catch(() => undefined); // Offline is the usual reason it fails.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
+      setInterval(check, 60 * 60_000);
+    },
+  });
+}
 
 const container = document.getElementById('root');
 if (!container) throw new Error('index.html has no #root element');

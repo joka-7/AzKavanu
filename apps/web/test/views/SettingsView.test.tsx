@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { formatHlc } from '@kavanu/core';
+import { MemoryStore, Repository, formatHlc } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceLocale } from '../../src/deviceLanguage';
 import { SettingsView } from '../../src/views/SettingsView';
@@ -60,6 +60,22 @@ describe('SettingsView', () => {
 
     expect(screen.getByRole('heading', { name: 'About Az Kavanu' })).toBeTruthy();
     expect(screen.getByText(/there is no server of ours that can read it/)).toBeTruthy();
+  });
+
+  it('tells the person when data on this device could not be read, and says nothing otherwise', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const clean = await testServices();
+    const { unmount } = renderWith(clean, <SettingsView onOpenTour={() => undefined} />);
+    expect(screen.queryByText(/could not be read, so it was left untouched/)).toBeNull();
+    unmount();
+
+    const store = new MemoryStore();
+    await store.set('doc:settings', { schemaVersion: 99, records: {} });
+    const repo = new Repository(store, 'test_device');
+    await repo.load();
+    renderWith(await testServices({ repo }), <SettingsView onOpenTour={() => undefined} />);
+
+    expect(screen.getByRole('alert').textContent).toContain('could not be read, so it was left untouched');
   });
 
   it('offers the tour of the app', async () => {
