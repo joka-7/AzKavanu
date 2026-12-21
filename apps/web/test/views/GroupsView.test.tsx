@@ -374,7 +374,7 @@ describe('GroupsView', () => {
     await dana.groups.sync();
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note and WhatsApp link' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
     await settle();
@@ -384,7 +384,7 @@ describe('GroupsView', () => {
     await eli.groups.sync();
     await show(eli);
     expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit group note' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit note and WhatsApp link' })).toBeNull();
   });
 
   it('shows a join button when the group note holds a WhatsApp group link', async () => {
@@ -401,7 +401,7 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note and WhatsApp link' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://chat.whatsapp.com/ABCdef123456789012' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
@@ -420,7 +420,7 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit group note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit note and WhatsApp link' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://example.com/join' } });
 
     expect(screen.getByRole('alert').textContent).toContain('not a WhatsApp group invite link');
