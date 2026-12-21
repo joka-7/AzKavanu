@@ -110,15 +110,14 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
-  it('adds a saved track to the calendar from its row, with the same panel the day page uses', async () => {
+  it('offers a reminder or a calendar event from the row of a saved track, as the day page does', async () => {
     const services = await testServices();
     await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false });
     renderWith(services, <TracksView />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reminder or calendar' }));
 
-    expect(screen.getByRole('dialog', { name: 'Add to calendar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open in my calendar app' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Reminder or calendar' })).toBeTruthy();
   });
 
   it('names what each Remove button removes, for a reminder and for an extra link', async () => {

@@ -36,6 +36,7 @@ describe('EventPanel', () => {
 
     expect(screen.getByRole('button', { name: 'Open in my calendar app' }).className).toContain('primary');
     expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href')).toContain('calendar.google.com');
+    expect(screen.getByText(/Google Calendar uses its own default alert/)).toBeTruthy();
   });
 
   async function open() {

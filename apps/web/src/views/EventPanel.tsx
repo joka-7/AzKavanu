@@ -214,6 +214,7 @@ export function EventPanel({
       )}
 
       {message && <span role="status">{message}</span>}
+      {!isNative && <span className="muted small">{t.googleAlertNote}</span>}
       <div className="actions tight">
         <button
           type="button"
