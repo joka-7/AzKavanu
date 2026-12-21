@@ -8,6 +8,9 @@ const MS_WIDTH = 15;
 const COUNTER_WIDTH = 5;
 const MAX_COUNTER = 10 ** COUNTER_WIDTH - 1;
 
+/** A stamp further ahead than this would outrank every later edit on this device, so a document carrying one is refused. */
+export const MAX_CLOCK_SKEW_MS = 86_400_000;
+
 export function formatHlc(ms: number, counter: number, deviceId: string): Hlc {
   return `${String(ms).padStart(MS_WIDTH, '0')}-${String(counter).padStart(COUNTER_WIDTH, '0')}-${deviceId}`;
 }

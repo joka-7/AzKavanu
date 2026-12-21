@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { mergeDocs } from './crdt';
+import { hasFutureStamp, mergeDocs } from './crdt';
 import { SchemaTooNewError, docKind, parseDoc } from './model';
 import type { DrivePort, LocalStorePort, RemoteFile } from './ports';
 import type { Repository } from './repository';
@@ -31,6 +31,7 @@ export class SyncEngine {
     private readonly repo: Repository,
     private readonly drive: DrivePort,
     private readonly store: LocalStorePort,
+    private readonly now: () => number = Date.now,
   ) {}
 
   sync(): Promise<SyncReport> {
@@ -42,6 +43,8 @@ export class SyncEngine {
 
   private async run(): Promise<SyncReport> {
     const report: SyncReport = { pulled: [], pushed: [], errors: [] };
+    // Another instance of the app on this device may have saved since this one last looked.
+    await this.repo.refresh();
     // Damaged state only costs a re-listing of Drive, so it is dropped instead of trusted.
     const saved = syncStateSchema.safeParse(await this.store.get(STATE_KEY));
     const state: Record<string, DocSyncState> = saved.success ? saved.data : {};
@@ -56,7 +59,7 @@ export class SyncEngine {
     // Two devices creating the same document at once leaves duplicates; pick a deterministic primary.
     for (const list of remoteByName.values()) list.sort((a, b) => (a.id < b.id ? -1 : 1));
 
-    const names = new Set([...this.repo.docNames(), ...remoteByName.keys()]);
+    const names = new Set([...this.repo.docNames(), ...this.repo.unreadableDocs().map(([name]) => name), ...remoteByName.keys()]);
     for (const name of names) {
       try {
         await this.syncDoc(name, remoteByName.get(name) ?? [], state, report);
@@ -79,6 +82,9 @@ export class SyncEngine {
     state: Record<string, DocSyncState>,
     report: SyncReport,
   ): Promise<void> {
+    // A local document that could not be read is not this device's to replace, and its Drive copy is not to be replaced by an empty one.
+    const unreadable = this.repo.unreadable(name);
+    if (unreadable) throw unreadable;
     const primary = remotes[0];
     const known = state[name];
     const unchanged =
@@ -92,6 +98,7 @@ export class SyncEngine {
       for (const file of remotes) {
         // A document that fails validation aborts here, before anything is overwritten.
         const remote = parseDoc(name, await this.drive.download(file.id));
+        if (hasFutureStamp(remote, this.now())) throw new Error(`The copy of ${name} on Drive has a timestamp in the future`);
         const result = mergeDocs(local, remote);
         local = result.merged;
         localChanged ||= result.localChanged;

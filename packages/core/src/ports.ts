@@ -21,4 +21,10 @@ export interface LocalStorePort {
   set(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<void>;
   keys(): Promise<string[]>;
+  /**
+   * Replaces a value from the one that is stored now, as one step no other writer can come between:
+   * two instances of the app share one store, and a blind `set` from a stale copy would erase what the
+   * other saved. `change` must be synchronous; if it throws, nothing is written and the error is passed on.
+   */
+  update(key: string, change: (current: unknown) => unknown): Promise<void>;
 }
