@@ -810,7 +810,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </p>
         )}
         {owner && noteDraft === null && (
-          <button className="session-link" onClick={() => setNoteDraft(group.description ?? '')}>
+          <button className="btn" onClick={() => setNoteDraft(group.description ?? '')}>
+            <Icon name="edit" />
             {t.editGroupNote}
           </button>
         )}
@@ -1236,6 +1237,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
               setInviteOpen(false);
             }}
           >
+            <Icon name="leave" />
             {t.groupMore}
           </button>
         ) : (

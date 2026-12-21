@@ -464,7 +464,7 @@ export const fr: Strings = {
   linkSms: 'SMS',
   groupAccessLink: 'Ouvert à toute personne disposant du lien',
   groupAccessAdded: 'Seules les personnes ajoutées par le propriétaire peuvent l’ouvrir',
-  editGroupNote: 'Modifier la note du groupe',
+  editGroupNote: 'Modifier la note et le lien WhatsApp',
   saveNote: 'Enregistrer la note',
   noteSaved: 'La note est enregistrée. Les membres la verront à leur prochaine synchronisation.',
   groupSettings: 'Réglages du groupe',
