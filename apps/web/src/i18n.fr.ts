@@ -57,6 +57,7 @@ export const fr: Strings = {
   weekPeriod: (days) => `${days} jours`,
   skipToContent: 'Aller au contenu principal',
   textSize: 'Taille du texte',
+  textSmall: 'Petite',
   textNormal: 'Normale',
   textLarge: 'Grande',
   textLarger: 'Plus grande',

@@ -44,6 +44,15 @@ describe('SettingsView', () => {
     expect(deviceLocale(services.repo)).toBe(locale);
   });
 
+  it('lets the person make all text smaller, and remembers the choice', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Small' })));
+
+    expect(services.repo.setting('textSize', 'normal')).toBe('small');
+  });
+
   it('lets the person make all text larger, and remembers the choice', async () => {
     const services = await testServices();
     renderWith(services, <SettingsView onOpenTour={() => undefined} />);
