@@ -50,7 +50,8 @@ export const SIGNED_GROUP_SCHEMA_VERSION = 3;
 export const SCHEDULE_GROUP_SCHEMA_VERSION = 2;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const hlc = z.string().min(23);
+/** The stamp format of `hlc.ts`: a 15-digit time, a 5-digit counter and the device. Anything else would outrank every real stamp. */
+const hlc = z.string().regex(/^\d{15}-\d{5}-.+$/);
 /** An ECDSA P-256 public key in uncompressed form (65 bytes) and a raw r||s signature (64 bytes), base64url without padding. */
 const publicKey = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);

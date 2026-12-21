@@ -7,7 +7,7 @@
 The layering is sound: a platform-free `core`, adapters behind ports, an in-memory double for every port. The weak point is the storage layer, which assumes one running copy of the app per device. Two copies (installed PWA plus a browser tab) overwrite each other's stored documents.
 
 **Issues**
-- `packages/core/src/repository.ts:376-383` (`put`), `:316` (`applyMerged`), `packages/core/src/sync.ts:84` — each instance writes whole documents from its own in-memory copy, and `meta:sync`/`meta:dirty` are shared as if one instance owned them. A stale instance deletes records another instance stored, locally and on Drive. Reproduced with the real `SyncEngine` (language, tracks).
+- **Fixed.** `packages/core/src/repository.ts` (`put`, `applyMerged`, `setDirty`) and `packages/core/src/sync.ts` — each instance wrote whole documents from its own in-memory copy, so a stale instance deleted records another instance stored, locally and on Drive (reproduced with the real `SyncEngine`). Writes now merge with the stored document in one store transaction, sync refreshes first, and instances tell each other when they save.
 - `packages/core/src/groups.ts` (1522 lines) — one class holds create, join, sync, signing, handover and meetings.
 
 **Recommendations**
@@ -37,7 +37,7 @@ No secrets, a strict CSP on the web host, Drive content validated before merge, 
 - `apps/web/android/app/src/main/AndroidManifest.xml:5` — `allowBackup="true"`; the group signing and sealing keys sit in the WebView's IndexedDB, which Auto Backup and device transfer include. Not confirmed on a device.
 - `packages/core/src/groups.ts:646-659` — removing a member does not revoke their access to the group file.
 - `.github/workflows/android.yml:17-18,47,67,69-92` — the release signing key is used in the same job that runs `npm ci` and Gradle.
-- `packages/core/src/model.ts:53`, `packages/core/src/hlc.ts:11-12,43-57` — HLC stamps from Drive are only length-checked: a non-numeric or far-future stamp pins a record or the clock for good (reproduced).
+- **Fixed.** HLC stamps from Drive were only length-checked, so a non-numeric or far-future stamp pinned a record or the clock for good (reproduced). They are now format-checked on every document, and sync refuses a Drive document more than a day ahead.
 - `packages/core/src/groups.ts:1183,975` — a join link without `&key=` pins whatever owner key the file holds.
 - `apps/web/src/App.tsx:118-123` — a `#done=` link marks a session done without asking.
 - `apps/web/index.html:3-10` — no CSP in the Android build.
@@ -62,9 +62,9 @@ The script found no loop or memory problems, and the schedule engine counted cor
 | Where | Problem | Status |
 |---|---|---|
 | `packages/core/src/dedupe.ts:76` | "Merge duplicates" dropped a group's `ownerKey`, locking the owner out of their signed group | **Fixed** in 04270e4, with a test |
-| `packages/core/src/repository.ts:69-70,376-382` and `packages/core/src/sync.ts:84-115` | A local document that fails to load is later overwritten locally and on Drive, breaking the "never overwrite an unreadable document" rule | Open |
-| `apps/web/src/services.ts:332-339` | Losing the device id (stored in `localStorage`, apart from the data in IndexedDB) reverts the language to the English first-run seed | Open |
-| `apps/web/src/main.tsx:16` | An installed PWA never checks for a new service worker while it stays alive | Open |
+| `packages/core/src/repository.ts:69-70,376-382` and `packages/core/src/sync.ts:84-115` | A local document that fails to load is later overwritten locally and on Drive, breaking the "never overwrite an unreadable document" rule | **Fixed** |
+| `apps/web/src/services.ts:332-339` | Losing the device id (stored in `localStorage`, apart from the data in IndexedDB) reverts the language to the English first-run seed | **Fixed** (the id is also kept with the data) |
+| `apps/web/src/main.tsx:16` | An installed PWA never checks for a new service worker while it stays alive | **Fixed** |
 | `apps/web/src/services.ts:377-385` | A new device pins its language before the first sync, ignoring the account's | Open |
 | `packages/core/src/groups.ts:322-327` | The group streak is always 0 for flexible tracks | Open |
 | `packages/core/src/dedupe.ts:54` | Merging duplicates treats a weekday-limited reminder as identical to an every-day one | Open |

@@ -3,7 +3,7 @@ import { GroupManager, MemoryDrive, MemoryGroupFiles, MemoryStore, Repository, W
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AuthRequiredError, type AccessTokenSource } from '../src/platform/googleAuth';
 import { GoogleGroupFiles } from '../src/platform/googleGroupFiles';
-import { SyncController, keepEarlierLanguage } from '../src/services';
+import { SyncController, keepEarlierLanguage, resolveDeviceId } from '../src/services';
 
 /** A sign-in that records each interactive request and answers from a script. */
 class FakeAuth implements AccessTokenSource {
@@ -276,5 +276,44 @@ describe('keepEarlierLanguage', () => {
     await keepEarlierLanguage(repo, language);
 
     expect(repo.setting('locale', 'none')).toBe(expected);
+  });
+});
+
+describe('resolveDeviceId', () => {
+  afterEach(() => localStorage.clear());
+
+  it('makes an id once, and keeps it in both the browser\u2019s small storage and with the data', async () => {
+    const store = new MemoryStore();
+
+    const first = await resolveDeviceId(store);
+
+    expect(first).toMatch(/^web_[0-9a-f]{8}$/);
+    expect(localStorage.getItem('kavanu.deviceId')).toBe(first);
+    expect(await store.get('meta:deviceId')).toBe(first);
+    expect(await resolveDeviceId(store)).toBe(first);
+  });
+
+  it('gets the id back from the data when the small storage was cleared, so the language choice is still found', async () => {
+    const store = new MemoryStore();
+    const first = await resolveDeviceId(store);
+    localStorage.clear();
+
+    expect(await resolveDeviceId(store)).toBe(first);
+    expect(localStorage.getItem('kavanu.deviceId')).toBe(first);
+  });
+
+  it('puts an id from before this change with the data too', async () => {
+    const store = new MemoryStore();
+    localStorage.setItem('kavanu.deviceId', 'web_old12345');
+
+    expect(await resolveDeviceId(store)).toBe('web_old12345');
+    expect(await store.get('meta:deviceId')).toBe('web_old12345');
+  });
+
+  it('ignores a stored value that is not an id', async () => {
+    const store = new MemoryStore();
+    await store.set('meta:deviceId', 42);
+
+    expect(await resolveDeviceId(store)).toMatch(/^web_/);
   });
 });

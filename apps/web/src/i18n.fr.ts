@@ -161,6 +161,7 @@ export const fr: Strings = {
     'Ce navigateur contient les données d’un autre compte Google. Supprimez les données locales ci-dessous avant de connecter ce compte.',
   driveError: (m) => `Échec de la synchronisation : ${m}`,
   driveNeedsUpdate: 'Certaines données ont été écrites par une version plus récente d’Az Kavanu. Rechargez pour mettre à jour.',
+  localDocsUnreadable: 'Une partie des données enregistrées sur cet appareil n’a pas pu être lue : elle a été laissée intacte et les modifications qui la concernent ne sont pas enregistrées. Mettez l’application à jour. Si cela persiste, supprimez les données locales ci-dessous ; ce qui est déjà sur Drive n’est pas touché.',
   driveDocErrors: (n) => `${n} fichier(s) sur Drive n’ont pas pu être lus et ont été laissés intacts.`,
   syncNow: 'Synchroniser maintenant',
   disconnect: 'Déconnecter',

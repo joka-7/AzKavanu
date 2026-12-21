@@ -109,6 +109,11 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       <section className="card">
         <h2 className="section-label">{t.storage}</h2>
         <p role="status">{message}</p>
+        {repo.unreadableDocs().length > 0 && (
+          <p className="error" role="alert">
+            {t.localDocsUnreadable}
+          </p>
+        )}
         {docErrors.length > 0 && (
           <p className="error" role="alert">
             {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}

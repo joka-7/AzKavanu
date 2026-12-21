@@ -98,6 +98,15 @@ the document dirty and notify subscribers. `getRevision()` changes on every muta
 `useSyncExternalStore` snapshot. The sync engine uses `docNames`, `getDoc`, `isDirty`,
 `setDirty` and `applyMerged`.
 
+Several instances of the app can share one store (the installed app and a browser tab). Every write goes through
+`LocalStorePort.update`, which reads the stored document and writes the merge of it with this instance's copy as one
+step (one IndexedDB transaction in the browser), so a copy that is behind never erases another instance's saves.
+`refresh()` reads what others saved; `onPersisted` tells the web app to broadcast that it saved
+(`keepInstancesInStep`, `apps/web/src/services.ts`). A stored document that fails validation is kept as it is
+(`unreadableDocs()`): saving to it throws the validation error, and the sync engine skips it and reports it instead of
+pushing an empty copy over the one on Drive. Stamps are checked against the `hlc` format on every document, and the sync
+engine refuses a Drive document carrying one more than a day ahead (`hasFutureStamp`).
+
 `restoreTrack(id)` undoes `deleteTrack` by replacing the tombstone (`deleted: false`, new stamp); the Tracks
 screen offers it as Undo right after a delete, for as long as the person stays on that screen.
 
