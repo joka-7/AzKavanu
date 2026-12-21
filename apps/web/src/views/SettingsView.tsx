@@ -8,6 +8,7 @@ import { setDeviceLocale } from '../deviceLanguage';
 import { intlFor, type Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
+import { PathImport } from './PathImport';
 
 interface AppLink {
   readonly label: 'linkGithub' | 'linkWebsite' | 'linkCode' | 'privacy' | 'linkEmail' | 'linkFeedback';
@@ -108,6 +109,11 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       <section className="card">
         <h2 className="section-label">{t.storage}</h2>
         <p role="status">{message}</p>
+        {repo.unreadableDocs().length > 0 && (
+          <p className="error" role="alert">
+            {t.localDocsUnreadable}
+          </p>
+        )}
         {docErrors.length > 0 && (
           <p className="error" role="alert">
             {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}
@@ -230,6 +236,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
             {t.importData}
           </button>
           <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e)} />
+          <PathImport />
           <button className="row-btn danger" onClick={() => void deleteLocal()}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />

@@ -1,4 +1,4 @@
-import { compareHlc, type Hlc } from './hlc';
+import { MAX_CLOCK_SKEW_MS, compareHlc, parseHlc, type Hlc } from './hlc';
 
 export interface Stamped {
   hlc: Hlc;
@@ -60,4 +60,9 @@ export function mergeDocs<T extends Stamped>(local: RecordDoc<T>, remote: Record
 
 export function emptyDoc<T extends Stamped>(schemaVersion: number): RecordDoc<T> {
   return { schemaVersion, records: {} };
+}
+
+/** Whether any record is stamped further ahead of `now` than devices' clocks plausibly differ. */
+export function hasFutureStamp(doc: RecordDoc, now: number): boolean {
+  return Object.values(doc.records).some((rec) => !(parseHlc(rec.hlc).ms <= now + MAX_CLOCK_SKEW_MS));
 }
