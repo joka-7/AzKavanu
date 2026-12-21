@@ -115,6 +115,16 @@ describe('mergeDuplicateTracks', () => {
     ]);
   });
 
+  it('keeps a weekday-limited reminder that shares its time with an every-day one', async () => {
+    const { repo } = await device('x');
+    await repo.saveTrack(daf('t_a', { reminders: [{ id: 'r1', time: '14:00', onlyIfNotDone: true }] }));
+    await repo.saveTrack(daf('t_b', { reminders: [{ id: 'r2', time: '14:00', onlyIfNotDone: true, days: [5] }] }));
+
+    await mergeDuplicateTracks(repo);
+
+    expect(repo.track('t_a')?.reminders.map((r) => r.days ?? null)).toEqual([null, [5]]);
+  });
+
   it('does nothing when there are no duplicates, and is safe to run twice', async () => {
     const { repo } = await device('x');
     await repo.saveTrack(daf('t_a'));

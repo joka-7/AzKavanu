@@ -424,8 +424,8 @@ Every answer Drive sends back is read through a Zod schema (`readDrive`); one in
 `DriveResponseError`, which the app words as "Drive answered in a way this app does not understand".
 Signing out on the web tells the other tabs to drop the token
 (`signedOut` on the channel) and revokes it at Google, loading the sign-in script if needed. A
-failed sign-out on disconnect is logged and does not stop the disconnect. On Android the sign-in plugin keeps tokens in a SharedPreferences file that the
-backup rules (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) exclude from backups.
+failed sign-out on disconnect is logged and does not stop the disconnect. On Android, `allowBackup` is off and the backup rules (`res/xml/backup_rules.xml`,
+`data_extraction_rules.xml`) exclude all app data, which holds the sign-in tokens and the group private keys, from cloud backup and device transfer.
 
 ## Adding to a calendar
 

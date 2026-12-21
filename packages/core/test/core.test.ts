@@ -465,6 +465,14 @@ describe('calendar file', () => {
     expect(ics.replace(/\r\n /g, '')).toContain('SUMMARY:Daf Yomi: בכורות');
   });
 
+  it('turns a lone carriage return in a title into an escaped line break, not a new line', () => {
+    const t: StudyTrack = { ...daf, title: 'a\rATTENDEE:mailto:x@example.org', reminders: [{ id: 'r1', time: '06:30', onlyIfNotDone: false }] };
+    const plan = planReminders([t], () => ({}), toLocalDate('2026-11-10', 12, 0), { windowDays: 2, locale: 'en' });
+    const ics = buildIcs(plan, 'x', Date.UTC(2026, 10, 10));
+    expect(ics.replace(/\r\n /g, '')).not.toMatch(/\r(?!\n)/);
+    expect(ics).not.toMatch(/^ATTENDEE:/m);
+  });
+
   it('cannot be given extra properties through line breaks in a link', () => {
     const url = safe('https://example.org/x\r\nATTENDEE:mailto:x@example.org');
     const item = { id: 'a', fireAt: Date.UTC(2026, 10, 11), title: 't', body: 'b', url, trackId: 't', date: '2026-11-11' };
