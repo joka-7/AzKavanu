@@ -4,6 +4,7 @@ import { addDays, type ISODate } from './dates';
 import { parseHlc } from './hlc';
 import {
   APPROVAL_GROUP_SCHEMA_VERSION,
+  CALL_LINK_GROUP_SCHEMA_VERSION,
   RECURRING_MEETING_SCHEMA_VERSION,
   GROUP_NOTE_MAX,
   GROUP_SCHEMA_VERSION,
@@ -81,6 +82,8 @@ export interface GroupPreview {
   id: string;
   name: string;
   description?: string | undefined;
+  /** Where the group meets online, when its owner gave an address. */
+  callLink?: string | undefined;
   maxMembers?: number | undefined;
   /** A study group's track; a meeting group has `meeting` instead. */
   track?: TrackTemplate | undefined;
@@ -126,6 +129,8 @@ export interface GroupView {
   id: string;
   name: string;
   description?: string | undefined;
+  /** Where the group meets online, when its owner gave an address. */
+  callLink?: string | undefined;
   maxMembers?: number | undefined;
   /** A study group's track; a meeting group has `meeting` instead. */
   track?: TrackTemplate | undefined;
@@ -166,6 +171,14 @@ export interface GroupView {
 }
 
 /** An unsigned file predates sealing: a sealed section in it is not one a member's app wrote. */
+/** The trimmed address of an online meeting place, or undefined when there is none; anything but a web address is refused. */
+function checkedCallLink(text: string | undefined): string | undefined {
+  const link = text?.trim();
+  if (!link) return undefined;
+  if (link.length > 300 || !/^https?:\/\/\S+$/.test(link)) throw new Error('The call link is a web address starting with http:// or https://');
+  return link;
+}
+
 function withoutSealed(doc: GroupDoc): GroupDoc {
   return { ...doc, records: Object.fromEntries(Object.entries(doc.records).filter(([, r]) => r.kind !== 'sealedMember')) };
 }
@@ -534,7 +547,7 @@ export class GroupManager {
               accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, ...(this.keyLost.has(id) ? { sealKeyLost: true as const } : {}), description: meta.description, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, ...(this.keyLost.has(id) ? { sealKeyLost: true as const } : {}), description: meta.description, callLink: meta.callLink, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -593,6 +606,13 @@ export class GroupManager {
       if (!meta.track) throw new Error('A meeting has no plan to update');
       return { ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } };
     });
+  }
+
+  /** Owner: set where the group meets online (a web address), or clear it with empty text. */
+  async updateCallLink(groupId: string, text: string): Promise<void> {
+    const callLink = checkedCallLink(text);
+    const m = this.owner(groupId, 'settings');
+    await this.changeMeta(groupId, m, ({ callLink: _old, ...rest }) => (callLink ? { ...rest, callLink } : rest));
   }
 
   /** Owner: set the note every member sees on the group, or clear it with empty text. */
@@ -679,7 +699,8 @@ export class GroupManager {
     const doc = this.cache.get(groupId)?.doc;
     const meta = doc?.records.meta;
     if (!doc || meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
-    const updated = parseGroupDoc({ ...doc, records: { ...doc.records, meta: { ...change(meta), hlc: this.repo.clock.tick() } } });
+    const next = { ...change(meta), hlc: this.repo.clock.tick() };
+    const updated = parseGroupDoc({ schemaVersion: next.callLink ? Math.max(doc.schemaVersion, CALL_LINK_GROUP_SCHEMA_VERSION) : doc.schemaVersion, records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }
@@ -732,6 +753,8 @@ export class GroupManager {
     displayName: string;
     trackId: string;
     description?: string;
+    /** Where the group meets online; a web address. */
+    callLink?: string;
     maxMembers?: number;
     /** `schedule`: the file holds only the plan and members keep their progress private. Default `progress`. */
     mode?: GroupMode;
@@ -749,6 +772,7 @@ export class GroupManager {
     const mode = input.mode ?? 'progress';
     if (input.visibility === 'owner-only' && mode !== 'progress') throw new Error('Only shared-progress groups can keep members\' data to the organizer');
     if (input.approval && mode !== 'progress') throw new Error('Only shared-progress groups have members to approve');
+    const callLink = checkedCallLink(input.callLink);
     const id = `g_${crypto.randomUUID()}`;
     const memberId = `m_${crypto.randomUUID()}`;
     const sealKey = input.visibility === 'owner-only' ? await this.requireSealer().publicKey(id) : undefined;
@@ -757,6 +781,7 @@ export class GroupManager {
       id,
       name: input.name.trim(),
       ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+      ...(callLink ? { callLink } : {}),
       // Nobody joins a schedule-only group in a way the file can count, so a size limit means nothing there.
       ...(mode === 'progress' && input.maxMembers ? { maxMembers: input.maxMembers } : {}),
       track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link },
@@ -780,7 +805,8 @@ export class GroupManager {
     }
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
     const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base;
-    const doc = parseGroupDoc({ schemaVersion: input.approval ? Math.max(written, APPROVAL_GROUP_SCHEMA_VERSION) : written, records });
+    const calling = callLink ? CALL_LINK_GROUP_SCHEMA_VERSION : 0;
+    const doc = parseGroupDoc({ schemaVersion: Math.max(written, calling, input.approval ? APPROVAL_GROUP_SCHEMA_VERSION : 0), records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
@@ -929,6 +955,7 @@ export class GroupManager {
       id: meta.id,
       name: meta.name,
       description: meta.description,
+      callLink: meta.callLink,
       maxMembers: meta.maxMembers,
       track: meta.track,
       meeting: meta.meeting,
@@ -1255,7 +1282,8 @@ export class GroupManager {
     const written = next.track && followsListedText(next.track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
     const approving = next.admitted !== undefined && next.maxMembers === undefined ? APPROVAL_GROUP_SCHEMA_VERSION : 0;
     const repeating = next.meeting?.recurrence || next.meeting?.dayStarts ? RECURRING_MEETING_SCHEMA_VERSION : 0;
-    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving, repeating), records: { ...doc.records, meta: next } });
+    const calling = next.callLink ? CALL_LINK_GROUP_SCHEMA_VERSION : 0;
+    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving, repeating, calling), records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }

@@ -42,8 +42,8 @@ export function NoteWithChat({ initial, noteLabel, max, onChange }: NoteWithChat
   );
 }
 
-/** What goes after the invitation link: the WhatsApp join line when the note holds a group link, then the organizer's invitation note. */
-export function invitationExtra(t: Pick<Strings, 'inviteWhatsappLine'>, storedNote: string, inviteNote: string): string {
+/** What goes after the invitation link: the WhatsApp join line when the note holds a group link, the call link, then the organizer's invitation note. */
+export function invitationExtra(t: Pick<Strings, 'inviteWhatsappLine' | 'inviteCallLine'>, storedNote: string, inviteNote: string, callLink = ''): string {
   const chat = whatsappGroupLink(storedNote);
-  return [chat ? t.inviteWhatsappLine(chat) : '', inviteNote.trim()].filter(Boolean).join('\n\n');
+  return [chat ? t.inviteWhatsappLine(chat) : '', callLink ? t.inviteCallLine(callLink) : '', inviteNote.trim()].filter(Boolean).join('\n\n');
 }

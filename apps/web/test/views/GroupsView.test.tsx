@@ -111,6 +111,37 @@ describe('GroupsView', () => {
     expect(screen.getByRole('link', { name: /Zoom/ }).getAttribute('href')).toBe('https://zoom.us/start/videomeeting');
   });
 
+  it('creates a group with a call link that members can join from, and puts it in the invitation', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.repo.saveTrack(daf);
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'On a call' } });
+    fireEvent.change(screen.getByLabelText(/Link to the group call/), { target: { value: 'https://meet.google.com/abc-defg-hij' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]?.callLink).toBe('https://meet.google.com/abc-defg-hij');
+    expect(screen.getByRole('link', { name: 'Join the call' }).getAttribute('href')).toBe('https://meet.google.com/abc-defg-hij');
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    expect(decodeURIComponent(screen.getAllByRole('link', { name: 'WhatsApp' })[0]?.getAttribute('href') ?? '')).toContain('Join the call: https://meet.google.com/abc-defg-hij');
+  });
+
+  it('lets the owner change the call link from the group settings', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+    await show(dana, files);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.change(screen.getByLabelText(/Link to the group call/), { target: { value: 'https://zoom.us/j/123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await settle();
+
+    expect(dana.groups.groups()[0]?.callLink).toBe('https://zoom.us/j/123');
+  });
+
   it('creates a group that approves every member when the owner ticks the box, with no size limit', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
