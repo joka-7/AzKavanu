@@ -754,7 +754,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 }
               />
               <button type="button" className="btn" onClick={() => set({ extraLinks: draft.extraLinks.filter((_, j) => j !== i) })}>
-                {t.remove}
+                <Icon name="trash" />
+                {t.removeExtraLink}
               </button>
             </div>
           ))}
@@ -796,7 +797,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 onChange={(days) => set({ reminders: draft.reminders.map((x, j) => (j === i ? withDays(x, days) : x)) })}
               />
               <button type="button" className="btn" onClick={() => set({ reminders: draft.reminders.filter((_, j) => j !== i) })}>
-                {t.remove}
+                <Icon name="trash" />
+                {t.removeReminder}
               </button>
             </div>
           ))}

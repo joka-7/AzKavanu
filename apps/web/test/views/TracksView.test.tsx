@@ -121,6 +121,16 @@ describe('TracksView', () => {
     expect(screen.getByRole('button', { name: 'Open in my calendar app' })).toBeTruthy();
   });
 
+  it('names what each Remove button removes, for a reminder and for an extra link', async () => {
+    await openNewTrackForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add reminder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
+
+    expect(screen.getByRole('button', { name: 'Remove this reminder' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove this link' })).toBeTruthy();
+  });
+
   it('saves the colour the person picks and the days left selected', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
