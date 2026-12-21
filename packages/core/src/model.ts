@@ -36,6 +36,8 @@ export const PRIVATE_GROUP_SCHEMA_VERSION = 9;
 export const APPROVAL_GROUP_SCHEMA_VERSION = 10;
 /** 11 is a meeting that repeats (`meeting.recurrence`), possibly with a time of its own on some weekdays (`meeting.dayStarts`); an older app would show only its first date. */
 export const RECURRING_MEETING_SCHEMA_VERSION = 11;
+/** 12 is a study group with a call link (`meta.callLink`); an older app would drop it the next time it rewrote the group record. */
+export const CALL_LINK_GROUP_SCHEMA_VERSION = 12;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -281,6 +283,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     id: z.string().min(1),
     name: z.string().min(1).max(80),
     description: z.string().max(GROUP_NOTE_MAX).optional(),
+    /** Where the group meets online (Meet, Zoom, ...). Drive content is untrusted, so only a web address is accepted. */
+    callLink: z.string().max(300).regex(/^https?:\/\/\S+$/).optional(),
     /** Chosen by the owner; clients refuse to join a full group. */
     maxMembers: z.number().int().min(2).max(100).optional(),
     /** What the group studies; absent in a meeting group, which has `meeting` instead. */
@@ -374,12 +378,15 @@ const groupDocSchema = z.object({
   const meta = records.meta;
   const repeats = meta?.kind === 'meta' && (meta.meeting?.recurrence !== undefined || meta.meeting?.dayStarts !== undefined);
   return !repeats || schemaVersion >= RECURRING_MEETING_SCHEMA_VERSION;
-}, 'A repeating meeting is written at the version that allows it');
+}, 'A repeating meeting is written at the version that allows it').refine(({ schemaVersion, records }) => {
+  const meta = records.meta;
+  return meta?.kind !== 'meta' || meta.callLink === undefined || schemaVersion >= CALL_LINK_GROUP_SCHEMA_VERSION;
+}, 'A group with a call link is written at the version that allows it');
 
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > RECURRING_MEETING_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, RECURRING_MEETING_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > CALL_LINK_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, CALL_LINK_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 

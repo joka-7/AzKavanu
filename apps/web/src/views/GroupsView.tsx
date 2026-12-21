@@ -208,6 +208,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   /** The track screen is open to make the group's track; this form keeps what was typed and comes back when it ends. */
   const [makingTrack, setMakingTrack] = useState(false);
   const [description, setDescription] = useState('');
+  const [callLink, setCallLink] = useState('');
   const [maxMembers, setMaxMembers] = useState('');
   const [approval, setApproval] = useState(false);
   const [mode, setMode] = useState<GroupMode>('schedule');
@@ -276,9 +277,10 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         displayName,
         trackId,
         description,
+        ...(callLink.trim() ? { callLink: callLink.trim() } : {}),
         mode,
         ...(ownerOnly ? { visibility: 'owner-only' as const } : {}),
-        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, description, inviteNote)),
+        inviteMessage: (fileId, ownerKey) => t.inviteMessage(name.trim(), inviteLink(fileId, ownerKey), invitationExtra(t, description, inviteNote, callLink.trim())),
         ...(access === 'link' ? { access: { kind: 'link' as const } } : mode === 'schedule' ? { access: { kind: 'accounts' as const, emails } } : {}),
         ...(mode === 'progress' && max >= 2 ? { maxMembers: Math.min(100, max) } : {}),
         ...(mode === 'progress' && approval ? { approval: true } : {}),
@@ -338,6 +340,10 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         </select>
       </label>
       <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
+      <label className="field">
+        <span>{t.callLinkLabel}</span>
+        <input type="url" dir="ltr" maxLength={300} placeholder="https://" value={callLink} onChange={(e) => setCallLink(e.target.value)} />
+      </label>
       <p className="muted small">{t.groupCallHint}</p>
       <StartCallLinks />
       {mode === 'progress' && (
@@ -553,6 +559,7 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
         date={toISODate(new Date())}
         defaultTitle={group?.name ?? track.title}
         defaultDetails={group?.description ?? track.notes ?? ''}
+        {...(group?.callLink ? { callLink: group.callLink } : {})}
         closeLabel={t.notNow}
         onClose={onClose}
       />
@@ -585,6 +592,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   /** Owner: the settings panel, holding the name, size limit, who may join and the members. */
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(group.name);
+  const [callDraft, setCallDraft] = useState(group.callLink ?? '');
   const [maxDraft, setMaxDraft] = useState(group.maxMembers === undefined ? '' : String(group.maxMembers));
   // The numbers the organizer expects stay on this device: they are only for comparing with what people give.
   const [heir, setHeir] = useState('');
@@ -600,7 +608,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const myTrack = repo.track(repo.memberships()[group.id]?.trackId ?? '');
   const owner = group.role === 'owner';
   const link = inviteLink(group.driveFileId, group.ownerKey);
-  const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote));
+  const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote, group.callLink ?? ''));
   const chatLink = whatsappGroupLink(group.description ?? '');
   const phones = parseInvitePhones(invitePhone);
   const phone = phones.valid.length === 1 ? (phones.valid[0] ?? null) : null;
@@ -719,6 +727,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
     run(async () => {
       const max = maxDraft.trim() === '' ? null : Math.floor(Number(maxDraft));
       await groups.updateGroup(group.id, { name: nameDraft, ...(group.mode === 'progress' ? { maxMembers: max } : {}) });
+      if (callDraft.trim() !== (group.callLink ?? '')) await groups.updateCallLink(group.id, callDraft);
       setNotice(t.groupSettingsSaved);
     });
 
@@ -1125,6 +1134,10 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             <span>{t.groupName}</span>
             <input required maxLength={80} value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} />
           </label>
+          <label className="field">
+            <span>{t.callLinkLabel}</span>
+            <input type="url" dir="ltr" maxLength={300} placeholder="https://" value={callDraft} onChange={(e) => setCallDraft(e.target.value)} />
+          </label>
           {group.mode === 'progress' && (
             <label className="field narrow">
               <span>{t.groupMax}</span>
@@ -1174,6 +1187,12 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             {t.invitePeople}
           </button>
         )}
+        {group.callLink && (
+          <a className="btn primary" href={group.callLink} target="_blank" rel="noopener noreferrer">
+            <Icon name="link" />
+            {t.joinCall}
+          </a>
+        )}
         {myTrack && (
           <button className="btn" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
             <Icon name="calendar" />
@@ -1187,6 +1206,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             onClick={() => {
               setSettingsOpen(!settingsOpen);
               setNameDraft(group.name);
+              setCallDraft(group.callLink ?? '');
               setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
             }}
           >
@@ -1219,6 +1239,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           date={toISODate(new Date())}
           defaultTitle={group.name}
           defaultDetails={group.description ?? myTrack.notes ?? ''}
+          {...(group.callLink ? { callLink: group.callLink } : {})}
           onClose={() => setCalendarOpen(false)}
         />
       )}

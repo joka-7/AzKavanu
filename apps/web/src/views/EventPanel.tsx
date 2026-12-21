@@ -45,6 +45,7 @@ export function EventPanel({
   onClose,
   defaultTitle,
   defaultDetails,
+  callLink,
   closeLabel,
 }: {
   repo: Repository;
@@ -53,6 +54,8 @@ export function EventPanel({
   onClose: () => void;
   defaultTitle?: string;
   defaultDetails?: string;
+  /** Where the group meets online; written into the event so the calendar opens it. */
+  callLink?: string;
   closeLabel?: string;
 }) {
   const { locale, t } = useLocale();
@@ -116,7 +119,7 @@ export function EventPanel({
     return {
       uid: `${track.id}|${date0}|${start}`,
       title: title.trim() || track.title,
-      description: details,
+      description: [details.trim(), callLink].filter(Boolean).join('\n\n'),
       ...(withLink && dayUrl ? { url: dayUrl } : {}),
       date: date0,
       start,

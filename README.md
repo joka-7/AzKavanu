@@ -434,6 +434,8 @@ AzKavanu/
 │       │   │   ├── NoteWithChat.tsx
 │       │   │   ├── PendingMembers.tsx
 │       │   │   ├── ProgressView.tsx
+│       │   │   ├── ReminderOrCalendar.tsx
+│       │   │   ├── ReminderPanel.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
 │       │   │   ├── TimeField.tsx
@@ -480,6 +482,7 @@ AzKavanu/
 │       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
 │       │   │   ├── ProgressView.test.tsx
+│       │   │   ├── ReminderOrCalendar.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
 │       │   │   ├── TimeField.test.tsx
