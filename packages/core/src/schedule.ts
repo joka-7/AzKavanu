@@ -322,6 +322,11 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
     };
   }
 
+  const first = track.steps?.[firstUnit - 1]?.title;
+  if (first !== undefined) {
+    const last = track.steps?.[lastUnit - 1]?.title;
+    return { ...base, sessionIndex, firstUnit, lastUnit, label: last === undefined || last === first ? first : `${first} – ${last}` };
+  }
   const numbers = range(String(firstUnit), String(lastUnit));
   return { ...base, sessionIndex, firstUnit, lastUnit, label: s.unitLabel ? `${s.unitLabel} ${numbers}` : numbers };
 }

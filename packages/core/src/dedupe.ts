@@ -73,7 +73,9 @@ export async function mergeDuplicateTracks(repo: Repository): Promise<number> {
       await repo.adoptProgress(extra.id, keep.id);
       for (const [groupId, m] of Object.entries(repo.memberships())) {
         if (m.trackId !== extra.id) continue;
-        await repo.saveMembership(groupId, { driveFileId: m.driveFileId, memberId: m.memberId, role: m.role, left: m.left, trackId: keep.id });
+        // Every other field moves with it: without `ownerKey` a signed group's file would be refused as unverifiable.
+        const { hlc: _stamp, ...membership } = m;
+        await repo.saveMembership(groupId, { ...membership, trackId: keep.id });
       }
       const current = repo.track(keep.id);
       if (current) {

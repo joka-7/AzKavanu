@@ -12,6 +12,10 @@ export class MemoryStore implements LocalStorePort {
   async set(key: string, value: unknown): Promise<void> {
     this.data.set(key, structuredClone(value));
   }
+  async update(key: string, change: (current: unknown) => unknown): Promise<void> {
+    const next = change(await this.get<unknown>(key));
+    this.data.set(key, structuredClone(next));
+  }
   async delete(key: string): Promise<void> {
     this.data.delete(key);
   }

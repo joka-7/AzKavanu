@@ -1,12 +1,13 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion -- the documents hold Stamped records. parseDoc fixes each
    document's record shape when it is loaded or merged and every write goes through a typed put(), so the typed
    views below (tracks, progress, settings, memberships) only name what the schema already guaranteed. */
-import { emptyDoc, mergeDocs, type RecordDoc, type Stamped } from './crdt';
+import { emptyDoc, hasFutureStamp, mergeDocs, type RecordDoc, type Stamped } from './crdt';
 import { yearOf, type ISODate } from './dates';
-import { HlcClock, formatHlc, parseHlc } from './hlc';
+import { HlcClock, formatHlc } from './hlc';
 import {
   SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
+  TRACK_STEPS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   docKind,
   parseDoc,
@@ -30,10 +31,8 @@ const DIRTY_KEY = 'meta:dirty';
 /** An export file that cannot be imported; nothing was changed. */
 export class ImportError extends Error {}
 
-/** A stamp further ahead than this would outrank every later edit, so an import carrying one is refused. */
-const MAX_CLOCK_SKEW_MS = 86_400_000;
 /** The progress schema's limit on a day's link (`progressSchema.link`). */
-const MAX_LINK_LENGTH = 2000;
+export const MAX_LINK_LENGTH = 2000;
 
 export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string | undefined };
 
@@ -45,6 +44,9 @@ export class Repository {
   private docs = new Map<string, RecordDoc>();
   private dirty = new Set<string>();
   private listeners = new Set<() => void>();
+  private persistedListeners = new Set<() => void>();
+  /** Documents whose stored copy failed validation, with why. They are never written over. */
+  private unreadableByName = new Map<string, Error>();
   private revision = 0;
   private doneIndex: Map<string, ISODate[]> | null = null;
   readonly clock: HlcClock;
@@ -58,22 +60,45 @@ export class Repository {
   }
 
   async load(): Promise<void> {
+    await this.refresh();
+  }
+
+  /**
+   * Reads what is stored now and merges it into what this instance holds. Two instances of the app (the
+   * installed one and a browser tab) share one store, and each only learns of the other's saves here.
+   */
+  async refresh(): Promise<void> {
     for (const key of await this.store.keys()) {
       if (!key.startsWith(DOC_PREFIX)) continue;
       const name = key.slice(DOC_PREFIX.length);
       try {
         const doc = parseDoc(name, await this.store.get(key));
-        this.docs.set(name, doc);
+        this.unreadableByName.delete(name);
+        this.docs.set(name, mergeDocs(this.getDoc(name), doc).merged);
         this.observe(doc);
       } catch (err) {
-        console.warn(`Ignoring unreadable local document ${name}`, err);
+        if (!this.unreadableByName.has(name)) console.warn(`Leaving unreadable local document ${name} untouched`, err);
+        this.unreadableByName.set(name, err instanceof Error ? err : new Error(String(err)));
       }
     }
-    // Entries that are not names are dropped: the next sync still compares every document with Drive.
-    const saved: unknown = await this.store.get(DIRTY_KEY);
-    this.dirty = new Set(Array.isArray(saved) ? saved.filter((name): name is string => typeof name === 'string') : []);
+    this.dirty = dirtyNames(await this.store.get(DIRTY_KEY));
     this.emit();
   }
+
+  /** Local documents that could not be read, with why; saving to one is refused rather than replacing it. */
+  unreadableDocs(): [string, Error][] {
+    return [...this.unreadableByName];
+  }
+
+  unreadable(name: string): Error | undefined {
+    return this.unreadableByName.get(name);
+  }
+
+  /** Called after this instance saved a document to the store, so other instances can be told to refresh. */
+  onPersisted = (listener: () => void): (() => void) => {
+    this.persistedListeners.add(listener);
+    return () => this.persistedListeners.delete(listener);
+  };
 
   // ---- reads -------------------------------------------------------------
 
@@ -169,7 +194,7 @@ export class Repository {
     const track = trackSchema.parse({ ...input, id, deleted: false, hlc: this.clock.tick() });
     const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
     const needsTextVersion = followsListedText(track.schedule);
-    const version = needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
+    const version = track.steps !== undefined ? TRACK_STEPS_SCHEMA_VERSION : needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
     await this.put('tracks', id, track, version);
     return track;
   }
@@ -305,18 +330,20 @@ export class Repository {
   }
 
   async setDirty(name: string, dirty: boolean): Promise<void> {
-    if (dirty === this.dirty.has(name)) return;
-    if (dirty) this.dirty.add(name);
-    else this.dirty.delete(name);
-    await this.store.set(DIRTY_KEY, [...this.dirty]);
+    let next = this.dirty;
+    // From what is stored, not from this instance's memory: another instance may have marked documents too.
+    await this.store.update(DIRTY_KEY, (raw) => {
+      next = dirtyNames(raw);
+      if (dirty) next.add(name);
+      else next.delete(name);
+      return [...next];
+    });
+    this.dirty = next;
   }
 
   /** Replace a document with the result of merging in remote state. */
   async applyMerged(name: string, doc: RecordDoc): Promise<void> {
-    this.observe(doc);
-    this.docs.set(name, doc);
-    await this.store.set(DOC_PREFIX + name, doc);
-    this.emit();
+    await this.persist(name, (stored) => mergeDocs(stored, doc).merged);
   }
 
   /** Everything, for user-initiated export. */
@@ -340,9 +367,7 @@ export class Repository {
       }
     }
     for (const [name, doc] of docs) {
-      for (const rec of Object.values(doc.records)) {
-        if (!(parseHlc(rec.hlc).ms <= now + MAX_CLOCK_SKEW_MS)) throw new ImportError(`Document ${name} has a timestamp in the future`);
-      }
+      if (hasFutureStamp(doc, now)) throw new ImportError(`Document ${name} has a timestamp in the future`);
     }
     let changed = 0;
     for (const [name, doc] of docs) {
@@ -359,6 +384,7 @@ export class Repository {
     for (const key of await this.store.keys()) await this.store.delete(key);
     this.docs.clear();
     this.dirty.clear();
+    this.unreadableByName.clear();
     this.emit();
   }
 
@@ -373,13 +399,29 @@ export class Repository {
   }
 
   private async put(name: string, key: string, record: Stamped & Record<string, unknown>, minVersion = SCHEMA_VERSION): Promise<void> {
-    if (!docKind(name)) throw new Error(`Unknown document: ${name}`);
-    const prev = this.getDoc(name);
-    const next = { schemaVersion: Math.max(prev.schemaVersion, minVersion), records: { ...prev.records, [key]: record } };
-    this.docs.set(name, next);
-    this.emit();
-    await this.store.set(DOC_PREFIX + name, next);
+    await this.persist(name, (base) => ({ schemaVersion: Math.max(base.schemaVersion, minVersion), records: { ...base.records, [key]: record } }));
     await this.setDirty(name, true);
+  }
+
+  /**
+   * Saves a document built from what is stored now merged with what this instance holds, so a copy that
+   * is behind never erases another instance's saves. A document that cannot be read is not replaced.
+   */
+  private async persist(name: string, build: (merged: RecordDoc) => RecordDoc): Promise<void> {
+    if (!docKind(name)) throw new Error(`Unknown document: ${name}`);
+    const unreadable = this.unreadableByName.get(name);
+    if (unreadable) throw unreadable;
+    const saved: { doc?: RecordDoc } = {};
+    await this.store.update(DOC_PREFIX + name, (raw) => {
+      const stored = raw === undefined ? emptyDoc(SCHEMA_VERSION) : parseDoc(name, raw);
+      saved.doc = build(mergeDocs(this.getDoc(name), stored).merged);
+      return saved.doc;
+    });
+    if (!saved.doc) throw new Error(`The store did not save ${name}`);
+    this.observe(saved.doc);
+    this.docs.set(name, saved.doc);
+    this.emit();
+    for (const l of this.persistedListeners) l();
   }
 
   private emit(): void {
@@ -387,4 +429,9 @@ export class Repository {
     this.revision++;
     for (const l of this.listeners) l();
   }
+}
+
+/** The document names a stored list holds; anything that is not a name is dropped, as the next sync compares every document with Drive anyway. */
+function dirtyNames(raw: unknown): Set<string> {
+  return new Set(Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string') : []);
 }
