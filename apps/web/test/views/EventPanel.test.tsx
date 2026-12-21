@@ -36,6 +36,7 @@ describe('EventPanel', () => {
 
     expect(screen.getByRole('button', { name: 'Open in my calendar app' }).className).toContain('primary');
     expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).getAttribute('href')).toContain('calendar.google.com');
+    expect(screen.getByText(/Google Calendar uses its own default alert/)).toBeTruthy();
   });
 
   async function open() {
@@ -87,6 +88,14 @@ describe('EventPanel', () => {
     expect(sunday).toContain('20261115T0930');
     expect(others).toContain('BYDAY=TH');
     expect(others).toContain('20261112T2000');
+  });
+
+  it('writes the call link of a group into the event, so the calendar can open it', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false });
+    renderWith(services, <EventPanel repo={services.repo} track={track} date="2026-11-12" callLink="https://zoom.us/j/123" onClose={() => {}} />);
+
+    expect(calendarFile()).toContain('https://zoom.us/j/123');
   });
 
   it('makes the event as long as the track\'s session length', async () => {
