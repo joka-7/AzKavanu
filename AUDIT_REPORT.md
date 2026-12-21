@@ -34,15 +34,15 @@ The standard doc set exists (README tree, STRUCTURE, HLD, LLD) and the generator
 No secrets, a strict CSP on the web host, Drive content validated before merge, signed and sealed group records, and an http(s)-only allowlist on every link. Nothing critical. The StepByLearn import is validated correctly.
 
 **Issues**
-- `apps/web/android/app/src/main/AndroidManifest.xml:5` — `allowBackup="true"`; the group signing and sealing keys sit in the WebView's IndexedDB, which Auto Backup and device transfer include. Not confirmed on a device.
-- `packages/core/src/groups.ts:646-659` — removing a member does not revoke their access to the group file.
-- `.github/workflows/android.yml:17-18,47,67,69-92` — the release signing key is used in the same job that runs `npm ci` and Gradle.
+- **Fixed.** `allowBackup` was `true` while the group signing and sealing keys sit in the WebView's IndexedDB. Backups are now off and both rule files exclude all app data from cloud backup and device transfer. Not tried on a device.
+- **Changed, not solvable in full.** `packages/core/src/groups.ts` (`removeMember`): Drive can only revoke a named account or the link as a whole, and the app does not know members' accounts, so one member cannot be cut off. The confirmation now says they can still open the file until the owner closes the group to the accounts they add.
+- **Fixed.** `.github/workflows/android.yml` now builds in a job with read-only permission and no secrets, and a second job that runs no project code signs and publishes. Not run on GitHub yet.
 - **Fixed.** HLC stamps from Drive were only length-checked, so a non-numeric or far-future stamp pinned a record or the clock for good (reproduced). They are now format-checked on every document, and sync refuses a Drive document more than a day ahead.
-- `packages/core/src/groups.ts:1183,975` — a join link without `&key=` pins whatever owner key the file holds.
-- `apps/web/src/App.tsx:118-123` — a `#done=` link marks a session done without asking.
-- `apps/web/index.html:3-10` — no CSP in the Android build.
-- `packages/core/src/ics.ts:4` — a lone carriage return is not escaped in calendar text.
-- `apps/web/src/platform/googleGroupFiles.ts:76-78`, `apps/web/src/views/PathImport.tsx:27` — no size limit on downloads or imported files.
+- **Fixed.** Joining from a link without `&key=` now asks first and explains that the app cannot check the file is the owner's (`GroupsView.tsx`, with tests).
+- **Fixed.** A `#done=` link now asks before it marks anything.
+- `apps/web/index.html:3-10` — no CSP in the Android build. **Left open on purpose:** Capacitor injects an inline script that a policy can block, and a wrong policy would break the app. It needs trying on a device first.
+- **Fixed.** A lone carriage return in calendar text is now escaped, with a test.
+- **Fixed.** Drive downloads and both import buttons stop at 5 MB.
 
 ## Scalability — 80/100 (confidence: medium)
 The script found no loop or memory problems, and the schedule engine counted correctly against a brute-force check over 500 days. The one real gap is unbounded downloads (above).
@@ -65,9 +65,11 @@ The script found no loop or memory problems, and the schedule engine counted cor
 | `packages/core/src/repository.ts:69-70,376-382` and `packages/core/src/sync.ts:84-115` | A local document that fails to load is later overwritten locally and on Drive, breaking the "never overwrite an unreadable document" rule | **Fixed** |
 | `apps/web/src/services.ts:332-339` | Losing the device id (stored in `localStorage`, apart from the data in IndexedDB) reverts the language to the English first-run seed | **Fixed** (the id is also kept with the data) |
 | `apps/web/src/main.tsx:16` | An installed PWA never checks for a new service worker while it stays alive | **Fixed** |
-| `apps/web/src/services.ts:377-385` | A new device pins its language before the first sync, ignoring the account's | Open |
-| `packages/core/src/groups.ts:322-327` | The group streak is always 0 for flexible tracks | Open |
-| `packages/core/src/dedupe.ts:54` | Merging duplicates treats a weekday-limited reminder as identical to an every-day one | Open |
+| `apps/web/src/services.ts:377-385` | A new device pins its language before the first sync, ignoring the account's | **Fixed**: it pins after the first sync, with a test |
+| `apps/web/src/platform/notifications.ts` (`WebNotifier.reconcile`) | Two overlapping calls each set timers and the first set leaked, so a reminder could show twice | **Fixed** |
+| `apps/web/src/views/SettingsView.tsx`, `apps/web/src/TourDialog.tsx` | Settings writes were started with `void`, so a failed save passed unseen | **Fixed**: a failed save now shows a notice |
+| `packages/core/src/groups.ts:322-327` | The group streak is always 0 for flexible tracks | **Fixed**, with a test |
+| `packages/core/src/dedupe.ts:54` | Merging duplicates treats a weekday-limited reminder as identical to an every-day one | **Fixed**, with a test |
 
 ## Methodology
 `run_audit.py` measured annotation ratios, line lengths, `any` counts, secret and dangerous-call patterns, file sizes and the test-to-source ratio. Four reviewers then read the code: core logic, web app and sync, security and privacy, test quality. They proved the data-loss bugs with throwaway tests and a headless-browser run; nothing was run on a real Android device or against real Google Drive. Scores are my judgement from those findings, not the script's numbers (script overall: 81.5). The Scalability and Documentation numbers rest on thin signal. I did not review `apps/hub` or `groups.ts` handover and sealing in depth, and did not run the Playwright e2e suite or the Android build.

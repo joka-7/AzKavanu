@@ -1,4 +1,5 @@
 import { z, type DrivePort, type RemoteFile } from '@kavanu/core';
+import { readBoundedJson } from './boundedJson';
 import { AuthRequiredError } from './googleAuth';
 
 export const API = 'https://www.googleapis.com/drive/v3';
@@ -156,7 +157,7 @@ export class GoogleDrive implements DrivePort {
   }
 
   async download(id: string): Promise<unknown> {
-    return (await this.call(`${API}/files/${encodeURIComponent(id)}?alt=media`)).json();
+    return readBoundedJson(await this.call(`${API}/files/${encodeURIComponent(id)}?alt=media`));
   }
 
   async create(name: string, content: unknown): Promise<RemoteFile> {

@@ -334,7 +334,8 @@ export function memberStats(track: TrackTemplate, member: GroupMember, today: IS
   let streak = 0;
   for (let i = 0; i < GROUP_WINDOW_DAYS; i++) {
     const date = addDays(today, -i);
-    if (occurrence(track.schedule, date) !== 'fixed') continue;
+    // A flexible track has no fixed days, so its streak is the run of consecutive days with a session done.
+    if (occurrence(track.schedule, date) === null) continue;
     if (member.recent[date]) streak++;
     else if (i > 0) break;
   }

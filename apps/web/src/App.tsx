@@ -120,6 +120,8 @@ export function App() {
     history.replaceState(null, '', location.pathname + location.search);
     const track = repo.track(back.trackId);
     if (!track) return setDoneNote(t.doneFromAppUnknown);
+    // A link can be opened by anyone who sends it, so nothing changes until the person agrees.
+    if (!window.confirm(t.confirmDoneFromApp(track.title, back.date))) return;
     void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
   });
   useEffect(() => {
@@ -129,6 +131,16 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    // Buttons start saves without waiting for them; one that fails must not pass unseen.
+    const onRejected = (event: PromiseRejectionEvent) => {
+      console.warn('A change could not be saved', event.reason);
+      setDoneNote(t.saveFailed);
+    };
+    window.addEventListener('unhandledrejection', onRejected);
+    return () => window.removeEventListener('unhandledrejection', onRejected);
+  }, [t]);
 
   const textSize = repo.setting('textSize', 'normal');
   useEffect(() => {
