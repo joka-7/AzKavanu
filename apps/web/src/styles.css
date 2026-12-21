@@ -582,3 +582,7 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 
 .track-list .schedule-chip { white-space: normal; max-width: 100%; border-radius: 14px; line-height: 1.4; }
 .track-text .chip { max-width: 100%; white-space: normal; }
+
+/* Keep the edit pencil beside the title instead of wrapping under it, so the card hugs its text */
+.track-list li { flex-wrap: nowrap; }
+.track-list .more-btn { flex: none; }
