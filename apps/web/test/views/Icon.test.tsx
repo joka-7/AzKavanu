@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../../src/views/Icon';
 describe('Icon', () => {
   afterEach(cleanup);
 
-  it.each<IconName>(['calendar', 'trash', 'gear', 'userPlus', 'bell', 'link', 'copy', 'leave'])('draws the %s icon hidden from screen readers', (name) => {
+  it.each<IconName>(['calendar', 'trash', 'gear', 'userPlus', 'bell', 'link', 'copy', 'leave', 'plus', 'check', 'close'])('draws the %s icon hidden from screen readers', (name) => {
     const { container } = render(<Icon name={name} />);
 
     const svg = container.querySelector('svg');

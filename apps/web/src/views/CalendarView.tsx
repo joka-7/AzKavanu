@@ -437,6 +437,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                       {message && <span className="error" role="alert">{message}</span>}
                       <div className="actions tight">
                         <button className="btn primary" disabled={!linkText.trim()}>
+                          <Icon name="check" />
                           {t.save}
                         </button>
                         {s.customUrl && (
@@ -449,6 +450,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                           </button>
                         )}
                         <button type="button" className="btn" onClick={() => setPanel(null)}>
+                          <Icon name="close" />
                           {t.cancel}
                         </button>
                       </div>

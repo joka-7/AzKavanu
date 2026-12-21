@@ -395,6 +395,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             {/* Inside a sheet, the sheet's own Close button does this. */}
             {!onCancel && (
               <button className="btn" onClick={closePicker}>
+                <Icon name="close" />
                 {t.cancel}
               </button>
             )}
@@ -812,6 +813,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 })
               }
             >
+              <Icon name="plus" />
               {t.addReminder}
             </button>
           )}
@@ -823,10 +825,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
 
         <div className="actions">
           <button type="submit" className="btn primary">
+            <Icon name="check" />
             {t.save}
           </button>
           {!onCancel && (
             <button type="button" className="btn" onClick={() => setDraft(null)}>
+              <Icon name="close" />
               {t.cancel}
             </button>
           )}
@@ -849,6 +853,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           {tracks.length > 0 && <span className="chip">{t.activeTracks(tracks.length)}</span>}
         </div>
         <button className="btn primary" onClick={() => setPicking(true)}>
+          <Icon name="plus" />
           {t.newTrack}
         </button>
       </div>

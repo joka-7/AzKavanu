@@ -248,9 +248,11 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       <section className="card">
         <p>{t.groupNeedsTrack}</p>
         <button className="btn primary" onClick={() => setMakingTrack(true)}>
+          <Icon name="plus" />
           {t.groupNewTrack}
         </button>
         <button className="btn" onClick={() => onDone()}>
+          <Icon name="close" />
           {t.cancel}
         </button>
       </section>
@@ -398,9 +400,11 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
+          <Icon name="plus" />
           {t.create}
         </button>
         <button type="button" className="btn" onClick={() => onDone()}>
+          <Icon name="close" />
           {t.cancel}
         </button>
       </div>
@@ -534,6 +538,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
           {info ? t.join : t.joinLookup}
         </button>
         <button type="button" className="btn" onClick={onDone}>
+          <Icon name="close" />
           {t.cancel}
         </button>
       </div>
@@ -812,6 +817,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
                 {t.saveNote}
               </button>
               <button className="btn" onClick={() => setNoteDraft(null)}>
+                <Icon name="close" />
                 {t.cancel}
               </button>
             </div>
@@ -997,6 +1003,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
                 onChange={(e) => setEmail(e.target.value)}
               />
               <button className="btn primary" disabled={busy}>
+                <Icon name="plus" />
                 {t.addPerson}
               </button>
             </form>
@@ -1146,6 +1153,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             </label>
           )}
           <button className="btn primary" disabled={busy}>
+            <Icon name="check" />
             {t.saveGroupSettings}
           </button>
           <fieldset className="field">

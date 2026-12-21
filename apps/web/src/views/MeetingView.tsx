@@ -261,9 +261,11 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
+          <Icon name="plus" />
           {t.create}
         </button>
         <button type="button" className="btn" onClick={onDone}>
+          <Icon name="close" />
           {t.cancel}
         </button>
       </div>
@@ -319,9 +321,11 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
       <p className="muted small">{t.meetingNoteHint}</p>
       <div className="actions tight">
         <button type="submit" className="btn primary" disabled={busy}>
+          <Icon name="check" />
           {t.save}
         </button>
         <button type="button" className="btn" onClick={onCancel}>
+          <Icon name="close" />
           {t.cancel}
         </button>
       </div>

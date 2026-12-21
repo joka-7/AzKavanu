@@ -2,6 +2,7 @@ import type { Repository, StudyTrack } from '@kavanu/core';
 import { useState } from 'react';
 import { useLocale, useServices } from '../context';
 import { Sheet } from './Sheet';
+import { Icon } from './Icon';
 import { TimeField } from './TimeField';
 import { WeekdayPicker } from './WeekdayPicker';
 
@@ -37,8 +38,9 @@ export function ReminderPanel({ repo, track, onClose }: { repo: Repository; trac
         {!notifier.background && <span className="muted small">{t.browserReminderNote}</span>}
         {message && <span role="status">{message}</span>}
         <div className="actions tight">
-          <button className="btn primary">{t.save}</button>
+          <button className="btn primary"><Icon name="check" />{t.save}</button>
           <button type="button" className="btn" onClick={onClose}>
+            <Icon name="close" />
             {t.cancel}
           </button>
         </div>
