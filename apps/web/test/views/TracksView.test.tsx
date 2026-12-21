@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { getCurriculum } from '@kavanu/core';
+import { getCurriculum, importPath, parsePathExport } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
 import { answerConfirm, renderWith, setTime, testServices } from '../services';
@@ -250,6 +250,21 @@ describe('TracksView', () => {
     const options = Array.from(screen.getByRole('combobox', { name: 'Material' }).querySelectorAll('option')).map((o) => o.textContent);
     expect(options).toContain(expected);
     expect(options.includes('Talmud, daf by daf')).toBe(judaism);
+  });
+
+  it('keeps the steps of an imported learning path when the track is edited and saved', async () => {
+    const services = await testServices();
+    const file = { format: 'stepbylearn-path', version: 1, path: { id: 'p1', title: 'Learn Python', steps: [{ title: 'Basics', url: 'https://example.com/1' }, { title: 'Loops' }] } };
+    await importPath(services.repo, parsePathExport(file), { startDate: '2026-12-21', daysOfWeek: [], color: '#3f4eb5' });
+    renderWith(services, <TracksView />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Learn Python' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Python course' } });
+    await submit();
+
+    const track = services.repo.tracks()[0];
+    expect(track?.title).toBe('Python course');
+    expect(track?.steps).toEqual([{ title: 'Basics', url: 'https://example.com/1' }, { title: 'Loops' }]);
   });
 
   it('shows a track\'s note on its card in the list', async () => {

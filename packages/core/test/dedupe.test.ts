@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GroupManager,
   MemoryDrive,
+  MemoryGroupFiles,
   MemoryStore,
   Repository,
   SyncEngine,
+  WebCryptoSealer,
+  WebCryptoSigner,
   findDuplicateTracks,
   mergeDuplicateTracks,
   type TrackInput,
@@ -145,5 +149,35 @@ describe('mergeDuplicateTracks', () => {
       expect(d.repo.tracks().map((t) => t.id)).toEqual(['t_phone']);
       expect(d.repo.doneDates('t_phone')).toEqual(['2026-11-10', '2026-11-11']);
     }
+  });
+
+  it('keeps the owner key of a signed group, so the group can still be synced after the merge', async () => {
+    const today = '2026-11-12';
+    const files = new MemoryGroupFiles();
+    const user = async (name: string) => {
+      const store = new MemoryStore();
+      const repo = new Repository(store, `dev_${name}`);
+      await repo.load();
+      const groups = new GroupManager(repo, store, files, new WebCryptoSigner(store), () => today, new WebCryptoSealer(store));
+      await groups.load();
+      return { repo, groups };
+    };
+    const owner = await user('owner');
+    const member = await user('member');
+    const kept = await owner.repo.saveTrack(daf('t_b'));
+    const groupId = await owner.groups.createGroup({ name: 'Group', displayName: 'Owner', trackId: kept.id });
+    await member.groups.joinGroup({ fileId: owner.repo.memberships()[groupId]?.driveFileId ?? '', displayName: 'Member', trackId: null });
+    await owner.groups.sync();
+    const before = owner.repo.memberships()[groupId]?.ownerKey;
+    await owner.repo.saveTrack(daf('t_a')); // Sorts first, so the group's track is the one removed.
+
+    await mergeDuplicateTracks(owner.repo);
+
+    expect(before).toBeDefined();
+    expect(owner.repo.memberships()[groupId]).toMatchObject({ trackId: 't_a', ownerKey: before });
+    await member.repo.setDone(member.repo.tracks()[0]?.id ?? '', today, true);
+    await member.groups.sync();
+    await owner.groups.sync();
+    expect(owner.groups.groups()[0]?.failure).toBeUndefined();
   });
 });

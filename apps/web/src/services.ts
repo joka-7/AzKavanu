@@ -329,12 +329,18 @@ export async function keepEarlierLanguage(repo: Repository, language: string): P
 
 const DEVICE_ID_KEY = 'kavanu.deviceId';
 
-function deviceId(): string {
-  let id = prefs.get(DEVICE_ID_KEY);
-  if (!id) {
-    id = `${PLATFORM}_${crypto.randomUUID().slice(0, 8)}`;
-    prefs.set(DEVICE_ID_KEY, id);
-  }
+const DEVICE_ID_STORE_KEY = 'meta:deviceId';
+
+/**
+ * The id is kept with the data as well as in the browser's small storage, because the language choice is
+ * saved under it: if the small storage alone is cleared, the id comes back from the data instead of a new
+ * one hiding every setting made on this device.
+ */
+export async function resolveDeviceId(store: LocalStorePort): Promise<string> {
+  const stored = await store.get<unknown>(DEVICE_ID_STORE_KEY);
+  const id = (typeof stored === 'string' && stored) || prefs.get(DEVICE_ID_KEY) || `${PLATFORM}_${crypto.randomUUID().slice(0, 8)}`;
+  prefs.set(DEVICE_ID_KEY, id);
+  if (stored !== id) await store.set(DEVICE_ID_STORE_KEY, id);
   return id;
 }
 
@@ -358,12 +364,30 @@ function createAuth(clientId: string | undefined): AccessTokenSource | null {
   return isNative ? new NativeGoogleAuth(clientId) : new GoogleAuth(clientId);
 }
 
+/**
+ * The installed app and a browser tab can run side by side on one device, sharing one store. Each saves
+ * without clobbering the other, but only learns of the other's saves when told: by a message when the
+ * other saves, and again whenever this one comes back into view.
+ */
+function keepInstancesInStep(repo: Repository): void {
+  const refresh = () => void repo.refresh().catch((err: unknown) => console.warn('Could not refresh from the device store', err));
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channel = new BroadcastChannel('kavanu-data');
+    repo.onPersisted(() => channel.postMessage('saved'));
+    channel.onmessage = refresh;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh();
+  });
+}
+
 export async function createServices(): Promise<Services> {
   const { store, persistent } = await openLocalStore();
-  const id = deviceId();
+  const id = await resolveDeviceId(store);
   const repo = new Repository(store, id);
   await repo.load();
   if (persistent && repo.tracks().length > 0) requestPersistentStorage();
+  keepInstancesInStep(repo);
 
   // Only the platform: earlier versions also stored the browser's user agent, which nothing read.
   // Not when the id could not be stored: it is new every visit, so each would add a ghost device to the Drive manifest.

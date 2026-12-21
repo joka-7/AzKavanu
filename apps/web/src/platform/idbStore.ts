@@ -31,6 +31,25 @@ export class IdbStore implements LocalStorePort {
   async set(key: string, value: unknown): Promise<void> {
     await req(this.tx('readwrite').put(value, key));
   }
+  /** One readwrite transaction: the read and the write cannot be separated by another tab's write. */
+  update(key: string, change: (current: unknown) => unknown): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      const read = store.get(key);
+      read.onsuccess = () => {
+        try {
+          store.put(change(read.result), key);
+        } catch (err) {
+          tx.abort();
+          reject(err);
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('The store change was aborted'));
+    });
+  }
   async delete(key: string): Promise<void> {
     await req(this.tx('readwrite').delete(key));
   }

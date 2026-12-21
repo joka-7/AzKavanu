@@ -21,6 +21,7 @@ export * from './sealing';
 export * from './groups';
 export * from './meeting';
 export * from './meetingLink';
+export * from './pathImport';
 export * from './ics';
 export * from './apps';
 export * from './locale';

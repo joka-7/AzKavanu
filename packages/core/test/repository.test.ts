@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ImportError, MemoryStore, Repository, SchemaTooNewError, formatHlc, parseDoc, type TrackInput } from '../src';
 
 const daf: TrackInput = {
@@ -162,7 +162,8 @@ describe('parseDoc and the tracks document version', () => {
   it.each([
     ['tracks at 2', 'tracks', 2, true],
     ['tracks at 3', 'tracks', 3, true],
-    ['tracks at 4', 'tracks', 4, false],
+    ['tracks at 4', 'tracks', 4, true],
+    ['tracks at 5', 'tracks', 5, false],
     ['settings at 2', 'settings', 2, false],
     ['progress at 2', 'progress-2026', 2, false],
   ])('%s', (_label, name, version, accepted) => {
@@ -195,5 +196,115 @@ describe('Repository.seedSetting', () => {
     await chosen.importAll(JSON.parse(JSON.stringify(fresh.exportAll())));
 
     expect([chosen.setting('locale', 'en'), fresh.setting('locale', 'en')]).toEqual(['he', 'he']);
+  });
+});
+
+describe('two instances of the app on one device', () => {
+  const settingsKey = (v: string) => `locale:${v}`;
+
+  async function pair() {
+    const store = new MemoryStore();
+    const open = async () => {
+      const r = new Repository(store, 'web_phone');
+      await r.load();
+      return r;
+    };
+    return { store, open, a: await open(), b: await open() };
+  }
+
+  it('keeps what each one saved, whichever writes last', async () => {
+    const { open, a, b } = await pair();
+
+    await b.setSetting(settingsKey('web_phone'), 'he');
+    await a.setSetting('textSize', 'large'); // `a` has not seen what `b` saved
+
+    const fresh = await open();
+    expect(fresh.setting(settingsKey('web_phone'), 'en')).toBe('he');
+    expect(fresh.setting('textSize', 'normal')).toBe('large');
+  });
+
+  it('keeps a track one instance saved when the other saves a different one', async () => {
+    const { open, a, b } = await pair();
+
+    await b.saveTrack({ ...daf, id: 't_b', title: 'From the tab' });
+    await a.saveTrack({ ...daf, id: 't_a', title: 'From the app' });
+
+    expect((await open()).tracks().map((t) => t.id).sort()).toEqual(['t_a', 't_b']);
+  });
+
+  it('keeps the list of documents waiting to upload from both', async () => {
+    const { open, a, b } = await pair();
+
+    await b.setSetting('x', 1);
+    await a.saveTrack(daf);
+
+    const fresh = await open();
+    expect([fresh.isDirty('settings'), fresh.isDirty('tracks')]).toEqual([true, true]);
+  });
+
+  it('shows the other instance\u2019s saves after refresh, and says when it saved something itself', async () => {
+    const { a, b } = await pair();
+    let saved = 0;
+    b.onPersisted(() => saved++);
+
+    await a.setSetting('x', 1);
+    expect(b.setting('x', 0)).toBe(0);
+    await b.refresh();
+    await b.setSetting('y', 2);
+
+    expect(b.setting('x', 0)).toBe(1);
+    expect(saved).toBe(1);
+  });
+});
+
+describe('a local document that cannot be read', () => {
+  const newer = { schemaVersion: 99, records: { displayName: { value: 'Dana', hlc: '000001700000000-00000-other' } } };
+
+  async function withUnreadableSettings() {
+    const store = new MemoryStore();
+    await store.set('doc:settings', newer);
+    const r = new Repository(store, 'dev');
+    await r.load();
+    return { store, repo: r };
+  }
+
+  it('is left exactly as it was when the person changes a setting, and the change is refused', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { store, repo: r } = await withUnreadableSettings();
+
+    await expect(r.setSetting('lang', 'he')).rejects.toThrow(SchemaTooNewError);
+
+    expect(await store.get('doc:settings')).toEqual(newer);
+  });
+
+  it('does not stop the other documents from being saved', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { repo: r } = await withUnreadableSettings();
+
+    await r.saveTrack(daf);
+
+    expect(r.tracks()).toHaveLength(1);
+  });
+
+  it('is named, with why, so the person can be told', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { repo: r } = await withUnreadableSettings();
+
+    expect(r.unreadableDocs().map(([name]) => name)).toEqual(['settings']);
+  });
+});
+
+describe('time stamps in a document', () => {
+  const doc = (hlc: string) => ({ schemaVersion: 1, records: { a: { value: 1, hlc } } });
+
+  it.each([
+    ['a well formed stamp', '000001700000000-00000-dev_a', true],
+    ['letters where the time should be', 'zzzzzzzzzzzzzzzzzzzzzzzz', false],
+    ['a time of too few digits', '1700000000-00000-dev_a', false],
+    ['a missing device', '000001700000000-00000-', false],
+    ['an empty stamp', '', false],
+  ])('accepts only a well formed one: %s', (_name, hlc, accepted) => {
+    if (accepted) expect(() => parseDoc('settings', doc(hlc))).not.toThrow();
+    else expect(() => parseDoc('settings', doc(hlc))).toThrow();
   });
 });
