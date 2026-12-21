@@ -242,6 +242,28 @@ describe('two instances of the app on one device', () => {
     expect([fresh.isDirty('settings'), fresh.isDirty('tracks')]).toEqual([true, true]);
   });
 
+  it.each([
+    ['right after loading', 0, async (_a: Repository, b: Repository) => b.refresh()],
+    [
+      'twice in a row after another instance saved',
+      1,
+      async (a: Repository, b: Repository) => {
+        await a.setSetting('x', 1);
+        await b.refresh();
+        await b.refresh();
+      },
+    ],
+  ])('tells listeners about a change only when there is one: %s', async (_name, expected, act) => {
+    const { a, b } = await pair();
+    let notified = 0;
+    b.subscribe(() => notified++);
+
+    await act(a, b);
+
+    // A listener that starts a sync on every notification would otherwise start one sync after another.
+    expect(notified).toBe(expected);
+  });
+
   it('shows the other instance\u2019s saves after refresh, and says when it saved something itself', async () => {
     const { a, b } = await pair();
     let saved = 0;

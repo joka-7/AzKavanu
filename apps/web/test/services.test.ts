@@ -106,6 +106,35 @@ describe('SyncController.syncNow language', () => {
   });
 });
 
+describe('SyncController.syncNow does not keep itself going', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => localStorage.clear());
+
+  it('settles after the first sync and the one that uploads this device\u2019s language, instead of syncing on and on', async () => {
+    const auth = new FakeAuth(['grant']);
+    await auth.renew();
+    const store = new MemoryStore();
+    const repo = new Repository(store, 'test');
+    await repo.load();
+    const drive = Object.assign(new MemoryDrive(), { account: async () => ({ id: 'me', email: 'me@example.org' }) });
+    const groups = new GroupManager(repo, store, new MemoryGroupFiles(), new WebCryptoSigner(store), () => '2026-11-12');
+    const sync = new SyncController(repo, store, { auth, drive, groups, groupFiles: new GoogleGroupFiles(async () => 'unused') });
+    let syncing = 0;
+    sync.subscribe(() => {
+      if (sync.getStatus().state === 'syncing') syncing++;
+    });
+
+    await sync.syncNow();
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    const afterFollowUp = syncing;
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+
+    // The first sync saves this device's language, and the follow-up uploads it; nothing after that has a reason to sync.
+    expect(afterFollowUp).toBe(2);
+    expect(syncing).toBe(2);
+  }, 15_000);
+});
+
 describe('SyncController.isRenewing', () => {
   beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
   afterEach(() => localStorage.clear());

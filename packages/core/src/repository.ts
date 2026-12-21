@@ -68,21 +68,30 @@ export class Repository {
    * installed one and a browser tab) share one store, and each only learns of the other's saves here.
    */
   async refresh(): Promise<void> {
+    let changed = false;
     for (const key of await this.store.keys()) {
       if (!key.startsWith(DOC_PREFIX)) continue;
       const name = key.slice(DOC_PREFIX.length);
       try {
         const doc = parseDoc(name, await this.store.get(key));
-        this.unreadableByName.delete(name);
-        this.docs.set(name, mergeDocs(this.getDoc(name), doc).merged);
+        if (this.unreadableByName.delete(name)) changed = true;
+        const { merged, localChanged } = mergeDocs(this.getDoc(name), doc);
+        if (localChanged) changed = true;
+        this.docs.set(name, merged);
         this.observe(doc);
       } catch (err) {
-        if (!this.unreadableByName.has(name)) console.warn(`Leaving unreadable local document ${name} untouched`, err);
+        if (!this.unreadableByName.has(name)) {
+          console.warn(`Leaving unreadable local document ${name} untouched`, err);
+          changed = true;
+        }
         this.unreadableByName.set(name, err instanceof Error ? err : new Error(String(err)));
       }
     }
-    this.dirty = dirtyNames(await this.store.get(DIRTY_KEY));
-    this.emit();
+    const dirty = dirtyNames(await this.store.get(DIRTY_KEY));
+    if (dirty.size !== this.dirty.size || [...dirty].some((name) => !this.dirty.has(name))) changed = true;
+    this.dirty = dirty;
+    // Only a real change is announced: a listener that starts a sync would otherwise start one after another.
+    if (changed) this.emit();
   }
 
   /** Local documents that could not be read, with why; saving to one is refused rather than replacing it. */
