@@ -1,6 +1,7 @@
 import { parseDoneHash, parseMeetingLink, type ISODate, type MeetingDraft } from '@kavanu/core';
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
+import { useConfirm } from './confirm';
 import { InstallBanner } from './InstallBanner';
 import { SyncStartNotice } from './SyncStartNotice';
 import { ViewBoundary } from './ViewBoundary';
@@ -88,6 +89,7 @@ export function App() {
   const status = useSyncStatus();
   const { sync, persistent } = useServices();
   const repo = useRepo();
+  const confirm = useConfirm();
   const [doneNote, setDoneNote] = useState<string | null>(null);
   // Offered on the first visit, unless the person came to a place (an invitation, or back from another app).
   const [tourOpen, setTourOpen] = useState(() => prefs.get(TOUR_SEEN_KEY) !== '1' && !location.hash && !location.search);
@@ -121,8 +123,11 @@ export function App() {
     const track = repo.track(back.trackId);
     if (!track) return setDoneNote(t.doneFromAppUnknown);
     // A link can be opened by anyone who sends it, so nothing changes until the person agrees.
-    if (!window.confirm(t.confirmDoneFromApp(track.title, back.date))) return;
-    void repo.setDone(back.trackId, back.date, true).then(() => setDoneNote(t.doneFromApp(track.title, back.date)));
+    void confirm(t.confirmDoneFromApp(track.title, back.date), { confirmLabel: t.markDoneBtn }).then(async (agreed) => {
+      if (!agreed) return;
+      await repo.setDone(back.trackId, back.date, true);
+      setDoneNote(t.doneFromApp(track.title, back.date));
+    });
   });
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- reading the URL syncs with an external system; a "done" link must be applied once on arrival

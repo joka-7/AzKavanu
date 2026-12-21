@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner } from '@kavanu/core';
 import { SyncController } from '../src/services';
-import { renderWith, testServices } from './services';
+import { answerConfirm, renderWith, testServices } from './services';
 
 /** Drive connected with group access, and groups kept in memory instead of Drive. */
 class ConnectedSync extends SyncController {
@@ -224,6 +224,19 @@ describe('App', () => {
       expect(pressedMode()).toBe('Study');
       expect(currentTab()).toBe('Groups');
     });
+  });
+
+  it('asks in the app before a done link marks a track, and marks it only when agreed', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false });
+    history.replaceState(null, '', `/#done=${track.id}&day=2026-03-05`);
+    renderWith(services, <App />);
+    await settle();
+
+    await answerConfirm(true);
+    await settle();
+
+    expect(services.repo.isDone(track.id, '2026-03-05')).toBe(true);
   });
 
   it('warns when this browser will not keep the data', async () => {

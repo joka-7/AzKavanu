@@ -586,3 +586,8 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 /* Keep the edit pencil beside the title instead of wrapping under it, so the card hugs its text */
 .track-list li { flex-wrap: nowrap; }
 .track-list .more-btn { flex: none; }
+
+/* Group actions: the main ones get a full row, the rest sit two to a row with room between them */
+.group-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.group-actions .btn.primary { grid-column: 1 / -1; }
+.group-actions .btn { min-height: 48px; }
