@@ -170,6 +170,7 @@ input:not([type='checkbox']):not([type='radio']), select {
 .day-toggle { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 .day-toggle[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .reminder { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.reminder, .extra-link { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
 .reminder input[type='time'] { width: auto; }
 
 /* Groups */
@@ -578,3 +579,6 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .hm[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
 .day-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
 .day-info .btn { margin-inline-start: auto; }
+
+.track-list .schedule-chip { white-space: normal; max-width: 100%; border-radius: 14px; line-height: 1.4; }
+.track-text .chip { max-width: 100%; white-space: normal; }

@@ -19,7 +19,7 @@ import { useConfirm } from '../confirm';
 import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
-import { EventPanel } from './EventPanel';
+import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
@@ -397,6 +397,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             {/* Inside a sheet, the sheet's own Close button does this. */}
             {!onCancel && (
               <button className="btn" onClick={closePicker}>
+                <Icon name="close" />
                 {t.cancel}
               </button>
             )}
@@ -756,7 +757,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 }
               />
               <button type="button" className="btn" onClick={() => set({ extraLinks: draft.extraLinks.filter((_, j) => j !== i) })}>
-                {t.remove}
+                <Icon name="trash" />
+                {t.removeExtraLink}
               </button>
             </div>
           ))}
@@ -798,7 +800,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 onChange={(days) => set({ reminders: draft.reminders.map((x, j) => (j === i ? withDays(x, days) : x)) })}
               />
               <button type="button" className="btn" onClick={() => set({ reminders: draft.reminders.filter((_, j) => j !== i) })}>
-                {t.remove}
+                <Icon name="trash" />
+                {t.removeReminder}
               </button>
             </div>
           ))}
@@ -812,6 +815,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                 })
               }
             >
+              <Icon name="plus" />
               {t.addReminder}
             </button>
           )}
@@ -823,10 +827,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
 
         <div className="actions">
           <button type="submit" className="btn primary">
+            <Icon name="check" />
             {t.save}
           </button>
           {!onCancel && (
             <button type="button" className="btn" onClick={() => setDraft(null)}>
+              <Icon name="close" />
               {t.cancel}
             </button>
           )}
@@ -849,6 +855,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           {tracks.length > 0 && <span className="chip">{t.activeTracks(tracks.length)}</span>}
         </div>
         <button className="btn primary" onClick={() => setPicking(true)}>
+          <Icon name="plus" />
           {t.newTrack}
         </button>
       </div>
@@ -900,8 +907,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                   {tr.goal && <span className="chip">{t.goalCountdown(tr.goal.kind, diffDays(tr.goal.date, todayIso))}</span>}
                   {tr.notes && <span className="muted small">{tr.notes}</span>}
                   <button type="button" className="btn" onClick={() => setCalendarFor(tr)}>
-                    <Icon name="calendar" />
-                    {t.addToCalendarBtn}
+                    <Icon name="bell" />
+                    {t.remindersAndCalendar}
                   </button>
                 </div>
                 <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(withJudaism(toDraft(tr)))}>
@@ -914,7 +921,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           })}
         </ul>
       )}
-      {calendarFor && <EventPanel repo={repo} track={calendarFor} date={todayIso} onClose={() => setCalendarFor(null)} />}
+      {calendarFor && <ReminderOrCalendar repo={repo} track={calendarFor} date={todayIso} onClose={() => setCalendarFor(null)} />}
     </section>
   );
 }

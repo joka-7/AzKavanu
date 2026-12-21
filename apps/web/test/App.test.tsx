@@ -55,6 +55,7 @@ describe('App', () => {
   });
 
   it.each([
+    ['small', '90%'],
     ['normal', '100%'],
     ['large', '125%'],
     ['larger', '150%'],

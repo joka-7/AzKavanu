@@ -17,7 +17,7 @@ import {
   parseGroupDoc,
   PRIVATE_GROUP_SCHEMA_VERSION,
   APPROVAL_GROUP_SCHEMA_VERSION,
-  RECURRING_MEETING_SCHEMA_VERSION,
+  CALL_LINK_GROUP_SCHEMA_VERSION,
   recordMessage,
   type TrackInput,
 } from '../src';
@@ -341,7 +341,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(RECURRING_MEETING_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(CALL_LINK_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 
   describe('owner-only groups', () => {
@@ -870,7 +870,7 @@ describe('member approval in groups with a size limit', () => {
       const { files, fileId } = await approving();
       const parsed = parseGroupDoc(await files.download(fileId));
       expect(parsed.schemaVersion).toBe(APPROVAL_GROUP_SCHEMA_VERSION);
-      expect(() => parseGroupDoc({ ...parsed, schemaVersion: RECURRING_MEETING_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
+      expect(() => parseGroupDoc({ ...parsed, schemaVersion: CALL_LINK_GROUP_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
 
       const open = await setup();
       expect((await open.dana.groups.peek(open.fileId)).approval).toBe(false);
@@ -1180,6 +1180,48 @@ describe('updating the group\'s plan', () => {
     await dana.groups.updateNote(groupId, '   ');
     await eli.groups.sync();
     expect(eli.groups.groups()[0]!.description).toBeUndefined();
+  });
+
+  it.each(['progress', 'schedule'] as const)('lets the owner of a %s group set a call link, which members see and which raises the file version', async (mode) => {
+    const { files, dana, eli, groupId } = await groupOf(mode);
+
+    await dana.groups.updateCallLink(groupId, '  https://meet.google.com/abc-defg-hij  ');
+    await eli.groups.sync();
+
+    expect(eli.groups.groups()[0]!.callLink).toBe('https://meet.google.com/abc-defg-hij');
+    const file = await files.download(dana.repo.memberships()[groupId]!.driveFileId);
+    expect(parseGroupDoc(file).schemaVersion).toBe(CALL_LINK_GROUP_SCHEMA_VERSION);
+
+    await dana.groups.updateCallLink(groupId, '   ');
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.callLink).toBeUndefined();
+  });
+
+  it.each([
+    ['a member', 'eli', 'https://zoom.us/j/1', /owner/],
+    ['the owner, with something that is not a web address', 'dana', 'javascript:alert(1)', /web address/],
+    ['the owner, with a link over the limit', 'dana', `https://x.example/${'a'.repeat(300)}`, /web address/],
+  ])('refuses a call link from %s', async (_name, who, link, message) => {
+    const group = await groupOf('progress');
+
+    await expect(group[who as 'dana' | 'eli'].groups.updateCallLink(group.groupId, link)).rejects.toThrow(message);
+  });
+
+  it('makes a group with a call link at the version that allows it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const track = await dana.repo.saveTrack(daf);
+
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: track.id, callLink: 'https://zoom.us/j/123' });
+
+    expect(dana.groups.groups().find((g) => g.id === id)?.callLink).toBe('https://zoom.us/j/123');
+    expect(parseGroupDoc(await files.download(dana.repo.memberships()[id]!.driveFileId)).schemaVersion).toBe(CALL_LINK_GROUP_SCHEMA_VERSION);
+  });
+
+  it('rejects a group file that carries a call link below the version that allows it, or one that is not a web address', () => {
+    const meta = (callLink: string) => ({ kind: 'meta', id: 'g', name: 'G', callLink, track: { title: 'T', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' } }, mode: 'progress', hlc: '0000000000001-0000-d' });
+    expect(() => parseGroupDoc({ schemaVersion: CALL_LINK_GROUP_SCHEMA_VERSION - 1, records: { meta: meta('https://zoom.us/j/1') } })).toThrow();
+    expect(() => parseGroupDoc({ schemaVersion: CALL_LINK_GROUP_SCHEMA_VERSION, records: { meta: meta('javascript:alert(1)') } })).toThrow();
   });
 
   it('signs a changed group record even when this device has no saved copy of the signed group file', async () => {
