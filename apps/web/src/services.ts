@@ -242,6 +242,8 @@ export class SyncController {
       const revision = this.repo.getRevision();
       const report = await this.engine.sync();
       if (this.auth?.hasGroupAccess()) await this.groups?.sync();
+      // After the first sync, not before: a device new to this account follows the language chosen elsewhere once, then keeps its own.
+      await pinDeviceLocale(this.repo);
       this.lastRevisionSynced = report.pulled.length ? this.repo.getRevision() : revision;
       this.set({ state: 'synced', at: Date.now(), report });
       if (this.repo.getRevision() !== this.lastRevisionSynced) this.schedule();
@@ -405,9 +407,6 @@ export async function createServices(): Promise<Services> {
     // Stored from the first run on, so a later change to the defaults never changes a person's language.
     await repo.seedSetting('locale', defaults.locale);
   }
-  // The language is this device's own from here on: another device on the same account cannot change it.
-  await pinDeviceLocale(repo);
-
   const notifier = createNotifier();
   let replanTimer: number | undefined;
   const replanReminders = () => {

@@ -38,9 +38,11 @@ export class WebNotifier implements Notifier {
   }
 
   async reconcile(desired: DesiredNotification[]): Promise<void> {
+    const granted = (await this.permission()) === 'granted';
+    // Cleared after the await: two overlapping calls would otherwise each set timers and leak the first set.
     for (const id of this.timers.values()) clearTimeout(id);
     this.timers.clear();
-    if ((await this.permission()) !== 'granted') return;
+    if (!granted) return;
     const now = Date.now();
     for (const n of desired) {
       const delay = n.fireAt - now;

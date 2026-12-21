@@ -413,6 +413,7 @@ AzKavanu/
 │       │   └── sw-notify.js                      # Service-worker hook: tapping a reminder opens the day's study link
 │       ├── src/
 │       │   ├── platform/
+│       │   │   ├── boundedJson.ts
 │       │   │   ├── deviceCalendar.ts             # Opens the phone's calendar app on a filled-in event, through the app's own…
 │       │   │   ├── googleAuth.ts                 # AccessTokenSource contract and the browser's Google Identity Services token…
 │       │   │   ├── googleDrive.ts                # DrivePort over the Drive REST API, confined to the app-data folder
@@ -465,12 +466,14 @@ AzKavanu/
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── materialSearch.ts
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
+│       │   ├── readJsonFile.ts
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
 │       │   ├── vite-env.d.ts
 │       │   └── when.ts
 │       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
 │       │   ├── platform/
+│       │   │   ├── boundedJson.test.ts
 │       │   │   ├── googleAuth.test.ts
 │       │   │   ├── googleDrive.test.ts
 │       │   │   ├── googleGroupFiles.test.ts
@@ -503,6 +506,7 @@ AzKavanu/
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── i18n.test.ts
 │       │   ├── joinLink.test.ts
+│       │   ├── readJsonFile.test.ts
 │       │   ├── services.test.ts
 │       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)

@@ -51,7 +51,10 @@ export function findDuplicateTracks(repo: Repository): DuplicateSet[] {
   return sets.sort((a, b) => (a.keep.id < b.keep.id ? -1 : 1));
 }
 
-const sameReminder = (a: ReminderRule, b: ReminderRule) => a.time === b.time && a.onlyIfNotDone === b.onlyIfNotDone;
+const dayKey = (r: ReminderRule) => [...(r.days ?? [])].sort((x, y) => x - y).join(',');
+
+// A Friday-only 14:00 and an every-day 14:00 are different rules, so the days take part in the comparison.
+const sameReminder = (a: ReminderRule, b: ReminderRule) => a.time === b.time && a.onlyIfNotDone === b.onlyIfNotDone && dayKey(a) === dayKey(b);
 
 /** The kept track's reminders plus any the extra had that it lacks, up to the track limit of 10. */
 function mergeReminders(kept: readonly ReminderRule[], extra: readonly ReminderRule[]): ReminderRule[] {

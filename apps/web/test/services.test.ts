@@ -85,6 +85,27 @@ describe('SyncController.syncNow', () => {
   });
 });
 
+describe('SyncController.syncNow language', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => localStorage.clear());
+
+  it('pins this device\u2019s language only after the first sync, so a new device follows the account once', async () => {
+    const auth = new FakeAuth(['grant']);
+    await auth.renew();
+    const store = new MemoryStore();
+    const repo = new Repository(store, 'test');
+    await repo.load();
+    const drive = Object.assign(new MemoryDrive(), { account: async () => ({ id: 'me', email: 'me@example.org' }) });
+    const groups = new GroupManager(repo, store, new MemoryGroupFiles(), new WebCryptoSigner(store), () => '2026-11-12');
+    const sync = new SyncController(repo, store, { auth, drive, groups, groupFiles: new GoogleGroupFiles(async () => 'unused') });
+    expect(repo.setting('locale:test', null)).toBeNull();
+
+    await sync.syncNow();
+
+    expect(repo.setting('locale:test', null)).not.toBeNull();
+  });
+});
+
 describe('SyncController.isRenewing', () => {
   beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
   afterEach(() => localStorage.clear());

@@ -5,6 +5,7 @@ import { saveFile } from '../download';
 import { describeError } from '../errors';
 import { useConfirm } from '../confirm';
 import { setDeviceLocale } from '../deviceLanguage';
+import { readJsonFile } from '../readJsonFile';
 import { intlFor, type Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
@@ -82,7 +83,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
     e.currentTarget.value = ''; // Choosing the same file again must fire another change.
     if (!file) return;
     try {
-      const { changed } = await repo.importAll(JSON.parse(await file.text()));
+      const { changed } = await repo.importAll(await readJsonFile(file));
       setImportNote({ ok: true, text: t.importDone(changed) });
     } catch (err) {
       console.warn('Import failed', err);

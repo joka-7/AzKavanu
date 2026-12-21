@@ -487,6 +487,45 @@ describe('GroupsView joining a group that approves its members', () => {
   });
 });
 
+describe('GroupsView joining from a link without the owner key', () => {
+  afterEach(cleanup);
+
+  async function openKeylessInvitation() {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Signed', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const fileId = dana.repo.memberships()[id]!.driveFileId;
+    const eli = await person('Eli', files);
+    const sync = new ConnectedSync(eli.repo, eli.store, null);
+    sync.groups = eli.groups;
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="learn" onSwitchMode={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await settle();
+    return eli;
+  }
+
+  it('asks first, and joins nothing when the person cancels', async () => {
+    const eli = await openKeylessInvitation();
+
+    expect(screen.getByRole('alertdialog').textContent).toContain('does not carry the group owner');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+    await settle();
+
+    expect(Object.keys(eli.repo.memberships())).toEqual([]);
+  });
+
+  it('joins once the person agrees', async () => {
+    const eli = await openKeylessInvitation();
+
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Join' }));
+    await settle();
+
+    expect(Object.keys(eli.repo.memberships())).toHaveLength(1);
+  });
+});
+
 describe('GroupsView after joining from a link', () => {
   afterEach(cleanup);
 
