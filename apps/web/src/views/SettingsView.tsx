@@ -181,9 +181,9 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       <section className="card">
         <h2 className="section-label">{t.textSize}</h2>
         <div className="segmented wide" role="group" aria-label={t.textSize}>
-          {(['normal', 'large', 'larger'] as const).map((size) => (
+          {(['small', 'normal', 'large', 'larger'] as const).map((size) => (
             <button key={size} aria-pressed={repo.setting('textSize', 'normal') === size} onClick={() => void repo.setSetting('textSize', size)}>
-              {size === 'normal' ? t.textNormal : size === 'large' ? t.textLarge : t.textLarger}
+              {size === 'small' ? t.textSmall : size === 'normal' ? t.textNormal : size === 'large' ? t.textLarge : t.textLarger}
             </button>
           ))}
         </div>

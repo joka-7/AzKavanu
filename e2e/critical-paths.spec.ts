@@ -63,7 +63,7 @@ test('an export can be imported into a fresh browser', async ({ page, browser })
   await fresh.goto('/');
   await dismissInstallBanner(fresh);
   await fresh.getByRole('button', { name: 'Settings', exact: true }).click();
-  await fresh.locator('input[type=file]').setInputFiles(file);
+  await fresh.locator('input[type=file]:not([aria-label])').setInputFiles(file);
   await expect(fresh.getByText(/^Imported\./)).toBeVisible();
   await fresh.getByRole('button', { name: 'Tracks', exact: true }).click();
   await expect(fresh.getByText('Mishnah review')).toBeVisible();

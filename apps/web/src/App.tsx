@@ -16,7 +16,7 @@ const ProgressView = lazy(() => import('./views/ProgressView').then((m) => ({ de
 const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
 
 /** What the root font size becomes for each saved text size; all text is in rem, so it all follows. */
-const TEXT_SIZES: Record<string, string> = { normal: '100%', large: '125%', larger: '150%' };
+const TEXT_SIZES: Record<string, string> = { small: '90%', normal: '100%', large: '125%', larger: '150%' };
 
 const TOUR_SEEN_KEY = 'azk.tourSeen';
 const MODE_KEY = 'azk.mode';

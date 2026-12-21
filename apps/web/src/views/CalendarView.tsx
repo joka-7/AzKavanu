@@ -16,13 +16,10 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useLocale, useRepo, useServices } from '../context';
+import { useLocale, useRepo } from '../context';
 import { intlFor, type Locale } from '../i18n';
-import { EventPanel } from './EventPanel';
+import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { Icon } from './Icon';
-import { Sheet } from './Sheet';
-import { WeekdayPicker } from './WeekdayPicker';
-import { TimeField } from './TimeField';
 import { startOnDay } from '../when';
 
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
@@ -158,15 +155,11 @@ function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthMode
 
 export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => void; initialDate?: ISODate | undefined }) {
   const repo = useRepo();
-  const { notifier } = useServices();
   const { locale, t } = useLocale();
-  const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'reminder' | 'event' } | null>(null);
+  const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'remind' } | null>(null);
   /** The study whose secondary actions (link, reminder, calendar) are showing. */
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const [linkText, setLinkText] = useState('');
-  const [reminderTime, setReminderTime] = useState('20:00');
-  const [reminderOnlyIfNotDone, setReminderOnlyIfNotDone] = useState(true);
-  const [reminderDays, setReminderDays] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   // Whether the month grid is shown; a per-device preference, so it is kept in this browser only.
   const [monthOpen, setMonthOpen] = useState(() => {
@@ -312,19 +305,17 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
               const run = s.optional ? 0 : streak(repo, track, today);
               const quota = periodProgress(track.schedule, selected, repo.doneDates(track.id));
               const open = panel?.trackId === track.id ? panel.kind : null;
-              const times = track.reminders.map((r) => r.time).sort().join(', ');
               const doneAt = done ? repo.progress(track.id, selected)?.doneAt : undefined;
               const doneAtDate = doneAt ? new Date(doneAt) : null;
               const completedText =
                 doneAtDate && !Number.isNaN(doneAtDate.getTime())
                   ? new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' }).format(doneAtDate)
                   : null;
-              const togglePanel = (kind: 'link' | 'reminder' | 'event') => {
+              const togglePanel = (kind: 'link' | 'remind') => {
                 setMessage(null);
                 if (open === kind) return setPanel(null);
                 setPanel({ trackId: track.id, kind });
                 if (kind === 'link') setLinkText(s.customUrl ?? '');
-                else setReminderTime(track.time?.start ?? '20:00');
               };
               return (
                 <li key={track.id} className={done ? 'session done' : 'session'} style={{ '--track': track.color }}>
@@ -410,18 +401,12 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                           {t.changeLink}
                         </button>
                       )}
-                      <button className="btn" aria-expanded={open === 'reminder'} onClick={() => togglePanel('reminder')}>
+                      <button className="btn" aria-expanded={open === 'remind'} onClick={() => togglePanel('remind')}>
                         <Icon name="bell" />
-                        {t.remindMe}
-                      </button>
-                      <button className="btn" aria-expanded={open === 'event'} onClick={() => togglePanel('event')}>
-                        <Icon name="calendar" />
-                        {t.addToCalendarBtn}
+                        {t.remindersAndCalendar}
                       </button>
                     </div>
                   )}
-
-                  {open === 'event' && <EventPanel repo={repo} track={track} date={selected} onClose={() => setPanel(null)} />}
 
                   {open === 'link' && (
                     <form
@@ -452,6 +437,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                       {message && <span className="error" role="alert">{message}</span>}
                       <div className="actions tight">
                         <button className="btn primary" disabled={!linkText.trim()}>
+                          <Icon name="check" />
                           {t.save}
                         </button>
                         {s.customUrl && (
@@ -464,47 +450,14 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                           </button>
                         )}
                         <button type="button" className="btn" onClick={() => setPanel(null)}>
+                          <Icon name="close" />
                           {t.cancel}
                         </button>
                       </div>
                     </form>
                   )}
 
-                  {open === 'reminder' && (
-                    <Sheet title={t.remindMe} onClose={() => setPanel(null)}>
-                    <form
-                      className="session-panel"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        // The reminder planner re-runs on every change, so the new reminder is scheduled right away.
-                        void repo.addReminder(track.id, reminderTime, reminderOnlyIfNotDone, reminderDays).then(() => setMessage(t.reminderSaved(reminderTime)));
-                      }}
-                    >
-                      {times && <span className="muted small">{t.reminderExisting(times)}</span>}
-                      <div className="field narrow">
-                        <span>{t.reminderAt}</span>
-                        <TimeField label={t.reminderAt} value={reminderTime} onChange={setReminderTime} />
-                      </div>
-                      <label className="choice">
-                        <input
-                          type="checkbox"
-                          checked={reminderOnlyIfNotDone}
-                          onChange={(e) => setReminderOnlyIfNotDone(e.target.checked)}
-                        />{' '}
-                        {t.onlyIfNotDone}
-                      </label>
-                      <WeekdayPicker selected={reminderDays} onChange={setReminderDays} />
-                      {!notifier.background && <span className="muted small">{t.browserReminderNote}</span>}
-                      {message && <span role="status">{message}</span>}
-                      <div className="actions tight">
-                        <button className="btn primary">{t.save}</button>
-                        <button type="button" className="btn" onClick={() => setPanel(null)}>
-                          {t.cancel}
-                        </button>
-                      </div>
-                    </form>
-                    </Sheet>
-                  )}
+                  {open === 'remind' && <ReminderOrCalendar repo={repo} track={track} date={selected} onClose={() => setPanel(null)} />}
                 </li>
               );
             })}
