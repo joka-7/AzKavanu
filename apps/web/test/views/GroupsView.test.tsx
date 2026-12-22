@@ -142,6 +142,22 @@ describe('GroupsView', () => {
     expect(dana.groups.groups()[0]?.callLink).toBe('https://zoom.us/j/123');
   });
 
+  it('shows one panel at a time under the group actions, each button saying what it opens', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
+    await show(dana, files);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    expect(screen.getByRole('button', { name: 'Group settings' }).getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(screen.getByRole('button', { name: 'Group settings' }).getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/call link/);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave or delete' }));
+
+    expect(screen.getByRole('button', { name: 'Group settings' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Delete group' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
+  });
+
   it('creates a group that approves every member when the owner ticks the box, with no size limit', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
