@@ -14,6 +14,7 @@ import { EventPanel } from './EventPanel';
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
 import { Icon } from './Icon';
+import { Linkified } from './Linkified';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
@@ -621,6 +622,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote, group.callLink ?? ''));
   const chatLink = whatsappGroupLink(group.description ?? '');
+  const noteText = withoutWhatsappGroupLink(group.description ?? '');
   const phones = parseInvitePhones(invitePhone);
   const phone = phones.valid.length === 1 ? (phones.valid[0] ?? null) : null;
   const week = weeklySummary(readableMembers, weekPeriod);
@@ -802,19 +804,30 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
           {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         </details>
-        {group.description && withoutWhatsappGroupLink(group.description) && <p>{withoutWhatsappGroupLink(group.description)}</p>}
-        {chatLink && (
-          <p>
-            <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
-              {t.meetingJoinWhatsapp}
-            </a>
-          </p>
-        )}
-        {owner && noteDraft === null && (
-          <button className="btn" onClick={() => setNoteDraft(group.description ?? '')}>
-            <Icon name="edit" />
-            {t.editGroupNote}
-          </button>
+        {(noteText || chatLink || (owner && noteDraft === null)) && (
+          <div className="group-note">
+            {noteText && (
+              <p className="note-text">
+                <Linkified text={noteText} />
+              </p>
+            )}
+            {(chatLink || (owner && noteDraft === null)) && (
+              <div className="actions">
+                {chatLink && (
+                  <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
+                    <Icon name="link" />
+                    {t.meetingJoinWhatsapp}
+                  </a>
+                )}
+                {owner && noteDraft === null && (
+                  <button className="btn" onClick={() => setNoteDraft(group.description ?? '')}>
+                    <Icon name="edit" />
+                    {t.editGroupNote}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
         {owner && noteDraft !== null && (
           <>
