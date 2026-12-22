@@ -1,5 +1,5 @@
 import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
@@ -608,6 +608,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [heir, setHeir] = useState('');
   /** Owner: editing the note every member sees on the group. */
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const actionHints = useId();
   /** The period the progress summary covers, and whether the ways to share it are showing. */
   const [weekPeriod, setWeekPeriod] = useState<SummaryPeriod>(7);
   const [weekShareOpen, setWeekShareOpen] = useState(false);
@@ -1089,6 +1090,73 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         </div>
         </Sheet>
       )}
+      <div className="group-actions">
+        {owner && (
+          <button className="btn primary" aria-expanded={inviteOpen} onClick={toggleInvite}>
+            <Icon name="userPlus" />
+            {t.invitePeople}
+          </button>
+        )}
+        {group.callLink && (
+          <a className="btn primary" href={group.callLink} target="_blank" rel="noopener noreferrer">
+            <Icon name="link" />
+            {t.joinCall}
+          </a>
+        )}
+        {myTrack && (
+          <button className="btn action-row" aria-labelledby={`${actionHints}-cal-name`} aria-describedby={`${actionHints}-cal`} aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+            <Icon name="calendar" />
+            <span>
+              <strong id={`${actionHints}-cal-name`}>{t.addToCalendarBtn}</strong>
+              <small id={`${actionHints}-cal`}>{t.groupCalendarHint}</small>
+            </span>
+          </button>
+        )}
+        {owner && (
+          <button
+            className="btn action-row"
+            aria-labelledby={`${actionHints}-set-name`} aria-describedby={`${actionHints}-set`}
+            aria-expanded={settingsOpen}
+            onClick={() => {
+              setSettingsOpen(!settingsOpen);
+              setMoreOpen(false);
+              setHandOverOpen(false);
+              setNameDraft(group.name);
+              setCallDraft(group.callLink ?? '');
+              setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
+            }}
+          >
+            <Icon name="gear" />
+            <span>
+              <strong id={`${actionHints}-set-name`}>{t.groupSettings}</strong>
+              <small id={`${actionHints}-set`}>{t.groupSettingsHint}</small>
+            </span>
+          </button>
+        )}
+        {owner ? (
+          <button
+            className="btn action-row"
+            aria-labelledby={`${actionHints}-more-name`} aria-describedby={`${actionHints}-more`}
+            aria-expanded={moreOpen}
+            onClick={() => {
+              setMoreOpen(!moreOpen);
+              setInviteOpen(false);
+              setSettingsOpen(false);
+            }}
+          >
+            <Icon name="leave" />
+            <span>
+              <strong id={`${actionHints}-more-name`}>{t.groupMore}</strong>
+              <small id={`${actionHints}-more`}>{t.groupMoreHint}</small>
+            </span>
+          </button>
+        ) : (
+          <button className="btn danger" disabled={busy} onClick={() => void leave()}>
+            <Icon name="leave" />
+            {t.leaveGroup}
+          </button>
+        )}
+      </div>
       {owner && moreOpen && (
         <div className="invite-panel">
           {group.signed && others.length > 0 && !group.successor && (
@@ -1193,60 +1261,6 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-
-      <div className="group-actions">
-        {owner && (
-          <button className="btn primary" aria-expanded={inviteOpen} onClick={toggleInvite}>
-            <Icon name="userPlus" />
-            {t.invitePeople}
-          </button>
-        )}
-        {group.callLink && (
-          <a className="btn primary" href={group.callLink} target="_blank" rel="noopener noreferrer">
-            <Icon name="link" />
-            {t.joinCall}
-          </a>
-        )}
-        {myTrack && (
-          <button className="btn" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
-            <Icon name="calendar" />
-            {t.addToCalendarBtn}
-          </button>
-        )}
-        {owner && (
-          <button
-            className="btn"
-            aria-expanded={settingsOpen}
-            onClick={() => {
-              setSettingsOpen(!settingsOpen);
-              setNameDraft(group.name);
-              setCallDraft(group.callLink ?? '');
-              setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
-            }}
-          >
-            <Icon name="gear" />
-            {t.groupSettings}
-          </button>
-        )}
-        {owner ? (
-          <button
-            className="btn"
-            aria-expanded={moreOpen}
-            onClick={() => {
-              setMoreOpen(!moreOpen);
-              setInviteOpen(false);
-            }}
-          >
-            <Icon name="leave" />
-            {t.groupMore}
-          </button>
-        ) : (
-          <button className="btn danger" disabled={busy} onClick={() => void leave()}>
-            <Icon name="leave" />
-            {t.leaveGroup}
-          </button>
-        )}
-      </div>
       {calendarOpen && myTrack && (
         <EventPanel
           repo={repo}
