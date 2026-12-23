@@ -156,6 +156,7 @@ export const fr: Strings = {
   driveConnect: 'Connecter Google Drive',
   driveReconnect: 'Se reconnecter',
   driveReason: (reason) => `Réponse de Google : ${reason}`,
+  popupBlocked: "Votre navigateur a bloqué la fenêtre de connexion Google. Autorisez les fenêtres pop-up pour ce site (icône dans la barre d'adresse), puis réessayez.",
   reconnectBanner: 'La synchronisation est en pause. Pour synchroniser avec Drive, touchez ici ou n’importe où sur l’écran. Vos modifications sont enregistrées ici.',
   syncStarting: 'Synchronisation avec Drive… Une fenêtre Google peut s’ouvrir un instant et se fermer toute seule. C’est normal.',
   driveNeedsReconnect: 'Votre session Google a expiré. Les modifications sont enregistrées ici et seront synchronisées après votre reconnexion.',
