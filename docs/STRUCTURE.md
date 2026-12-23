@@ -374,6 +374,7 @@ AzKavanu/
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── Icon.tsx
 │       │   │   ├── KeyMissingNotice.tsx
+│       │   │   ├── Linkified.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── NoteWithChat.tsx
 │       │   │   ├── PathImport.tsx
@@ -428,6 +429,7 @@ AzKavanu/
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
+│       │   │   ├── Linkified.test.tsx
 │       │   │   ├── PathImport.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── ReminderOrCalendar.test.tsx

@@ -63,6 +63,9 @@ export function googleRemote(repo: Repository, store: LocalStorePort, auth: Acce
   };
 }
 
+/** The reason Google's sign-in gives when the browser stops its window from opening. */
+export const POPUP_BLOCKED = 'popup_failed_to_open';
+
 /** Owns Drive connection state and decides when to run the sync engine. */
 export class SyncController {
   private status: SyncStatus;
@@ -130,6 +133,14 @@ export class SyncController {
     return !!prefs.get(CONNECTED_FLAG);
   }
 
+  /**
+   * Loads Google's sign-in before the tap that needs it. A browser lets a window open only from the
+   * tap itself, so if the script is still loading when the tap lands, the window is blocked.
+   */
+  prepareSignIn(): void {
+    if (!isNative) this.auth?.preload();
+  }
+
   /** Call from a click handler: may open Google's consent popup. */
   async connect(): Promise<void> {
     this.gestureRenewalDeclined = false;
@@ -185,7 +196,7 @@ export class SyncController {
       // A closed or dismissed Google window is not a failure: stay ready for a tap on Reconnect.
       if (err instanceof AuthRequiredError) {
         if (fromGesture) this.gestureRenewalDeclined = true;
-        if (this.status.state !== 'synced') this.set({ state: 'needsReconnect' });
+        if (this.status.state !== 'synced') this.set({ state: 'needsReconnect', ...(err.message ? { reason: err.message } : {}) });
       } else this.set({ state: 'error', error: err });
     } finally {
       this.setRenewing(false);
