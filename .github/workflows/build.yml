@@ -1,14 +1,20 @@
 name: Build
 
+# Pushes to any branch used to run this too, so every push to a PR's branch
+# ran it twice; the account ran out of its monthly Actions minutes in
+# December 2026. A branch is checked through its PR, and main after merging.
 on:
   push:
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**/*.md", "docs/**"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,6 +50,8 @@ jobs:
 
   android:
     name: Build Android APK
+    # On main the Android release workflow builds and signs the APK itself.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

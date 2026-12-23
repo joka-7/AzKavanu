@@ -633,12 +633,12 @@ The privacy policy is `apps/web/public/privacy.html`, in English and Hebrew, lin
 
 ## Getting a build without a development machine
 
-Every push runs the **Build** workflow on GitHub Actions. Open the run under the repository's *Actions* tab and download:
+Every pull request, and every push to `main`, runs the **Build** workflow on GitHub Actions (not when only Markdown or `docs/` changed). Open the run under the repository's *Actions* tab and download:
 
-- `kavanu-debug-apk`: an installable debug APK (allow installing from unknown sources on the phone). It is not signed with the app's key, so Google sign-in does not work in it.
+- `kavanu-debug-apk` (pull requests only): an installable debug APK (allow installing from unknown sources on the phone). It is not signed with the app's key, so Google sign-in does not work in it.
 - `kavanu-web`: the static web build
 
-Every push to `main` also runs **Android release**, which signs the APK with the app's permanent key and publishes it as a GitHub release. The latest is always at <https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk>. It needs the signing secrets described under *Android* below.
+A push to `main` that changes the app (`apps/web/`, `packages/` or the npm manifests) also runs **Android release**, which signs the APK with the app's permanent key and publishes it as a GitHub release. The latest is always at <https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk>. It needs the signing secrets described under *Android* below.
 
 The web app is published by Vercel (project root `apps/web`) on every push to `main`, at <https://kavanu-yahad.vercel.app>. CI reads the Google settings from repository variables named like the `.env` entries below; Vercel reads them from its own project settings.
 

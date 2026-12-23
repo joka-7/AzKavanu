@@ -3,10 +3,16 @@ name: Security
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
   schedule:
     - cron: '0 6 * * 1'
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -60,6 +66,9 @@ jobs:
 
   codeql:
     name: CodeQL
+    # The slowest scan, and its results can't be uploaded on this plan (see
+    # below): on main and weekly, not on every PR push.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       actions: read

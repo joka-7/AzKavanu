@@ -1,6 +1,6 @@
 name: Android release
 
-# On every push to main: builds the Android app, signs it with the app's permanent
+# On every push to main that changes the app: builds the Android app, signs it with the app's permanent
 # key and publishes it as a GitHub release, so the latest APK is always at
 #   https://github.com/joka-7/AzKavanu/releases/latest/download/AzKavanu.apk
 # Pull requests still get an unsigned debug APK from the Build workflow.
@@ -9,9 +9,16 @@ name: Android release
 # is registered on the Android OAuth client, so this never falls back to a
 # temporary key: missing or wrong signing secrets fail the job.
 
+# Only when something that goes into the APK changed: a docs or CI change
+# used to publish a new, identical release.
 on:
   push:
     branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
   workflow_dispatch:
 
 permissions:
