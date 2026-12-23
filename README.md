@@ -389,6 +389,8 @@ AzKavanu/
 │       │   ├── art.png                           # Logo master: the book and check mark on transparency
 │       │   └── background.png                    # Logo master: the blue gradient behind the art
 │       ├── public/
+│       │   ├── .well-known/
+│       │   │   └── assetlinks.json
 │       │   ├── tour/
 │       │   │   ├── en/
 │       │   │   │   ├── 1.webp
@@ -414,6 +416,7 @@ AzKavanu/
 │       │   └── sw-notify.js                      # Service-worker hook: tapping a reminder opens the day's study link
 │       ├── src/
 │       │   ├── platform/
+│       │   │   ├── appLinks.ts
 │       │   │   ├── boundedJson.ts
 │       │   │   ├── deviceCalendar.ts             # Opens the phone's calendar app on a filled-in event, through the app's own…
 │       │   │   ├── googleAuth.ts                 # AccessTokenSource contract and the browser's Google Identity Services token…
@@ -475,6 +478,7 @@ AzKavanu/
 │       │   └── when.ts
 │       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
 │       │   ├── platform/
+│       │   │   ├── appLinks.test.ts
 │       │   │   ├── boundedJson.test.ts
 │       │   │   ├── googleAuth.test.ts
 │       │   │   ├── googleDrive.test.ts
