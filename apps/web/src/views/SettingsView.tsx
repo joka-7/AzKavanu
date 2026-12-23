@@ -9,6 +9,7 @@ import { readJsonFile } from '../readJsonFile';
 import { intlFor, type Locale } from '../i18n';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
+import { POPUP_BLOCKED } from '../services';
 import { PathImport } from './PathImport';
 
 interface AppLink {
@@ -46,6 +47,9 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
   const { locale, t } = useLocale();
   const installState = useInstallState();
   const [permission, setPermission] = useState<NotifPermission>('default');
+  useEffect(() => {
+    if (!sync.connected) sync.prepareSignIn();
+  }, [sync]);
   useEffect(() => {
     void notifier.permission().then(setPermission);
   }, [notifier]);
@@ -120,7 +124,8 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
             {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}
           </p>
         )}
-        {status.state === 'needsReconnect' && status.reason && <p className="muted small">{t.driveReason(status.reason)}</p>}
+        {status.state === 'needsReconnect' && status.reason === POPUP_BLOCKED && <p className="error" role="alert">{t.popupBlocked}</p>}
+        {status.state === 'needsReconnect' && status.reason && status.reason !== POPUP_BLOCKED && <p className="muted small">{t.driveReason(status.reason)}</p>}
         {(status.state === 'disconnected' || status.state === 'needsReconnect') && (
           <p className="muted small">{t.driveConnectExplain}</p>
         )}

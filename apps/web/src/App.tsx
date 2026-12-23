@@ -7,6 +7,7 @@ import { SyncStartNotice } from './SyncStartNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { parseJoinHash } from './joinLink';
 import { prefs } from './platform/prefs';
+import { POPUP_BLOCKED } from './services';
 import { TourDialog } from './TourDialog';
 import { CalendarView } from './views/CalendarView';
 
@@ -241,7 +242,7 @@ export function App() {
       <SyncStartNotice />
       {status.state === 'needsReconnect' && (
         <p className="done-note reconnect-note" role="status">
-          {t.reconnectBanner}
+          {status.reason === POPUP_BLOCKED ? t.popupBlocked : t.reconnectBanner}
           <button className="btn primary" onClick={() => void sync.connect()}>
             {t.driveReconnect}
           </button>
