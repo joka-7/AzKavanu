@@ -47,6 +47,7 @@ Implemented (architecture phases 1a and 1b):
 - An About card in Settings introduces the app in English and Hebrew
 
 - Android app (Capacitor shell): the same interface, with reminders that fire while the app is closed, and Drive sync through Android's own Google sign-in (Google blocks its web sign-in inside an app).
+- A link to <https://kavanu-yahad.vercel.app> opens the Android app when it is installed (App Links), so "done" sent back by a study app marks it in the app. `apps/web/public/.well-known/assetlinks.json` holds the signing key's fingerprint, so a new key means a new file.
 
 Not yet implemented: the Google Calendar reminder mirror, the desktop shell. Joining someone else's group on Android depends on Google's Picker working inside the app, which has not been tried.
 

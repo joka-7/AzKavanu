@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.kavanu",
+      "sha256_cert_fingerprints": ["BE:B6:52:04:90:F4:99:98:34:F9:F3:92:0C:2A:7F:82:EF:ED:7D:3F:7A:6C:4A:A6:8D:3F:EB:89:BF:7A:FC:AC"]
+    }
+  }
+]

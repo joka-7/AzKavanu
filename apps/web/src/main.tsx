@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { StartupError } from './StartupError';
 import { ServicesContext } from './context';
+import { followAppLinks } from './platform/appLinks';
 import { isNative } from './platform/notifications';
 import { ConfirmProvider } from './confirm';
 import { createServices } from './services';
@@ -28,6 +29,8 @@ if (!isNative) {
     },
   });
 }
+
+if (isNative) followAppLinks();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('index.html has no #root element');
