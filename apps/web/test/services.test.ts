@@ -8,11 +8,13 @@ import { SyncController, keepEarlierLanguage, resolveDeviceId } from '../src/ser
 /** A sign-in that records each interactive request and answers from a script. */
 class FakeAuth implements AccessTokenSource {
   interactive = 0;
+  preloads = 0;
   soon = false;
   /** How long Google's window stays open before it answers. */
   windowMs = 0;
   hint: string | null = null;
-  constructor(private readonly answers: ('grant' | 'dismiss')[]) {}
+  private blocked = false;
+  constructor(private readonly answers: ('grant' | 'dismiss' | 'blocked')[]) {}
   private token: string | null = null;
   async getAccessToken(interactive: boolean): Promise<string> {
     if (this.token) return this.token;
@@ -22,12 +24,14 @@ class FakeAuth implements AccessTokenSource {
   async renew(): Promise<string> {
     this.interactive++;
     if (this.windowMs) await new Promise((resolve) => setTimeout(resolve, this.windowMs));
-    if (this.answers.shift() === 'grant') {
+    const answer = this.answers.shift();
+    this.blocked = answer === 'blocked';
+    if (answer === 'grant') {
       this.soon = false;
       this.token = 'tok';
       return 'tok';
     }
-    throw new AuthRequiredError('popup_closed');
+    throw new AuthRequiredError(this.blocked ? 'popup_failed_to_open' : 'popup_closed');
   }
   needsRenewal(): boolean {
     return this.soon;
@@ -35,7 +39,9 @@ class FakeAuth implements AccessTokenSource {
   setAccountHint(email: string): void {
     this.hint = email;
   }
-  preload(): void {}
+  preload(): void {
+    this.preloads++;
+  }
   invalidate(): void {}
   async signOut(): Promise<void> {}
   hasGroupAccess(): boolean {
@@ -365,5 +371,31 @@ describe('resolveDeviceId', () => {
     await store.set('meta:deviceId', 42);
 
     expect(await resolveDeviceId(store)).toMatch(/^web_/);
+  });
+});
+
+describe('SyncController.prepareSignIn', () => {
+  afterEach(() => localStorage.clear());
+
+  it('loads Google sign-in ahead of the tap, so the window opens in the tap itself and the browser lets it through', async () => {
+    const auth = new FakeAuth([]);
+    const sync = await controller(auth);
+
+    sync.prepareSignIn();
+
+    expect(auth.preloads).toBe(1);
+  });
+});
+
+describe('SyncController.connect', () => {
+  afterEach(() => localStorage.clear());
+
+  it('says the browser blocked Google\'s window, instead of failing without a word', async () => {
+    const auth = new FakeAuth(['blocked']);
+    const sync = await controller(auth);
+
+    await sync.connect();
+
+    expect(sync.getStatus()).toEqual({ state: 'needsReconnect', reason: 'popup_failed_to_open' });
   });
 });

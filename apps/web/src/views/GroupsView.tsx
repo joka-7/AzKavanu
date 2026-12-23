@@ -1,5 +1,5 @@
 import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
@@ -14,6 +14,7 @@ import { EventPanel } from './EventPanel';
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
 import { Icon } from './Icon';
+import { Linkified } from './Linkified';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
@@ -49,6 +50,9 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
   const { sync } = useServices();
   const groups = useGroups();
   const status = useSyncStatus();
+  useEffect(() => {
+    if (!sync.connected) sync.prepareSignIn();
+  }, [sync]);
   const [creating, setCreating] = useState(false);
   /** A group just created or joined, whose study we offer to put in the calendar. */
   const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
@@ -606,8 +610,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [maxDraft, setMaxDraft] = useState(group.maxMembers === undefined ? '' : String(group.maxMembers));
   // The numbers the organizer expects stay on this device: they are only for comparing with what people give.
   const [heir, setHeir] = useState('');
-  /** Owner: editing the note every member sees on the group. */
-  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  /** Owner: the note (and WhatsApp link) every member sees on the group, edited in the settings panel. */
+  const [noteDraft, setNoteDraft] = useState(group.description ?? '');
   const actionHints = useId();
   /** The period the progress summary covers, and whether the ways to share it are showing. */
   const [weekPeriod, setWeekPeriod] = useState<SummaryPeriod>(7);
@@ -621,6 +625,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const inviteText = t.inviteMessage(group.name, link, invitationExtra(t, group.description ?? '', inviteNote, group.callLink ?? ''));
   const chatLink = whatsappGroupLink(group.description ?? '');
+  const noteText = withoutWhatsappGroupLink(group.description ?? '');
   const phones = parseInvitePhones(invitePhone);
   const phone = phones.valid.length === 1 ? (phones.valid[0] ?? null) : null;
   const week = weeklySummary(readableMembers, weekPeriod);
@@ -701,13 +706,6 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       setNotice(t.ownershipAccepted);
     });
 
-  const saveNote = (text: string) =>
-    run(async () => {
-      await groups.updateNote(group.id, text);
-      setNoteDraft(null);
-      setNotice(t.noteSaved);
-    });
-
   const updatePlan = () =>
     run(async () => {
       if (!(await confirm(t.confirmUpdatePlan))) return;
@@ -739,6 +737,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       const max = maxDraft.trim() === '' ? null : Math.floor(Number(maxDraft));
       await groups.updateGroup(group.id, { name: nameDraft, ...(group.mode === 'progress' ? { maxMembers: max } : {}) });
       if (callDraft.trim() !== (group.callLink ?? '')) await groups.updateCallLink(group.id, callDraft);
+      if (noteDraft !== (group.description ?? '')) await groups.updateNote(group.id, noteDraft);
+      setSettingsOpen(false);
       setNotice(t.groupSettingsSaved);
     });
 
@@ -802,33 +802,22 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
           {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         </details>
-        {group.description && withoutWhatsappGroupLink(group.description) && <p>{withoutWhatsappGroupLink(group.description)}</p>}
-        {chatLink && (
-          <p>
-            <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
-              {t.meetingJoinWhatsapp}
-            </a>
-          </p>
-        )}
-        {owner && noteDraft === null && (
-          <button className="btn" onClick={() => setNoteDraft(group.description ?? '')}>
-            <Icon name="edit" />
-            {t.editGroupNote}
-          </button>
-        )}
-        {owner && noteDraft !== null && (
-          <>
-            <NoteWithChat initial={noteDraft} noteLabel={t.groupNote} max={GROUP_NOTE_MAX} onChange={setNoteDraft} />
-            <div className="actions tight">
-              <button className="btn primary" disabled={busy} onClick={() => void saveNote(noteDraft)}>
-                {t.saveNote}
-              </button>
-              <button className="btn" onClick={() => setNoteDraft(null)}>
-                <Icon name="close" />
-                {t.cancel}
-              </button>
-            </div>
-          </>
+        {(noteText || chatLink) && (
+          <div className="group-note">
+            {noteText && (
+              <p className="note-text">
+                <Linkified text={noteText} />
+              </p>
+            )}
+            {chatLink && (
+              <div className="actions">
+                <a className="btn" href={chatLink} target="_blank" rel="noopener noreferrer">
+                  <Icon name="link" />
+                  {t.meetingJoinWhatsapp}
+                </a>
+              </div>
+            )}
+          </div>
         )}
       </div>
       {group.removed && <p className="error" role="status">{t.removedFromGroup}</p>}
@@ -1123,6 +1112,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
               setHandOverOpen(false);
               setNameDraft(group.name);
               setCallDraft(group.callLink ?? '');
+              setNoteDraft(group.description ?? '');
               setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
             }}
           >
@@ -1215,6 +1205,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             <span>{t.groupName}</span>
             <input required maxLength={80} value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} />
           </label>
+          <NoteWithChat initial={noteDraft} noteLabel={t.groupNote} max={GROUP_NOTE_MAX} onChange={setNoteDraft} />
           <label className="field">
             <span>{t.callLinkLabel}</span>
             <input type="url" dir="ltr" maxLength={300} placeholder="https://" value={callDraft} onChange={(e) => setCallDraft(e.target.value)} />
