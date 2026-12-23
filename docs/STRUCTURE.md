@@ -6,7 +6,7 @@ to refresh it, and never edit between the markers by hand.
 
 <!-- BEGIN GENERATED TREE (depth=all entries=all) -->
 ```text
-azkavanu/
+AzKavanu/
 ├── .claude/                                      # Copied from .ai by ai-sync; regenerate, don't edit
 │   ├── agents/
 │   │   ├── .ai-managed
