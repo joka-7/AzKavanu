@@ -601,3 +601,13 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .group-note { display: grid; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .group-note .note-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .group-note .actions { gap: 10px; }
+
+/* The two bars must not read as the same control: the mode switch at the top is a small filled
+   toggle, the sections at the bottom are a plain bar whose current item has a line over it. */
+.modes { background: none; padding: 0; justify-content: center; gap: 8px; }
+.mode { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; min-height: 34px; min-width: 110px; padding-inline: 18px; font-size: 0.85rem; }
+.mode[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: none; }
+.tabs { background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgb(0 0 0 / 0.04); padding-inline: max(8px, calc((100% - 640px) / 2)); }
+.tab { border-radius: 0; position: relative; max-width: none; background: none; }
+.tab[aria-current='page'] { background: none; color: var(--accent); }
+.tab[aria-current='page']::before { content: ''; position: absolute; top: -7px; inset-inline: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
