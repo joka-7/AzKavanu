@@ -65,13 +65,38 @@ def save(image: Image.Image, path: Path) -> None:
     image.save(path, optimize=True)
 
 
+def with_globe(image: Image.Image, x: float, y: float) -> Image.Image:
+    """The image with a small globe at (``x``, ``y``), as shares of its side.
+
+    It tells the icon installed from the website apart from the Android app's on a home screen.
+    """
+    side = image.width * 4
+    layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    ink = BACKGROUND.getpixel((BACKGROUND.width // 2, BACKGROUND.height // 2))
+    cx, cy, radius = x * side, y * side, 0.08 * side
+    globe = radius * 0.66
+    width = max(1, round(side / 128))
+    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(255, 255, 255, 255))
+    draw.ellipse((cx - globe, cy - globe, cx + globe, cy + globe), outline=ink, width=width)
+    draw.ellipse((cx - globe * 0.45, cy - globe, cx + globe * 0.45, cy + globe), outline=ink, width=width)
+    draw.line((cx - globe, cy, cx + globe, cy), fill=ink, width=width)
+    out = image.convert("RGBA")
+    out.alpha_composite(layer.resize(image.size, Image.LANCZOS))
+    return out
+
+
 def web_icons() -> None:
-    save(clipped(compose(512, 512, 0.86), 0.22), PUBLIC / "icon-512.png")
+    # The header and notifications show the plain logo.
     save(clipped(compose(192, 192, 0.86), 0.22), PUBLIC / "icon-192.png")
+    for size in (192, 512):
+        icon = clipped(compose(size, size, 0.86), 0.22)
+        save(with_globe(icon, 0.215, 0.815), PUBLIC / f"web-{size}.png")
     # Maskable: full bleed, art inside the central 80% circle every mask keeps.
-    save(compose(512, 512, 0.62), PUBLIC / "icon-maskable-512.png")
+    save(with_globe(compose(512, 512, 0.62), 0.29, 0.74), PUBLIC / "web-maskable-512.png")
     # iOS rounds the corners itself and shows transparency as black.
-    save(compose(180, 180, 0.8).convert("RGB"), PUBLIC / "apple-touch-icon.png")
+    touch = with_globe(compose(180, 180, 0.8), 0.215, 0.815)
+    save(touch.convert("RGB"), PUBLIC / "apple-touch-icon.png")
     save(clipped(compose(64, 64, 0.92), 0.22), PUBLIC / "favicon.png")
 
 
