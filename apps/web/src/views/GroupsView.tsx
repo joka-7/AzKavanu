@@ -1,5 +1,5 @@
 import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
@@ -623,7 +623,6 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const [heir, setHeir] = useState('');
   /** Owner: the note (and WhatsApp link) every member sees on the group, edited in the settings panel. */
   const [noteDraft, setNoteDraft] = useState(group.description ?? '');
-  const actionHints = useId();
   /** The period the progress summary covers, and whether the ways to share it are showing. */
   const [weekPeriod, setWeekPeriod] = useState<SummaryPeriod>(7);
   const [weekShareOpen, setWeekShareOpen] = useState(false);
@@ -1110,18 +1109,17 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </a>
         )}
         {myTrack && (
-          <button className="btn action-row" aria-labelledby={`${actionHints}-cal-name`} aria-describedby={`${actionHints}-cal`} aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+          <button className="btn action-row" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
             <Icon name="calendar" />
             <span>
-              <strong id={`${actionHints}-cal-name`}>{t.addToCalendarBtn}</strong>
-              <small id={`${actionHints}-cal`}>{t.groupCalendarHint}</small>
+              <strong>{t.addToCalendarBtn}</strong>
+              <small>{t.groupCalendarHint}</small>
             </span>
           </button>
         )}
         {owner && (
           <button
             className="btn action-row"
-            aria-labelledby={`${actionHints}-set-name`} aria-describedby={`${actionHints}-set`}
             aria-expanded={settingsOpen}
             onClick={() => {
               setSettingsOpen(!settingsOpen);
@@ -1135,15 +1133,14 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           >
             <Icon name="gear" />
             <span>
-              <strong id={`${actionHints}-set-name`}>{t.groupSettings}</strong>
-              <small id={`${actionHints}-set`}>{t.groupSettingsHint}</small>
+              <strong>{t.groupSettings}</strong>
+              <small>{t.groupSettingsHint}</small>
             </span>
           </button>
         )}
         {owner ? (
           <button
             className="btn action-row"
-            aria-labelledby={`${actionHints}-more-name`} aria-describedby={`${actionHints}-more`}
             aria-expanded={moreOpen}
             onClick={() => {
               setMoreOpen(!moreOpen);
@@ -1153,8 +1150,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           >
             <Icon name="leave" />
             <span>
-              <strong id={`${actionHints}-more-name`}>{t.groupMore}</strong>
-              <small id={`${actionHints}-more`}>{t.groupMoreHint}</small>
+              <strong>{t.groupMore}</strong>
+              <small>{t.groupMoreHint}</small>
             </span>
           </button>
         ) : (
