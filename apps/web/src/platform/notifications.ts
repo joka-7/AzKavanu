@@ -15,6 +15,12 @@ export interface Notifier {
   reconcile(desired: DesiredNotification[]): Promise<void>;
 }
 
+/** Asks the person to allow notifications if they were never asked. Call from a click handler: browsers ignore the question otherwise. */
+export async function ensurePermission(notifier: Notifier): Promise<NotifPermission> {
+  const current = await notifier.permission();
+  return current === 'default' ? notifier.requestPermission() : current;
+}
+
 /** The `extra` a scheduled reminder carries; a tap on it opens its link. */
 const notificationExtraSchema = z.object({ url: z.string().min(1) });
 const MAX_TIMEOUT = 2 ** 31 - 1;

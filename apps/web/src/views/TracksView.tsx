@@ -14,11 +14,12 @@ import {
   type TrackInput,
 } from '@kavanu/core';
 import { useState } from 'react';
-import { useGroups, useLocale, useRepo } from '../context';
+import { useGroups, useLocale, useRepo, useServices } from '../context';
 import { useConfirm } from '../confirm';
 import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
+import { ensurePermission } from '../platform/notifications';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
@@ -272,6 +273,7 @@ interface TracksViewProps {
 
 export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewProps = {}) {
   const confirm = useConfirm();
+  const { notifier, replanReminders } = useServices();
   const repo = useRepo();
   const groups = useGroups();
   const { locale, t, cycles } = useLocale();
@@ -356,6 +358,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       if (!input.title) return setError(t.errTitleRequired);
       // The form has no field for a path's steps; saving it must not drop them.
       const steps = input.id ? repo.track(input.id)?.steps : undefined;
+      // Asked while the tap still counts as the person's own action; the track is saved whatever they answer.
+      if (input.reminders.length) void ensurePermission(notifier).then(replanReminders);
       const saved = await repo.saveTrack(steps ? { ...input, steps } : input);
       setDraft(null);
       setError(null);
