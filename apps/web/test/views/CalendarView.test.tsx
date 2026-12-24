@@ -189,4 +189,38 @@ describe('CalendarView', () => {
     expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy();
     expect(document.activeElement).toBe(cell(/\s2 January 2027/));
   });
+
+  it('keeps a note on the day, shown under its study', async () => {
+    const services = await renderCalendar();
+    await act(() => services.repo.saveTrack(daf));
+    const track = services.repo.tracks()[0]!;
+    fireEvent.click(screen.getByRole('button', { name: 'More: Daf Yomi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Note for this day' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for this day' }), { target: { value: 'Ask about Rashi' } });
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+
+    expect(services.repo.progress(track.id, '2026-11-12')).toMatchObject({ note: 'Ask about Rashi', done: false });
+    expect(screen.getByText('Ask about Rashi')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('counts a day as open only from when the track was in use', async () => {
+    const services = await renderCalendar();
+    await act(() => services.repo.saveTrack(daf));
+
+    expect(cell(/11 November 2026/).textContent).toContain('nothing scheduled');
+    expect(cell(/12 November 2026/).textContent).toContain('0 of 1');
+  });
+
+  it('says when the tractate ends, and that it is finished once its last day is done', async () => {
+    const services = await renderCalendar();
+    await act(() => services.repo.saveTrack({ ...daf, title: 'Berachot', schedule: { kind: 'sequential', startDate: '2026-11-12', curriculum: 'talmud', unitLabel: '', startUnit: 62, unitsPerSession: 1, recurrence: { type: 'daily' }, advance: 'calendar' } }));
+    expect(screen.getByText('Berachot ends on 13 November')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Berachot' })));
+
+    expect(screen.getByText('You finished Berachot!')).toBeTruthy();
+  });
 });

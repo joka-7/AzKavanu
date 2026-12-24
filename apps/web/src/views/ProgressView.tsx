@@ -1,9 +1,10 @@
 import { HDate } from '@hebcal/core';
-import { diffDays, groupByHebrewMonth, groupByWeek, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
+import { diffDays, groupByHebrewMonth, groupByWeek, sectionFinish, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useRepo } from '../context';
 import { intlFor } from '../i18n';
 import { useToday } from '../useToday';
+import { LearnedBefore, learnsByDate } from './LearnedBefore';
 
 type Calendar = 'gregorian' | 'hebrew';
 type Day = TrackProgress['days'][number];
@@ -162,6 +163,16 @@ function Goal({ track, today }: { track: StudyTrack; today: ISODate }) {
   return <span className="muted small">{t.goalCountdown(track.goal.kind, diffDays(track.goal.date, today))}</span>;
 }
 
+/** When the tractate or book being studied is finished at this pace. */
+function Finish({ track, today }: { track: StudyTrack; today: ISODate }) {
+  const repo = useRepo();
+  const { locale, t } = useLocale();
+  const finish = sectionFinish(track, today, repo.context(track.id));
+  if (!finish) return null;
+  const date = new Intl.DateTimeFormat(intlFor(locale), { day: 'numeric', month: 'long', year: 'numeric' }).format(at(finish.date));
+  return <p className="muted small">{t.sectionEnds(locale === 'he' ? finish.sectionHe : finish.section, date)}</p>;
+}
+
 function TrackDetail({ track, today, calendar, onOpenDay }: { track: StudyTrack; today: ISODate; calendar: Calendar; onOpenDay: (date: ISODate) => void }) {
   const { locale, t } = useLocale();
   const progress = useProgress(track, today);
@@ -177,10 +188,12 @@ function TrackDetail({ track, today, calendar, onOpenDay }: { track: StudyTrack;
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </p>
       <Goal track={track} today={today} />
+      <Finish track={track} today={today} />
       <Heatmap key={calendar} days={progress.days} calendar={calendar} locale={locale} label={t.heatmapLabel(track.title, doneDays, missedDays)} picked={picked} onPick={setPicked} />
       <p className="muted small">{t.heatmapLegend}</p>
       {pickedDay && <DayInfo track={track} day={pickedDay} calendar={calendar} onOpenDay={onOpenDay} />}
       <CatchUp track={track} missed={progress.missed} calendar={calendar} onOpenDay={onOpenDay} />
+      {learnsByDate(track) && <LearnedBefore track={track} today={today} />}
     </section>
   );
 }
@@ -248,13 +261,6 @@ export function ProgressView({ onOpenDay }: { onOpenDay: (date: ISODate) => void
         <p className="muted small">{t.progressSubtitle}</p>
       </div>
       {!open && <Summary tracks={tracks} today={today} />}
-      <div className="segmented wide" role="group" aria-label={t.calendarKind}>
-        {(['hebrew', 'gregorian'] as const).map((kind) => (
-          <button key={kind} aria-pressed={calendar === kind} onClick={() => void repo.setSetting('calendar', kind)}>
-            {kind === 'hebrew' ? t.calHebrew : t.calGregorian}
-          </button>
-        ))}
-      </div>
       {open ? (
         <>
           <button className="btn" onClick={() => setOpenId(null)}>

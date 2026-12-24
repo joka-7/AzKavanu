@@ -30,7 +30,7 @@
 
       <h2>What stays on your device</h2>
       <p>
-        Your tracks, the days you ticked, links you added, your reminders and your settings are saved on this
+        Your tracks, the days you ticked, links and notes you added, your reminders and your settings are saved on this
         device (in the browser's or the app's local storage). Reminders are scheduled on the
         device too. Nothing leaves it unless you connect Google Drive. Use
         <strong>Export as JSON</strong> in Settings to keep a backup file.
@@ -39,7 +39,7 @@
       <h2>Optional: sync with your Google Drive</h2>
       <p>
         If you choose <strong>Connect Google Drive</strong>, you sign in with Google and Az Kavanu
-        saves your data (your tracks, progress, settings, group memberships, your answers and any phone number you gave a group, the keys that sign your entries in groups, and a list of your
+        saves your data (your tracks, progress and notes, settings, group memberships, your answers and any phone number you gave a group, the keys that sign your entries in groups, and a list of your
         devices by platform, such as "android" or "web") to a hidden app folder in your own Drive,
         so your devices stay in step.
         It uses two permissions: access to that hidden folder (<code>drive.appdata</code>), and access
@@ -183,10 +183,17 @@
         analytics, advertising or tracking cookies.
       </p>
 
+      <h2>New versions of the Android app</h2>
+      <p>
+        The Android app is published on GitHub. About once a day the app asks GitHub for the number of the latest
+        version, so that it can tell you about a new one. The request carries nothing about you or your study; like
+        any website, GitHub sees your IP address, under its own privacy terms. The website does not do this.
+      </p>
+
       <h2>Removing your data</h2>
       <ul>
         <li><strong>Delete local data</strong> in Settings removes everything on this device and disconnects Drive. Uninstalling the Android app, or clearing the site's data in your browser, does the same.</li>
-        <li>To delete what is in your Drive: in Google Drive, open <em>Settings &rarr; Manage apps</em>, find Az Kavanu and choose <em>Delete hidden app data</em>. Delete the <em>Kavanu</em> folder to remove the groups you created; the people you shared them with lose access.</li>
+        <li><strong>Delete my data from Google Drive</strong> in Settings, while connected, empties the hidden app folder and stops syncing. You can also do it in Google Drive itself: open <em>Settings &rarr; Manage apps</em>, find Az Kavanu and choose <em>Delete hidden app data</em>. Another device that is still connected would upload its copy again. Delete the <em>Kavanu</em> folder to remove the groups you created; the people you shared them with lose access.</li>
         <li>To stop Az Kavanu reaching your Drive, remove it in your Google Account under <em>Security &rarr; Your connections to third-party apps and services</em>.</li>
         <li>To leave a group, choose <strong>Leave group</strong>. Your completed days, your answers and votes, and the phone number if you gave one are removed from the group file (if the app cannot reach the file, it tells you so); your display name stays there, marked as left, until the group's owner deletes the file. Google Drive may keep earlier versions of the file for a while. If you left a group before 24 December 2026, or with an older version of the app, the number, answers and votes may still be in its file.</li>
         <li>When a group's owner deletes it, the file goes to the owner's Google Drive trash; Google removes it for good after 30 days, or sooner if they empty the trash.</li>
@@ -220,7 +227,7 @@
         <h2>אפשרי: סנכרון עם Google Drive שלך</h2>
         <p>
           אם בחרת <strong>חיבור ל־Google Drive</strong>, את/ה נכנס/ת עם Google, ואז קבענו שומרת את הנתונים
-          (המסלולים, ההתקדמות, ההגדרות, החברות בקבוצות, התשובות ומספר הטלפון שמסרת לקבוצות, המפתחות שחותמים על הרישומים שלך בקבוצות ורשימת המכשירים שלך לפי סוג, כמו "android" או "web")
+          (המסלולים, ההתקדמות וההערות, ההגדרות, החברות בקבוצות, התשובות ומספר הטלפון שמסרת לקבוצות, המפתחות שחותמים על הרישומים שלך בקבוצות ורשימת המכשירים שלך לפי סוג, כמו "android" או "web")
           בתיקיית יישום נסתרת ב־Drive שלך כדי שהמכשירים שלך יישארו מעודכנים. היא משתמשת בשתי הרשאות:
           גישה לתיקייה הנסתרת (<code dir="ltr">drive.appdata</code>), וגישה לקבצים שאז קבענו עצמה יוצרת או
           שפתחת באמצעותה (<code dir="ltr">drive.file</code>), שבהם משתמשות קבוצות הלימוד. Google מבקשת את
@@ -298,7 +305,7 @@
           הבעלים יכולים גם לבחור לאשר כל מי שמצטרף, עם מגבלת גודל או בלעדיה. מי שפותח את הקישור יכול אז
           לכתוב מספר טלפון, כדי שהבעלים יידעו מי מבקש להצטרף. המספר נשמר בקובץ הקבוצה יחד עם שאר הרשומה
           של אותו אדם, והאפליקציה מציגה אותו רק לבעלים; מי שיש לו את הקובץ עדיין יכול לקרוא אותו שם, חוץ
-          מבקבוצה ששומרת את נתוני החברים למארגן בלבד, שבה הוא חתום יחד עם השאר. רשימת המספרים שהבעלים
+          מבקבוצה ששומרת את נתוני החברים למארגן בלבד, שבה הוא מוצפן יחד עם השאר. רשימת המספרים שהבעלים
           כותבים כדי להשוות נשמרת רק במכשיר שלהם. האפליקציה לא שולחת שום הודעה למספרים האלה.
         </p>
         <p>
@@ -339,10 +346,17 @@
           בקשות רגילים (כמו כתובת ה־IP שלך). אז קבענו עצמה אינה משתמשת באנליטיקה, בפרסום או בעוגיות מעקב.
         </p>
 
+        <h2>גרסאות חדשות של אפליקציית Android</h2>
+        <p>
+          אפליקציית Android מתפרסמת ב־GitHub. בערך פעם ביום האפליקציה שואלת את GitHub מה מספר הגרסה האחרונה,
+          כדי שתוכל לספר לך על גרסה חדשה. הבקשה לא כוללת שום דבר עליך או על הלימוד שלך; כמו כל אתר, GitHub
+          רואה את כתובת ה־IP שלך, לפי תנאי הפרטיות שלו. האתר לא עושה זאת.
+        </p>
+
         <h2>מחיקת הנתונים שלך</h2>
         <ul>
           <li><strong>מחיקת נתונים מקומיים</strong> בהגדרות מוחקת את כל מה שבמכשיר זה ומנתקת את Drive. הסרת אפליקציית Android, או ניקוי נתוני האתר בדפדפן, עושים אותו דבר.</li>
-          <li>כדי למחוק את מה שב־Drive שלך: ב־Google Drive פותחים <em>הגדרות &larr; ניהול אפליקציות</em>, מוצאים את אז קבענו ובוחרים <em>מחיקת נתוני אפליקציה מוסתרים</em>. מחיקת התיקייה <em>Kavanu</em> מסירה את הקבוצות שיצרת, ומי ששיתפת איתם מאבדים גישה.</li>
+          <li><strong>מחיקת הנתונים שלי מ־Google Drive</strong> בהגדרות, כשמחוברים, מרוקנת את התיקייה הנסתרת ומפסיקה את הסנכרון. אפשר לעשות זאת גם ב־Google Drive עצמו: פותחים <em>הגדרות &larr; ניהול אפליקציות</em>, מוצאים את אז קבענו ובוחרים <em>מחיקת נתוני אפליקציה מוסתרים</em>. מכשיר אחר שעדיין מחובר יעלה שוב את העותק שלו. מחיקת התיקייה <em>Kavanu</em> מסירה את הקבוצות שיצרת, ומי ששיתפת איתם מאבדים גישה.</li>
           <li>כדי למנוע מאז קבענו גישה ל־Drive שלך, מסירים אותה בחשבון Google תחת <em>אבטחה &larr; החיבורים שלך לאפליקציות ושירותים של צד שלישי</em>.</li>
           <li>כדי לעזוב קבוצה בוחרים <strong>עזיבת הקבוצה</strong>. הימים שהשלמת, התשובות וההצבעות שלך, ומספר הטלפון אם מסרת אותו, נמחקים מקובץ הקבוצה (אם אין לאפליקציה גישה לקובץ, היא אומרת זאת); שם התצוגה שלך נשאר בו, מסומן כמי שעזב, עד שבעלי הקבוצה מוחקים את הקובץ. ייתכן ש־Google Drive ישמור גרסאות קודמות של הקובץ למשך זמן מה. אם עזבת קבוצה לפני 24 בדצמבר 2026, או בגרסה ישנה של האפליקציה, ייתכן שהמספר, התשובות וההצבעות עדיין בקובץ שלה.</li>
           <li>כשבעלי הקבוצה מוחקים אותה, הקובץ עובר לאשפה ב־Google Drive שלהם; Google מוחקת אותו לצמיתות אחרי 30 יום, או מוקדם יותר אם מרוקנים את האשפה.</li>

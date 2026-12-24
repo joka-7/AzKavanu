@@ -219,6 +219,22 @@ export class SyncController {
     }
   }
 
+  /** Deletes the app's hidden folder contents from Drive and stops syncing. On failure the connection stays, so it can be tried again. */
+  async deleteDriveData(): Promise<void> {
+    if (!this.engine) return;
+    await this.renewed();
+    clearTimeout(this.debounce);
+    // Off first: a sync starting in the middle would upload again what was just deleted.
+    prefs.remove(CONNECTED_FLAG);
+    try {
+      await this.engine.deleteRemote();
+    } catch (err) {
+      prefs.set(CONNECTED_FLAG, '1');
+      throw err;
+    }
+    await this.disconnect();
+  }
+
   /** Silent attempt at startup; falls back to asking the user to reconnect. */
   async resume(): Promise<void> {
     if (this.connected) await this.syncNow();
@@ -430,6 +446,7 @@ export async function createServices(): Promise<Services> {
         planReminders(repo.tracks(), repo.context, new Date(), {
           windowDays: notifier.windowDays,
           locale: deviceLocale(repo),
+          quietOnRestDays: repo.setting('quietOnRestDays', false),
         }),
       );
     }, 250);

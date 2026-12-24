@@ -85,7 +85,11 @@ test('the progress page of a track does not scroll sideways, in either calendar'
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
 
+  // The calendar is chosen in the settings, not on this screen.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Hebrew', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('button', { name: /Psalms/ }).click();
   await expect(page.getByText(/\d{4}$/).first()).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
@@ -109,4 +113,25 @@ test('the tour opens on a first visit, not again after it is closed, and from th
   await page.getByRole('button', { name: 'Tour of the app' }).click();
   await expect(tour.getByText('1 of 5')).toBeVisible();
   await page.close();
+});
+
+test('Back closes what is open before it leaves the tab, and asks before dropping a filled form', async ({ page }) => {
+  await addTrack(page, 'Psalms');
+  await page.getByRole('button', { name: /Reminder or calendar/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Tracks' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit: Psalms' }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Tehillim');
+  await page.goBack();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Tehillim');
+  await page.goBack();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByRole('button', { name: 'Edit: Psalms' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Calendar', exact: true })).toHaveAttribute('aria-current', 'page');
 });

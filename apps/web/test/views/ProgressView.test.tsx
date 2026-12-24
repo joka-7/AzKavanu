@@ -133,7 +133,7 @@ describe('ProgressView', () => {
     renderWith(services, <ProgressView onOpenDay={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
 
-    expect(screen.getByRole('button', { name: 'Hebrew', pressed: true })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Hebrew' })).toBeNull(); // chosen in the settings and on the calendar, not here
     expect(screen.getByText(/Kislev 5787/)).toBeTruthy();
   });
 

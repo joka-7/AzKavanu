@@ -1,11 +1,6 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { useLocale } from "../context";
+import { useModal } from "../useModal";
 
 interface SheetProps {
   title: string;
@@ -18,10 +13,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
   const { t } = useLocale();
   const titleId = useId();
   const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => closeButton.current?.focus(), []);
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") onClose();
-  };
+  const { box, onKeyDown } = useModal<HTMLDivElement>(closeButton, onClose);
   return (
     <div
       className="sheet-backdrop"
@@ -30,6 +22,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
     >
       {/* The sheet stops clicks, so only the dimmed area above it dismisses. */}
       <div
+        ref={box}
         className="sheet"
         role="dialog"
         aria-modal="true"

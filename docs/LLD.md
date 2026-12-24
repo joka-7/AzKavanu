@@ -216,9 +216,9 @@ LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&star
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
 `meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
 `MeetingDraft` or null (wrong version, bad date or zone, length outside 1–1440, a link over 2000 characters). `App`
-reads it like `#join=`, clears the fragment at once, switches to Meet mode and passes the draft to `GroupsView`, which
+reads it like `#join=`, clears the fragment at once, opens the Groups tab and passes the draft to `GroupsView`, which
 opens `CreateMeetingPanel` with `initial`. The panel shows the draft's start on this device's clock (via `meetingStart`),
-because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Groups or Meet, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
+because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Groups, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
 
 The owner's settings panel also edits the group's call link (`updateCallLink`; `meta.callLink`, a web address only, written at `CALL_LINK_GROUP_SCHEMA_VERSION` = 12 and refused by `parseGroupDoc` below that; members get a "Join the call" button, and the link goes into the invitation and into calendar events), the group's name and size limit (`updateGroup`, never below the members already counted) and can close a link group to named accounts, one way (`setAccess`, which changes Drive sharing and `meta.access`; the UI offers no way back).
 
@@ -381,18 +381,35 @@ Track ids are random, so the same study created on two devices before they sync 
 
 ## Reminders (`reminders.ts`, `platform/notifications.ts`)
 
-`planReminders(tracks, contextFor, now, { windowDays, locale })` returns `DesiredNotification[]`,
+`planReminders(tracks, contextFor, now, { windowDays, locale, quietOnRestDays })` returns `DesiredNotification[]`,
 each with a stable `id` so a scheduler can diff. `Notifier.reconcile(desired)` cancels and
 schedules the difference. `ensurePermission(notifier)` asks for notification permission if it was
 never asked; `ReminderPanel` and the track form call it on save, and the panel says so when a saved
 reminder will not arrive.
+
+With the `quietOnRestDays` setting on, a reminder on Shabbat or a holiday, or from 15:00 on the day before
+(`isRestTime` in `restDays.ts`), is left out. The app does not know where the person is, so it uses that fixed
+hour, and the evening a rest day ends in is quiet too.
 
 A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
 
 | Notifier | `background` | `windowDays` | Mechanism |
 |---|---|---|---|
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |
-| native (Capacitor) | true | 14 | `@capacitor/local-notifications` |
+| native (Capacitor) | true | 90, at most 400 reminders | `@capacitor/local-notifications`; the id is a hash of the whole reminder, so only changed ones are set again |
+
+## Screens over screens (`backLayers.ts`, `useModal.ts`)
+
+An open sheet, question, tour or track form holds one history entry, so Back closes it before it changes the tab;
+an entry left by a layer closed another way is reused by the next one or skipped. `useModal` adds what a sheet and
+a confirmation need besides: Tab stays inside, Escape closes, and focus returns to what opened it. Back from a track
+form with changes asks first.
+
+## Finishing a tractate (`sectionFinish.ts`)
+
+`sectionFinish(track, date, ctx)` gives the tractate or book studied on a day and the day it ends if every session is
+kept: the last day with the same name in a cycle that has tractates, or the sessions left in the curriculum's section.
+It is null for a track with no fixed days or no sections. The day page and the Progress tab show it.
 
 ## Web composition (`apps/web/src/services.ts`)
 
@@ -407,7 +424,8 @@ instead of the app: retry, save a copy of the raw store, or delete it and start 
 `SyncController` status is a discriminated union: `unconfigured`, `disconnected`,
 `needsReconnect`, `syncing`, `synced`, `offline`, `accountMismatch`, `error`. Before syncing it
 binds the local replica to the Drive account (`meta:account`) and stops with
-`accountMismatch` if a different account connects, so two people's data never merge.
+`accountMismatch` if a different account connects, so two people's data never merge. `deleteDriveData()` turns syncing off, empties the hidden folder
+(`SyncEngine.deleteRemote`) and disconnects; the local copy stays.
 
 Tokens come from an `AccessTokenSource` (`getAccessToken(interactive)`, `invalidate`,
 `signOut`, `hasGroupAccess`, `requestGroupAccess`), chosen in `createAuth`. A token that does

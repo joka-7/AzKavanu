@@ -159,7 +159,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         </p>
       )}
       <label className="field">
-        <span>{t.groupName}</span>
+        <span>{t.meetingName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
