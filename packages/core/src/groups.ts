@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { mergeDocs, type RecordDoc } from './crdt';
 import { addDays, type ISODate } from './dates';
-import { parseHlc } from './hlc';
+import { HlcClock, parseHlc } from './hlc';
 import {
   APPROVAL_GROUP_SCHEMA_VERSION,
   CALL_LINK_GROUP_SCHEMA_VERSION,
@@ -422,6 +422,8 @@ export class GroupVerificationError extends Error {
  * republished on its owner's next sync.
  */
 export class GroupManager {
+  /** Stamps group files only. It follows stamps other people wrote, so it must never be the clock that stamps private data. */
+  private readonly clock: HlcClock;
   private cache = new Map<string, CachedGroup>();
   /** The errors behind the cached messages; kept in memory, since an error object does not survive storage. */
   private failures = new Map<string, unknown>();
@@ -450,7 +452,9 @@ export class GroupManager {
     private readonly today: () => ISODate,
     /** Needed to create or join an owner-only group. */
     private readonly sealer?: GroupSealer,
-  ) {}
+  ) {
+    this.clock = new HlcClock(repo.deviceId, () => Date.now());
+  }
 
   async load(): Promise<void> {
     for (const key of await this.store.keys()) {
@@ -483,7 +487,10 @@ export class GroupManager {
       if (!key.startsWith(CACHE_PREFIX)) continue;
       const cached = await this.store.get<CachedGroup>(key);
       try {
-        if (cached) this.cache.set(key.slice(CACHE_PREFIX.length), { ...cached, doc: parseGroupDoc(cached.doc) });
+        if (!cached) continue;
+        const doc = parseGroupDoc(cached.doc);
+        this.cache.set(key.slice(CACHE_PREFIX.length), { ...cached, doc });
+        for (const rec of Object.values(doc.records)) this.clock.observe(rec.hlc);
       } catch {
         // Unreadable cache entry: it will be re-downloaded.
       }
@@ -700,7 +707,7 @@ export class GroupManager {
     const doc = this.cache.get(groupId)?.doc;
     const meta = doc?.records.meta;
     if (!doc || meta?.kind !== 'meta') throw new Error('This device has no copy of the group file');
-    const next = { ...change(meta), hlc: this.repo.clock.tick() };
+    const next = { ...change(meta), hlc: this.clock.tick() };
     const updated = parseGroupDoc({ schemaVersion: next.callLink ? Math.max(doc.schemaVersion, CALL_LINK_GROUP_SCHEMA_VERSION) : doc.schemaVersion, records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
@@ -788,7 +795,7 @@ export class GroupManager {
       track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link },
       mode,
       ...(input.access ? { access: input.access.kind } : {}),
-      hlc: this.repo.clock.tick(),
+      hlc: this.clock.tick(),
     };
     const records: Record<string, GroupRecord> = { meta };
     let ownerKey: string | undefined;
@@ -802,7 +809,7 @@ export class GroupManager {
       const own = this.ownSection(input.displayName, input.trackId, id, undefined);
       records[memberKey(memberId)] = sealKey
         ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
-        : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub });
+        : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.clock.tick(), pub });
     }
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
     const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base;
@@ -850,13 +857,13 @@ export class GroupManager {
     const memberId = `m_${crypto.randomUUID()}`;
     const pub = await this.signer.publicKey(memberId);
     const sealKey = visibility === 'owner-only' ? await this.requireSealer().publicKey(id) : undefined;
-    const meta: GroupMeta = { kind: 'meta', id, name, meeting, mode: 'progress', ...(input.access ? { access: input.access.kind } : {}), hlc: this.repo.clock.tick() };
+    const meta: GroupMeta = { kind: 'meta', id, name, meeting, mode: 'progress', ...(input.access ? { access: input.access.kind } : {}), hlc: this.clock.tick() };
     const own = this.ownSection(input.displayName, undefined, id, undefined);
     const records: Record<string, GroupRecord> = {
       meta: await this.signRecord(id, 'meta', memberId, { ...meta, ...(approval ? { admitted: { [memberKey(memberId)]: pub } } : {}), ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub }),
       [memberKey(memberId)]: sealKey
         ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
-        : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.repo.clock.tick(), pub }),
+        : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.clock.tick(), pub }),
     };
     if (meeting.options && (meeting.recurrence || meeting.dayStarts)) throw new Error('A meeting with times to vote on does not repeat until one is chosen');
     const repeating = meeting.recurrence || meeting.dayStarts ? RECURRING_MEETING_SCHEMA_VERSION : 0;
@@ -1033,7 +1040,7 @@ export class GroupManager {
       try {
         const meta = cached.doc.records.meta;
         const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true };
-        const left = { ...mine, recent: {}, left: true, hlc: this.repo.clock.tick() };
+        const left = { ...mine, recent: {}, left: true, hlc: this.clock.tick() };
         // A sealed section keeps nothing of mine once I leave: it is sealed again with only the fact that I left.
         const record = isOwnerOnly(meta)
           ? await this.sealedSection(groupId, memberKey(m.memberId), m.memberId, meta.sealKey, gone, await this.existingKey(m.memberId))
@@ -1143,7 +1150,7 @@ export class GroupManager {
           ? Object.fromEntries(Object.entries(doc.records).flatMap(([k, r]) => (r.kind === 'member' && !r.left && r.pub !== undefined ? [[k, r.pub]] : [])))
           : base.admitted;
         const { sig: _sig, ...unsigned } = base;
-        const next = await this.signRecord(id, 'meta', m.memberId, { ...unsigned, ...(admitted ? { admitted } : {}), hlc: this.repo.clock.tick() });
+        const next = await this.signRecord(id, 'meta', m.memberId, { ...unsigned, ...(admitted ? { admitted } : {}), hlc: this.clock.tick() });
         doc = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, GROUP_SCHEMA_VERSION), records: { ...doc.records, meta: next } });
         mustPush = true;
         meta = next;
@@ -1163,7 +1170,7 @@ export class GroupManager {
         mustPush = true;
       }
     } else if (!sameContent(existing, mine) || (signed && (existing?.kind === 'member' ? existing.pub : undefined) !== pub)) {
-      const section = { ...mine, ...(pub ? { pub } : {}), hlc: this.repo.clock.tick() };
+      const section = { ...mine, ...(pub ? { pub } : {}), hlc: this.clock.tick() };
       doc = { ...doc, records: { ...doc.records, [key]: signed ? await this.signRecord(id, key, m.memberId, section) : section } };
       mustPush = true;
     }
@@ -1278,7 +1285,7 @@ export class GroupManager {
   private async writeMeta(groupId: string, m: Membership, doc: GroupDoc, meta: GroupMeta): Promise<void> {
     const { sig: _sig, ...unsigned } = meta;
     if (unsigned.pub !== (await this.signer.existingPublicKey(m.memberId))) throw new Error('Only the owner can do this');
-    const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.repo.clock.tick() });
+    const next = await this.signRecord(groupId, 'meta', m.memberId, { ...unsigned, hlc: this.clock.tick() });
     // Validated before upload: a file this app cannot read back would lock every member out.
     const written = next.track && followsListedText(next.track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : next.removed?.length ? REMOVAL_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
     const approving = next.admitted !== undefined && next.maxMembers === undefined ? APPROVAL_GROUP_SCHEMA_VERSION : 0;
@@ -1310,7 +1317,7 @@ export class GroupManager {
     const rec = doc.records[key];
     if (memberId === m.memberId || !isSection(rec) || rec.left || rec.pub === undefined || !counts(meta, key, rec)) throw new Error('Choose another member of this group');
     if (owners(meta).length >= MAX_OWNERS) throw new Error('This group has changed hands too many times to hand over again');
-    await this.writeMeta(groupId, m, doc, { ...meta, successor: { key, pub: rec.pub, at: this.repo.clock.tick() } });
+    await this.writeMeta(groupId, m, doc, { ...meta, successor: { key, pub: rec.pub, at: this.clock.tick() } });
   }
 
   async withdrawOwnershipOffer(groupId: string): Promise<void> {
@@ -1393,7 +1400,7 @@ export class GroupManager {
   /**
    * Stamps in a shared file come from other people. One far in the future would
    * win every merge forever, so leave that record out of the merge (our copy is what we show);
-   * otherwise advance our clock past it so that our own next write sorts later.
+   * otherwise advance the group clock past it so that our own next write sorts later.
    * Dropping rather than failing matters: a member can sign their own section with
    * any stamp, and must not be able to stop everyone else's sync that way.
    */
@@ -1407,14 +1414,14 @@ export class GroupManager {
         rejected[key] = rec;
         continue;
       }
-      this.repo.clock.observe(rec.hlc);
+      this.clock.observe(rec.hlc);
       records[key] = rec;
     }
     return { doc: { ...doc, records }, rejected };
   }
 
   private projection(displayName: string, trackId: string | undefined, groupId: string, meeting: Meeting | undefined): Omit<GroupMember, 'hlc'> & { hlc: string } {
-    return { ...this.ownSection(displayName, trackId, groupId, meeting), hlc: this.repo.clock.tick() };
+    return { ...this.ownSection(displayName, trackId, groupId, meeting), hlc: this.clock.tick() };
   }
 
   /** My section's content, derived from my private progress. */
@@ -1465,7 +1472,7 @@ export class GroupManager {
       left: plain.left,
       ...(plain.takeOver ? { takeOver: plain.takeOver } : {}),
       pub,
-      hlc: this.repo.clock.tick(),
+      hlc: this.clock.tick(),
     });
     const note = { digest: await digestOf([payload, plain.left, plain.takeOver ?? null]), hlc: section.hlc };
     this.sealedMine.set(groupId, note);
