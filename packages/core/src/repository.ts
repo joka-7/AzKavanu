@@ -268,6 +268,44 @@ export class Repository {
     await this.put(progressDocName(yearOf(date)), progressKey(trackId, date), rec);
   }
 
+  /**
+   * Marks many past days at once, such as what was learned before the track was added. Days already
+   * done are left alone; the ones it marked are returned, so the caller can offer to undo. No `doneAt`:
+   * nobody knows when those days were really studied.
+   */
+  async markLearned(trackId: string, dates: readonly ISODate[], done = true): Promise<ISODate[]> {
+    const changing = dates.filter((date) => this.isDone(trackId, date) !== done);
+    const byDoc = new Map<string, ISODate[]>();
+    for (const date of changing) {
+      const name = progressDocName(yearOf(date));
+      byDoc.set(name, [...(byDoc.get(name) ?? []), date]);
+    }
+    for (const [name, days] of byDoc) {
+      const added = Object.fromEntries(
+        days.map((date) => {
+          const { doneAt: _doneAt, ...kept } = this.progress(trackId, date) ?? {};
+          return [progressKey(trackId, date), { ...kept, done, hlc: this.clock.tick() }];
+        }),
+      );
+      await this.persist(name, (base) => ({ ...base, records: { ...base.records, ...added } }));
+      await this.setDirty(name, true);
+    }
+    return changing;
+  }
+
+  /** The person's own words about one day's session; an empty text removes it. */
+  async setDayNote(trackId: string, date: ISODate, text: string): Promise<void> {
+    const { note: _note, ...kept } = this.progress(trackId, date) ?? { done: false };
+    const note = text.trim();
+    await this.put(progressDocName(yearOf(date)), progressKey(trackId, date), { ...kept, ...(note ? { note } : {}), hlc: this.clock.tick() });
+  }
+
+  /** Puts a track away with everything it holds, or brings it back. */
+  async setArchived(id: string, archived: boolean): Promise<void> {
+    const track = this.track(id);
+    if (track) await this.saveTrack({ ...track, archived });
+  }
+
   /** Attach (or, with null, remove) a link for one day's session. Only http(s) links are accepted. */
   async setSessionLink(trackId: string, date: ISODate, url: string | null): Promise<void> {
     const prev = this.progress(trackId, date);

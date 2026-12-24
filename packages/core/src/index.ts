@@ -9,6 +9,8 @@ export * from './materials';
 export * from './schedule';
 export * from './links';
 export * from './reminders';
+export * from './restDays';
+export * from './sectionFinish';
 export * from './progress';
 export * from './weekly';
 export * from './ports';
