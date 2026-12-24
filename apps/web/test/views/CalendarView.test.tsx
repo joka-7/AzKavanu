@@ -49,6 +49,37 @@ describe('CalendarView', () => {
     expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
   });
 
+  describe('when the day changes while the page stays open', () => {
+    const nextMorning = () =>
+      act(async () => {
+        vi.setSystemTime(new Date(2026, 10, 13, 8));
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+    it('moves on to the new day, so Done is saved to it', async () => {
+      const services = await testServices();
+      await services.repo.setSetting('calendar', 'gregorian');
+      const track = await services.repo.saveTrack(daf);
+      renderWith(services, <CalendarView onAddTrack={() => {}} />);
+
+      await nextMorning();
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/, pressed: false })));
+
+      expect(screen.getByText('Today · Friday')).toBeTruthy();
+      expect(services.repo.isDone(track.id, '2026-11-13')).toBe(true);
+      expect(services.repo.isDone(track.id, '2026-11-12')).toBe(false);
+    });
+
+    it('stays on another day the person chose', async () => {
+      await renderCalendar();
+      fireEvent.click(cell(/Tuesday, 3 November 2026/));
+
+      await nextMorning();
+
+      expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
+    });
+  });
+
   it('builds the month grid from rows: a header row of weekdays, then one row per week', async () => {
     await renderCalendar();
 

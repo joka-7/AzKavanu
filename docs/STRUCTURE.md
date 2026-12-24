@@ -416,6 +416,7 @@ AzKavanu/
 │       │   ├── readJsonFile.ts
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
+│       │   ├── useToday.ts
 │       │   ├── vite-env.d.ts
 │       │   └── when.ts
 │       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
