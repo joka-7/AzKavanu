@@ -6,6 +6,7 @@ import {
   TRACK_STEPS_SCHEMA_VERSION,
   SchemaTooNewError,
   importPath,
+  pathChanges,
   parseDoc,
   parsePathExport,
   pathTrackId,
@@ -59,6 +60,25 @@ describe('parsePathExport', () => {
   ])('$name', ({ raw, ok }) => {
     if (ok) expect(parsePathExport(raw).path.steps.length).toBeGreaterThan(0);
     else expect(() => parsePathExport(raw)).toThrow(ImportError);
+  });
+
+  it('turns control and direction-changing characters in titles into spaces', () => {
+    const raw = file({ path: { id: 'p1', title: 'Learn\u202EPython\n', steps: [step('Part\tone')] } });
+    const parsed = parsePathExport(raw).path;
+    expect([parsed.title, parsed.steps[0]!.title]).toEqual(['Learn Python', 'Part one']);
+  });
+});
+
+describe('pathChanges', () => {
+  it.each([
+    { name: 'the same file', raw: file(), want: { added: 0, removed: 0, changed: 0 } },
+    { name: 'a step whose link moved', raw: withSteps([step('Basics', 'https://example.org/1'), step('Loops'), step('Functions', 'https://example.com/3')]), want: { added: 0, removed: 0, changed: 1 } },
+    { name: 'more steps', raw: withSteps([...file().path.steps, step('Classes')]), want: { added: 1, removed: 0, changed: 0 } },
+    { name: 'fewer steps', raw: withSteps([step('Start')]), want: { added: 0, removed: 2, changed: 1 } },
+  ])('counts what $name would change', async ({ raw, want }) => {
+    const r = await repo();
+    const track = await importPath(r, parsePathExport(file()), base);
+    expect(pathChanges(track, parsePathExport(raw))).toEqual({ currentTitle: 'Learn Python', ...want });
   });
 });
 

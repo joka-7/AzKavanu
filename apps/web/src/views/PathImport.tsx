@@ -1,4 +1,4 @@
-import { importPath, parsePathExport, toISODate, updatablePathTrack, type PathExport } from '@kavanu/core';
+import { importPath, parsePathExport, pathChanges, toISODate, updatablePathTrack, type PathExport } from '@kavanu/core';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo } from '../context';
 import { readJsonFile } from '../readJsonFile';
@@ -56,7 +56,7 @@ export function PathImport() {
 
   const toggle = (d: number) => setDays((now) => (now.includes(d) ? now.filter((x) => x !== d) : [...now, d]));
   const weekday = (d: number) => new Date(2026, 11, 20 + d).toLocaleDateString(intlFor(locale), { weekday: 'short' });
-  const again = file ? updatablePathTrack(repo, file.path.id) !== undefined : false;
+  const existing = file ? updatablePathTrack(repo, file.path.id) : undefined;
 
   return (
     <>
@@ -72,8 +72,11 @@ export function PathImport() {
           <p ref={summary} tabIndex={-1}>
             {t.pathImportSummary(file.path.title, file.path.steps.length)}
           </p>
-          {again ? (
-            <p className="muted small">{t.pathImportAgain}</p>
+          {existing ? (
+            <>
+              <p>{t.pathImportChanges(pathChanges(existing, file))}</p>
+              <p className="muted small">{t.pathImportAgain}</p>
+            </>
           ) : (
             <>
               <label>
@@ -95,8 +98,8 @@ export function PathImport() {
             </>
           )}
           <div className="actions">
-            <button className="btn primary" disabled={busy || (!again && !startDate)} onClick={() => void add()}>
-              {t.pathImportAdd}
+            <button className="btn primary" disabled={busy || (!existing && !startDate)} onClick={() => void add()}>
+              {existing ? t.pathImportUpdate : t.pathImportAdd}
             </button>
             <button className="btn" onClick={() => setFile(null)}>
               {t.cancel}

@@ -193,7 +193,12 @@ export const fr: Strings = {
   pathImportDays: 'Étudier les jours suivants',
   pathImportEveryDay: 'Si aucun jour n’est coché, ce sera tous les jours.',
   pathImportAgain: 'Ce parcours est déjà dans votre plan. Ses étapes sont mises à jour ; votre calendrier et votre progression restent inchangés.',
+  pathImportChanges: ({ currentTitle, added, removed, changed }) =>
+    added + removed + changed === 0
+      ? `Cet import met à jour « ${currentTitle} ». Ses étapes sont identiques.`
+      : `Cet import met à jour « ${currentTitle} ». Étapes modifiées : ${changed}, ajoutées : ${added}, retirées : ${removed}.`,
   pathImportAdd: 'Ajouter à mon plan',
+  pathImportUpdate: 'Mettre à jour le parcours',
   pathImportDone: (title) => `« ${title} » a été ajouté à votre plan.`,
   pathImportFailed: 'Ce fichier n’a pas pu être importé et rien n’a été modifié. Choisissez un fichier de parcours exporté depuis StepByLearn.',
   deleteLocal: 'Supprimer les données locales',

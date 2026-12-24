@@ -1,4 +1,4 @@
-import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
+import { defaultsForLanguage, type FixedCycle, type PathChanges } from '@kavanu/core';
 import { fr, frCycleNames } from './i18n.fr';
 
 export type Locale = 'en' | 'he' | 'fr';
@@ -196,7 +196,12 @@ const en = {
   pathImportDays: 'Study on',
   pathImportEveryDay: 'None selected means every day.',
   pathImportAgain: 'This path is already in your plan. Its steps are updated; your schedule and progress stay.',
+  pathImportChanges: ({ currentTitle, added, removed, changed }: PathChanges) =>
+    added + removed + changed === 0
+      ? `This updates “${currentTitle}”. Its steps are the same.`
+      : `This updates “${currentTitle}”: ${changed} changed, ${added} added, ${removed} removed.`,
   pathImportAdd: 'Add to my plan',
+  pathImportUpdate: 'Update the path',
   pathImportDone: (title: string) => `Added “${title}” to your plan.`,
   pathImportFailed: 'That file could not be imported, and nothing was changed. Choose a path file exported from StepByLearn.',
   deleteLocal: 'Delete local data',
@@ -914,7 +919,12 @@ const he: Strings = {
   pathImportDays: 'ללמוד בימים',
   pathImportEveryDay: 'אם לא סומן יום, הלימוד יהיה בכל יום.',
   pathImportAgain: 'המסלול הזה כבר בתוכנית שלכם. השלבים שלו יתעדכנו, ולוח הזמנים וההתקדמות יישארו.',
+  pathImportChanges: ({ currentTitle, added, removed, changed }) =>
+    added + removed + changed === 0
+      ? `הייבוא יעדכן את ״${currentTitle}״. השלבים זהים.`
+      : `הייבוא יעדכן את ״${currentTitle}״. שלבים שהשתנו: ${changed}, שנוספו: ${added}, שהוסרו: ${removed}.`,
   pathImportAdd: 'הוספה לתוכנית',
+  pathImportUpdate: 'עדכון המסלול',
   pathImportDone: (title) => `״${title}״ נוסף לתוכנית.`,
   pathImportFailed: 'לא ניתן היה לייבא את הקובץ, ושום דבר לא השתנה. בחרו קובץ מסלול שיוצא מ־StepByLearn.',
   deleteLocal: 'מחיקת נתונים מקומיים',

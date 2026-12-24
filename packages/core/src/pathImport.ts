@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import type { ISODate } from './dates';
 import { safe } from './links';
-import type { StudyTrack } from './model';
+import type { StudyTrack, TrackStep } from './model';
+import { withoutUnsafeCharacters } from './safeText';
 import { ImportError, MAX_LINK_LENGTH, type Repository } from './repository';
 
 export const PATH_EXPORT_FORMAT = 'stepbylearn-path';
 const MAX_STEPS = 200;
 const MAX_TITLE_LENGTH = 120;
+
+/** Titles are cleaned, not refused: StepByLearn's come from an AI or a paste, and a stray tab should not fail the file. */
+const title = z.string().transform(withoutUnsafeCharacters).pipe(z.string().trim().min(1));
 
 const stepLink = z.string().refine((url) => {
   // The stored form is percent-encoded and can outgrow the input; it must still fit the track's link limit.
@@ -20,9 +24,9 @@ export const pathExportSchema = z.object({
   version: z.literal(1),
   path: z.object({
     id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
-    title: z.string().trim().min(1),
+    title,
     steps: z
-      .array(z.object({ title: z.string().trim().min(1).max(200), duration: z.string().max(100).optional(), url: stepLink.optional() }))
+      .array(z.object({ title: title.pipe(z.string().max(200)), duration: z.string().max(100).optional(), url: stepLink.optional() }))
       .min(1)
       .max(MAX_STEPS),
   }),
@@ -44,11 +48,43 @@ export function updatablePathTrack(repo: Repository, pathId: string): StudyTrack
   return track?.schedule.kind === 'sequential' ? track : undefined;
 }
 
+/** What importing the file again would change in the track it updates. */
+export interface PathChanges {
+  /** The track's title now, which the file's title replaces. */
+  readonly currentTitle: string;
+  readonly added: number;
+  readonly removed: number;
+  /** Steps in the same place whose title or link differs. */
+  readonly changed: number;
+}
+
+export function pathChanges(track: StudyTrack, file: PathExport): PathChanges {
+  const before = track.steps ?? [];
+  const after = stepsOf(file);
+  const changed = after.filter((step, i) => {
+    const old = before[i];
+    return old !== undefined && (old.title !== step.title || old.url !== step.url);
+  }).length;
+  return {
+    currentTitle: track.title,
+    added: Math.max(after.length - before.length, 0),
+    removed: Math.max(before.length - after.length, 0),
+    changed,
+  };
+}
+
 export interface PathImportOptions {
   startDate: ISODate;
   /** Days of the week (0 = Sunday) to study on; empty means every day. */
   daysOfWeek: readonly number[];
   color: string;
+}
+
+function stepsOf(file: PathExport): TrackStep[] {
+  return file.path.steps.map((s) => {
+    const url = s.url === undefined ? null : safe(s.url);
+    return { title: s.title, ...(url ? { url } : {}) };
+  });
 }
 
 function minutesOf(duration: string | undefined): number | undefined {
@@ -91,10 +127,6 @@ export async function importPath(repo: Repository, file: PathExport, options: Pa
   const id = pathTrackId(path.id);
   const existing = repo.track(id);
   const schedule = scheduleFor(path, options, updatablePathTrack(repo, path.id));
-  const steps = path.steps.map((s) => {
-    const url = s.url === undefined ? null : safe(s.url);
-    return { title: s.title, ...(url ? { url } : {}) };
-  });
   const sessionMinutes = minutesOf(path.steps[0]?.duration);
 
   // One write, so a failure leaves the track as it was.
@@ -103,7 +135,7 @@ export async function importPath(repo: Repository, file: PathExport, options: Pa
     id,
     title: truncate(path.title, MAX_TITLE_LENGTH),
     schedule,
-    steps,
+    steps: stepsOf(file),
     ...(sessionMinutes !== undefined ? { sessionMinutes } : {}),
   });
 }
