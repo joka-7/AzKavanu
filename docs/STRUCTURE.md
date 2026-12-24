@@ -540,6 +540,7 @@ AzKavanu/
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── restDays.ts
+│       │   ├── safeText.ts
 │       │   ├── schedule.ts                       # Schedule engine: which session falls on a date, period progress
 │       │   ├── sealing.ts
 │       │   ├── sectionFinish.ts
