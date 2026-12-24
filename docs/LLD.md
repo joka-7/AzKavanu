@@ -363,7 +363,9 @@ Track ids are random, so the same study created on two devices before they sync 
 
 `planReminders(tracks, contextFor, now, { windowDays, locale })` returns `DesiredNotification[]`,
 each with a stable `id` so a scheduler can diff. `Notifier.reconcile(desired)` cancels and
-schedules the difference.
+schedules the difference. `ensurePermission(notifier)` asks for notification permission if it was
+never asked; `ReminderPanel` and the track form call it on save, and the panel says so when a saved
+reminder will not arrive.
 
 A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
 

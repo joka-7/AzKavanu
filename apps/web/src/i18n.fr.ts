@@ -615,6 +615,7 @@ export const fr: Strings = {
   addToCalendarExplained: 'Un événement dans votre agenda, avec sa propre alerte, qui se répète comme vous le choisissez.',
   reminderAt: 'Me rappeler à',
   reminderSaved: (time) => `Rappel fixé à ${time}. Il se répète les jours d’étude de ce parcours.`,
+  reminderSavedBlocked: 'Le rappel est enregistré, mais il n’arrivera pas : les notifications sont désactivées. Les réglages de l’application indiquent comment les activer.',
   reminderExisting: (times) => `Rappels sur ce parcours : ${times}`,
   browserReminderNote: 'Dans un navigateur, les rappels n’apparaissent que lorsque l’application est ouverte. Pour être rappelé quand elle est fermée, ajoutez-les à votre calendrier.',
   dayStudy: 'L’étude du jour',

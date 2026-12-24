@@ -439,6 +439,7 @@ AzKavanu/
 │       │   │   ├── PathImport.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── ReminderOrCalendar.test.tsx
+│       │   │   ├── ReminderPanel.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
 │       │   │   ├── TimeField.test.tsx

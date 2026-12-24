@@ -21,6 +21,25 @@ describe('TracksView', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    { name: 'asks to allow notifications when the track has a reminder', timed: true, asked: 1 },
+    { name: 'does not ask when it has none', timed: false, asked: 0 },
+  ])('$name', async ({ timed, asked }) => {
+    let calls = 0;
+    const base = await testServices();
+    const notifier = { ...base.notifier, requestPermission: async () => (calls++, 'denied' as const) };
+    renderWith({ ...base, notifier }, <TracksView />);
+    fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+    fireEvent.click(screen.getByRole('button', { name: /Something else/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Guitar' } });
+    if (timed) fireEvent.change(screen.getByRole('combobox', { name: 'Time of day' }), { target: { value: 'fixed' } });
+
+    await submit();
+
+    expect(base.repo.tracks()).toHaveLength(1);
+    expect(calls).toBe(asked);
+  });
+
   describe('searching for what to study', () => {
     async function search(text: string) {
       const services = await testServices();
