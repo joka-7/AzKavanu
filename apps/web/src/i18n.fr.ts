@@ -384,7 +384,7 @@ export const fr: Strings = {
   modeProgress: 'Progression partagée',
   modeProgressHelp: 'Les membres voient les jours et les séries des autres. Les entrées sont signées : la modification par un membre de l’entrée d’un autre est ignorée.',
   modePrivate: 'Progression partagée, organisateur seul',
-  modePrivateHelp: 'Les membres ne voient qu’eux-mêmes. Noms, jours et réponses sont chiffrés dans le fichier et seul l’appareil de l’organisateur peut les lire. Si l’organisateur perd cet appareil, les données sont irrécupérables.',
+  modePrivateHelp: 'Les membres ne voient qu’eux-mêmes. Noms, jours et réponses sont chiffrés dans le fichier et seul l’organisateur peut les lire. Après avoir créé le groupe, sauvegardez sa clé avec une phrase secrète : sans elle, perdre l’appareil fait perdre les données.',
   privateAccessNote: 'Invitation par e-mail : Drive montre à chacun avec qui le fichier est partagé. Invitation par lien : pas de liste, mais toute personne ayant le lien peut ouvrir le fichier. Noms, jours et réponses restent chiffrés dans les deux cas.',
   privateJoinNote: 'Seul l’organisateur peut lire votre nom, les jours terminés et vos réponses. Toute personne qui ouvre le fichier voit que vous êtes dans le groupe et quand vous avez mis à jour.',
   privateMemberNote: 'Seul l’organisateur voit les membres. Vous ne voyez que vous.',

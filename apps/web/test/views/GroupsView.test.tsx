@@ -134,7 +134,7 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
     await show(dana, files);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Group settings/ }));
     fireEvent.change(screen.getByLabelText(/Link to the group call/), { target: { value: 'https://zoom.us/j/123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await settle();
@@ -148,12 +148,12 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
     await show(dana, files);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
-    expect(screen.getByRole('button', { name: 'Group settings' }).getAttribute('aria-expanded')).toBe('true');
-    expect(document.getElementById(screen.getByRole('button', { name: 'Group settings' }).getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/call link/);
-    fireEvent.click(screen.getByRole('button', { name: 'Leave or delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Group settings/ }));
+    expect(screen.getByRole('button', { name: /^Group settings/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Group settings/ }).textContent).toMatch(/call link/);
+    fireEvent.click(screen.getByRole('button', { name: /^Leave or delete/ }));
 
-    expect(screen.getByRole('button', { name: 'Group settings' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: /^Group settings/ }).getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByRole('button', { name: 'Delete group' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
   });
@@ -223,7 +223,7 @@ describe('GroupsView', () => {
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
     await dana.groups.sync();
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Leave or delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Leave or delete/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Hand over ownership' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'New owner' }), { target: { value: eli.repo.memberships()[id]!.memberId } });
     fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
@@ -286,7 +286,7 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
 
     await show(dana, files);
-    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Group settings/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Close to the link' }));
     await answerConfirm(true);
     await settle();
@@ -403,7 +403,7 @@ describe('GroupsView', () => {
     await dana.groups.sync();
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Group settings/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await settle();
@@ -413,7 +413,7 @@ describe('GroupsView', () => {
     await eli.groups.sync();
     await show(eli);
     expect(screen.getByText('Bring your own Gemara')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Group settings' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Group settings/ })).toBeNull();
   });
 
   it('shows a join button when the group note holds a WhatsApp group link', async () => {
@@ -430,7 +430,7 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Group settings/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://chat.whatsapp.com/ABCdef123456789012' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Group note' }), { target: { value: 'Bring your own Gemara' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -449,7 +449,7 @@ describe('GroupsView', () => {
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
 
     await show(dana);
-    fireEvent.click(screen.getByRole('button', { name: 'Group settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Group settings/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'WhatsApp group link (optional)' }), { target: { value: 'https://example.com/join' } });
 
     expect(screen.getByRole('alert').textContent).toContain('not a WhatsApp group invite link');
