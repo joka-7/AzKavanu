@@ -21,6 +21,7 @@ import { intlFor, type Locale } from '../i18n';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { Icon } from './Icon';
 import { startOnDay } from '../when';
+import { useToday } from '../useToday';
 
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
 function isSefaria(url: string): boolean {
@@ -183,11 +184,20 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
     setSelected(next);
     setAnchor(next);
   };
-  const today = toISODate(new Date());
+  const today = useToday();
   const [selected, setSelected] = useState<ISODate>(initialDate ?? today);
   const hebrew = repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === 'hebrew';
   /** Any date inside the month being shown. */
   const [anchor, setAnchor] = useState<ISODate>(initialDate ?? today);
+  const [lastToday, setLastToday] = useState(today);
+  if (today !== lastToday) {
+    setLastToday(today);
+    // A page left open on today follows the date, or Done would be saved to yesterday. An open panel is about the day it was opened on.
+    if (selected === lastToday && panel === null) {
+      setSelected(today);
+      setAnchor(today);
+    }
+  }
 
   const tracks = repo.tracks();
   const trackById = useMemo(() => new Map(tracks.map((x) => [x.id, x])), [tracks]);

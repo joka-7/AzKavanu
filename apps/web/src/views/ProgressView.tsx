@@ -1,8 +1,9 @@
 import { HDate } from '@hebcal/core';
-import { diffDays, groupByHebrewMonth, groupByWeek, toISODate, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
+import { diffDays, groupByHebrewMonth, groupByWeek, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useRepo } from '../context';
 import { intlFor } from '../i18n';
+import { useToday } from '../useToday';
 
 type Calendar = 'gregorian' | 'hebrew';
 type Day = TrackProgress['days'][number];
@@ -228,7 +229,7 @@ export function ProgressView({ onOpenDay }: { onOpenDay: (date: ISODate) => void
   const repo = useRepo();
   const { locale, t } = useLocale();
   const [openId, setOpenId] = useState<string | null>(null);
-  const today = toISODate(new Date());
+  const today = useToday();
   const tracks = repo.tracks().filter((x) => !x.archived);
   const calendar: Calendar = repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian');
   const open = tracks.find((x) => x.id === openId);
