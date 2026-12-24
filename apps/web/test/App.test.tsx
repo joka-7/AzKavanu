@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner } from '@kavanu/core';
@@ -42,6 +42,7 @@ describe('App', () => {
   beforeEach(() => {
     history.replaceState(null, '', '/');
     localStorage.clear();
+    localStorage.setItem('azk.tourSeen', '1');
   });
   afterEach(cleanup);
 
@@ -135,94 +136,40 @@ describe('App', () => {
     expect(currentTab()).toBe(expected);
   });
 
-  describe('mode switch', () => {
-    const pressedMode = () => document.querySelector('.mode[aria-pressed="true"]')?.textContent;
+  it('shows the four tabs, with no switch above them', async () => {
+    renderWith(await testServices(), <App />);
 
-    it('opens in Study mode with the calendar, tracks, progress and groups tabs', async () => {
-      renderWith(await testServices(), <App />);
+    expect(within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendar', 'Tracks', 'Progress', 'Groups']);
+    expect(screen.queryByRole('button', { name: 'Meet' })).toBeNull();
+  });
 
-      expect(pressedMode()).toBe('Study');
-      expect(['Calendar', 'Tracks', 'Progress', 'Groups'].every((name) => screen.queryByRole('button', { name }))).toBe(true);
-    });
+  describe('a meeting link from LetsTalk', () => {
+    const link = '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90';
 
-    it('keeps Study mode when its Groups tab is opened', async () => {
-      renderWith(await testServices(), <App />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
-      await settle();
-
-      expect(pressedMode()).toBe('Study');
-      expect(currentTab()).toBe('Groups');
-    });
-
-    it('shows the groups screen under Meet, without a one-tab tab bar', async () => {
-      renderWith(await testServices(), <App />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
-      await settle();
-
-      expect(pressedMode()).toBe('Meet');
-      expect(history.state).toEqual({ kavanuTab: 'groups' });
-      expect(document.querySelector('nav.tabs')).toBeNull();
-    });
-
-    it('opens Settings in the mode the visitor is in, and remembers the mode for the next visit', async () => {
-      renderWith(await testServices(), <App />);
-      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
-      await settle();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-      await settle();
-      expect(pressedMode()).toBe('Meet');
-
-      cleanup();
-      renderWith(await testServices(), <App />);
-      expect(pressedMode()).toBe('Meet');
-    });
-
-    it('opens a meeting link from LetsTalk on the Groups tab in Meet mode, and clears the link from the address', async () => {
-      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90');
-      renderWith(await testServices(), <App />);
-      await settle();
-
-      expect(pressedMode()).toBe('Meet');
-      expect(screen.queryByRole('navigation')).toBeNull(); // Meet has the one Groups tab, so no tab bar
-      expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull();
-      expect(location.hash).toBe('');
-    });
-
-    it('fills the new-meeting form from a meeting link, and does not bring it back after the person leaves Meet', async () => {
-      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90');
+    it('fills the new-meeting form on the Groups tab, is cleared from the address, and does not come back once left', async () => {
+      history.replaceState(null, '', link);
       renderWith(await connectedServices(), <App />);
       await settle();
 
-      expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
+      expect(currentTab()).toBe('Groups');
+      expect(location.hash).toBe('');
+      expect(screen.getByLabelText<HTMLInputElement>('Meeting name').value).toBe('Study evening');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Study' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
       await settle();
-      fireEvent.click(screen.getByRole('button', { name: 'Meet' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
       await settle();
 
-      expect(screen.queryByLabelText('Group name')).toBeNull();
+      expect(screen.queryByLabelText('Meeting name')).toBeNull();
       expect(screen.getByRole('button', { name: 'New meeting' })).toBeTruthy();
     });
 
-    it('ignores a meeting link that does not validate', async () => {
-      history.replaceState(null, '', '/#meeting=1&name=Study%20evening&start=2026-02-31T19:30&tz=UTC&dur=90');
+    it('is ignored when it does not validate', async () => {
+      history.replaceState(null, '', link.replace('11-20', '02-31'));
       renderWith(await testServices(), <App />);
       await settle();
 
-      expect(pressedMode()).toBe('Study');
       expect(currentTab()).toBe('Calendar');
-    });
-
-    it('opens an invitation link on the Groups tab in the mode the visitor is in', async () => {
-      history.replaceState(null, '', '/#join=abcdefghij12');
-      renderWith(await testServices(), <App />);
-      await settle();
-
-      expect(pressedMode()).toBe('Study');
-      expect(currentTab()).toBe('Groups');
     });
   });
 

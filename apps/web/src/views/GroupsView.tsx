@@ -31,9 +31,6 @@ interface Props {
   meetingDraft: MeetingDraft | null;
   onMeetingDraftHandled: () => void;
   onOpenSettings: () => void;
-  /** Study groups show under Study and meetings under Meet; the other is reached through this. */
-  mode: 'learn' | 'meet';
-  onSwitchMode: (mode: 'learn' | 'meet') => void;
 }
 
 /** A group that studies a track, as opposed to a meeting. */
@@ -46,7 +43,7 @@ function GroupOrMeetingCard({ group, onLeft }: { group: GroupView; onLeft: (with
   return isStudy(group) ? <GroupCard group={group} onLeft={onLeft} /> : null;
 }
 
-export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHandled, onOpenSettings, mode, onSwitchMode }: Props) {
+export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHandled, onOpenSettings }: Props) {
   const { t } = useLocale();
   const { sync } = useServices();
   const groups = useGroups();
@@ -54,7 +51,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
   useEffect(() => {
     if (!sync.connected) sync.prepareSignIn();
   }, [sync]);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<'group' | 'meeting' | null>(null);
   /** A group just created or joined, whose study we offer to put in the calendar. */
   const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
   const [joinedName, setJoinedName] = useState<string | null>(null);
@@ -83,7 +80,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
         </div>
       </section>
       {saved.length > 0 && <p className="muted small">{t.groupsOfflineNote}</p>}
-      {saved.filter((g) => isMeeting(g) === (mode === 'meet')).map((g) => (
+      {saved.map((g) => (
         <GroupOrMeetingCard key={g.id} group={g} onLeft={() => {}} />
       ))}
       </div>
@@ -104,7 +101,11 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
     return <GroupAccessCard title={title} waiting={meetingDraft !== null} onGranted={() => setJustGranted(true)} />;
   }
 
-  const list = groups.groups().filter((g) => isMeeting(g) === (mode === 'meet'));
+  const all = groups.groups();
+  const meetings = all.filter(isMeeting);
+  const studyGroups = all.filter((g) => !isMeeting(g));
+  const quiet = !creating && !join && !meetingDraft;
+  const cards = (list: readonly GroupView[]) => list.map((g) => <GroupOrMeetingCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />);
   return (
     <div className="stack wide">
       {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
@@ -114,9 +115,7 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
           ownerKey={join.ownerKey}
           onDone={onJoinHandled}
           onJoined={(id) => {
-            // A meeting joined from the Study side (or the other way round) is shown where it belongs.
             const joined = groups.groups().find((g) => g.id === id);
-            if (joined && isMeeting(joined) !== (mode === 'meet')) onSwitchMode(mode === 'meet' ? 'learn' : 'meet');
             if (joined) setJoinedName(joined.name);
             setCalendarPrompt(id);
           }}
@@ -127,40 +126,48 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
           {t.joinedNote(joinedName)} <button className="btn" onClick={() => setJoinedName(null)}>{t.dismiss}</button>
         </p>
       )}
-      {mode === 'meet' && (creating || meetingDraft) ? (
-        <CreateMeetingPanel
-          // A new link replaces what an earlier one filled in.
-          key={meetingDraft ? JSON.stringify(meetingDraft) : 'new'}
-          initial={meetingDraft ?? undefined}
-          onDone={() => {
-            setCreating(false);
-            onMeetingDraftHandled();
-          }}
-        />
-      ) : creating ? (
-        <CreatePanel
-          onDone={(createdId) => {
-            setCreating(false);
-            if (createdId) setCalendarPrompt(createdId);
-          }}
-        />
-      ) : (
-        <div className="list-head">
-          <h2>{mode === 'meet' ? t.modeMeet : t.navGroups}</h2>
-          <button className="btn primary" onClick={() => setCreating(true)}>
-            {mode === 'meet' ? t.newMeeting : t.newGroup}
-          </button>
-        </div>
-      )}
-      {list.length === 0 && !creating && !join && !meetingDraft && <p className="empty">{mode === 'meet' ? t.noMeetingsYet : t.noGroupsYet}</p>}
       {leftNote && (
         <p className="done-note" role="status">
           {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
         </p>
       )}
-      {list.map((g) => (
-        <GroupOrMeetingCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />
-      ))}
+      {creating === 'group' && !meetingDraft ? (
+        <CreatePanel
+          onDone={(createdId) => {
+            setCreating(null);
+            if (createdId) setCalendarPrompt(createdId);
+          }}
+        />
+      ) : (
+        <div className="list-head">
+          <h2>{t.studyGroups}</h2>
+          <button className="btn primary" onClick={() => setCreating('group')}>
+            {t.newGroup}
+          </button>
+        </div>
+      )}
+      {studyGroups.length === 0 && quiet && <p className="empty">{t.noGroupsYet}</p>}
+      {cards(studyGroups)}
+      {creating === 'meeting' || meetingDraft ? (
+        <CreateMeetingPanel
+          // A new link replaces what an earlier one filled in.
+          key={meetingDraft ? JSON.stringify(meetingDraft) : 'new'}
+          initial={meetingDraft ?? undefined}
+          onDone={() => {
+            setCreating(null);
+            onMeetingDraftHandled();
+          }}
+        />
+      ) : (
+        <div className="list-head">
+          <h2>{t.meetings}</h2>
+          <button className="btn primary" onClick={() => setCreating('meeting')}>
+            {t.newMeeting}
+          </button>
+        </div>
+      )}
+      {meetings.length === 0 && quiet && <p className="empty">{t.noMeetingsYet}</p>}
+      {cards(meetings)}
     </div>
   );
 }
@@ -206,7 +213,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const { sync } = useServices();
   const groups = useGroupManager();
   const { t } = useLocale();
-  const tracks = repo.tracks();
+  const tracks = repo.tracks().filter((x) => !x.archived);
   const [name, setName] = useState('');
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
   const [trackId, setTrackId] = useState(tracks[0]?.id ?? '');
@@ -346,6 +353,9 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           <option value={NEW_TRACK}>{t.groupNewTrack}</option>
         </select>
       </label>
+      {mode === 'progress' && <p className="muted small">{ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>}
+      <details className="form-more">
+        <summary>{t.moreOptions}</summary>
       <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
       <label className="field">
         <span>{t.callLinkLabel}</span>
@@ -363,7 +373,6 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
             <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> {t.groupApproval}
           </label>
           <p className="muted small">{t.groupApprovalHint}</p>
-          <p className="muted small">{ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>
         </>
       )}
       <fieldset className="field">
@@ -402,6 +411,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           </>
         )}
       </fieldset>
+      </details>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="btn primary" disabled={busy}>
@@ -882,15 +892,20 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       {group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
         <div className="member head" role="row">
-          <span role="columnheader" />
+          <span role="columnheader">
+            <span className="visually-hidden">{t.memberColumn}</span>
+          </span>
           <span className="week" role="columnheader">
+            <span className="visually-hidden">{t.weekTitle(days.length)}</span>
             {days.map((d) => (
-              <span key={d.date} className="wd">
+              <span key={d.date} className="wd" aria-hidden="true">
                 {dayFmt.format(new Date(`${d.date}T12:00:00`))}
               </span>
             ))}
           </span>
-          <span role="columnheader" />
+          <span role="columnheader">
+            <span className="visually-hidden">{t.progressColumn}</span>
+          </span>
         </div>
         {group.members.map((m) => (
           <div className="member" role="row" key={m.memberId}>
@@ -904,12 +919,13 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
               </span>
             </span>
             <span className="week" role="cell">
+              <span className="visually-hidden">{t.weekDoneOf(m.lastDays.filter((d) => d.done).length, m.lastDays.length)}</span>
               {m.lastDays.map((d) => (
                 <span
                   key={d.date}
                   className={d.done === null ? 'dot off' : d.done ? 'dot filled' : 'dot'}
                   title={d.date}
-                  aria-label={`${d.date}: ${d.done ? '✓' : '–'}`}
+                  aria-hidden="true"
                 />
               ))}
             </span>

@@ -75,19 +75,23 @@ export class WebNotifier implements Notifier {
   }
 }
 
-/** Stable positive 31-bit id for the OS, derived from the planner's string id. */
+/** Stable positive 31-bit id for the OS, derived from a string. */
 function numericId(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0;
   return Math.abs(h) || 1;
 }
 
+/** The OS id of a reminder, from everything it shows and when: one that changes in any way is another reminder. */
+const contentId = (n: DesiredNotification): number => numericId([n.id, n.fireAt, n.title, n.body, n.url].join('\n'));
+
 /** Android scheduler: hands notifications to the OS alarm service, so they fire with the app closed. */
 export class NativeNotifier implements Notifier {
   readonly background = true;
-  readonly windowDays = 14;
-  /** Android limits how many alarms an app may hold; the nearest ones matter most. */
-  private static readonly MAX_SCHEDULED = 100;
+  /** Long, because planning needs the app: reminders end this many days after it was last opened. */
+  readonly windowDays = 90;
+  /** Android refuses an app's alarms past 500; the nearest ones matter most. */
+  private static readonly MAX_SCHEDULED = 400;
   private queue: Promise<void> = Promise.resolve();
 
   constructor() {
@@ -117,11 +121,16 @@ export class NativeNotifier implements Notifier {
 
   private async apply(desired: DesiredNotification[]): Promise<void> {
     const pending = await LocalNotifications.getPending();
-    if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    if ((await this.permission()) !== 'granted' || desired.length === 0) return;
+    const granted = (await this.permission()) === 'granted';
+    const wanted = new Map((granted ? desired.slice(0, NativeNotifier.MAX_SCHEDULED) : []).map((n) => [contentId(n), n]));
+    const stale = pending.notifications.filter((n) => !wanted.has(n.id));
+    if (stale.length) await LocalNotifications.cancel({ notifications: stale.map((n) => ({ id: n.id })) });
+    // Only what changed: hundreds of alarms are too many to set again on every tick of a day.
+    for (const n of pending.notifications) wanted.delete(n.id);
+    if (wanted.size === 0) return;
     await LocalNotifications.schedule({
-      notifications: desired.slice(0, NativeNotifier.MAX_SCHEDULED).map((n) => ({
-        id: numericId(n.id),
+      notifications: [...wanted].map(([id, n]) => ({
+        id,
         title: n.title,
         body: n.body,
         schedule: { at: new Date(n.fireAt), allowWhileIdle: true },

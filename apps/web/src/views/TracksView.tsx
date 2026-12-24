@@ -15,6 +15,7 @@ import {
 } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo, useServices } from '../context';
+import { useBackLayer } from '../backLayers';
 import { useConfirm } from '../confirm';
 import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
@@ -277,12 +278,15 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   const repo = useRepo();
   const groups = useGroups();
   const { locale, t, cycles } = useLocale();
-  const tracks = repo.tracks();
+  const tracks = repo.tracks().filter((x) => !x.archived);
+  const archived = repo.tracks().filter((x) => x.archived);
   const [picking, setPicking] = useState(startNew);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
   const [groupIndex, setGroupIndex] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** The form as it opened, to tell whether anything was typed in it. */
+  const [opened, setOpened] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mergeError, setMergeError] = useState<string | null>(null);
   /** The track just deleted, until the person deletes another or leaves this screen: one tap brings it back. */
@@ -301,6 +305,22 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     }
   };
 
+  const openDraft = (d: Draft) => {
+    setDraft(d);
+    setOpened(d);
+  };
+  const closePicker = () => {
+    setPicking(false);
+    setCategory(null);
+    setQuery('');
+  };
+  // In a sheet the sheet itself answers Back; here it goes one step back, and asks before dropping what was typed.
+  useBackLayer(!onCancel && (picking || draft !== null), () => {
+    if (picking) return category ? setCategory(null) : closePicker();
+    if (JSON.stringify(draft) === JSON.stringify(opened)) return setDraft(null);
+    void confirm(t.confirmDropForm, { confirmLabel: t.dropForm }).then((drop) => drop && setDraft(null));
+  });
+
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const startFrom = (p: Preset) => {
@@ -318,7 +338,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     if (p.urlTemplate) d.urlTemplate = p.urlTemplate;
     const curriculum = getCurriculum(curriculumOf(p.material));
     d.section = curriculum?.sections[0]?.name ?? d.section;
-    setDraft(d);
+    openDraft(d);
     setPicking(false);
     setCategory(null);
   };
@@ -336,7 +356,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       d.section = section ?? getCurriculum(curriculum)?.sections[0]?.name ?? '';
       d.defaultTitle = section === undefined ? textName(curriculum, locale, t) : sectionName(curriculum, section, locale);
     }
-    setDraft(d);
+    openDraft(d);
     setPicking(false);
     setCategory(null);
     setQuery('');
@@ -345,7 +365,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   const startNamed = (name: string) => {
     const d = blankDraft(tracks.length);
     d.title = name;
-    setDraft(d);
+    openDraft(d);
     setPicking(false);
     setQuery('');
   };
@@ -370,6 +390,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     }
   };
 
+  const archive = async () => {
+    if (!draft?.id) return;
+    await repo.setArchived(draft.id, true);
+    setDraft(null);
+  };
+
   const remove = async () => {
     if (!draft?.id) return;
     // A group follows a track of each member's; deleting it leaves the group running without new days.
@@ -382,11 +408,6 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   };
 
   if (picking) {
-    const closePicker = () => {
-      setPicking(false);
-      setCategory(null);
-      setQuery('');
-    };
     const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (
       <section className="card">
@@ -841,6 +862,11 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             </button>
           )}
           {draft.id && (
+            <button type="button" className="btn" onClick={() => void archive()}>
+              {t.archive}
+            </button>
+          )}
+          {draft.id && (
             <button type="button" className="btn danger" onClick={() => void remove()}>
               <Icon name="trash" />
               {t.delete}
@@ -915,7 +941,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                     {t.remindersAndCalendar}
                   </button>
                 </div>
-                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => setDraft(withJudaism(toDraft(tr)))}>
+                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => openDraft(withJudaism(toDraft(tr)))}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
                   </svg>
@@ -924,6 +950,22 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             );
           })}
         </ul>
+      )}
+      {archived.length > 0 && (
+        <details className="about">
+          <summary>{t.archivedTracks(archived.length)}</summary>
+          <p className="muted small">{t.archivedHint}</p>
+          <ul className="access-list">
+            {archived.map((tr) => (
+              <li key={tr.id}>
+                <span>{tr.title}</span>
+                <button className="btn" aria-label={`${t.unarchive}: ${tr.title}`} onClick={() => void repo.setArchived(tr.id, false)}>
+                  {t.unarchive}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {calendarFor && <ReminderOrCalendar repo={repo} track={calendarFor} date={todayIso} onClose={() => setCalendarFor(null)} />}
     </section>

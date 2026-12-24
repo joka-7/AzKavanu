@@ -312,6 +312,23 @@ describe('TracksView', () => {
     expect(screen.queryByText('Deleted "Psalms".')).toBeNull();
   });
 
+  it('puts a track away and brings it back with its days', async () => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
+    await submit();
+    const id = repo.tracks()[0]!.id;
+    await act(() => repo.setDone(id, '2026-11-12', true));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Archive' })));
+    expect(repo.track(id)?.archived).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Edit: Psalms' })).toBeNull();
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Bring back: Psalms', hidden: true })));
+    expect(screen.getByRole('button', { name: 'Edit: Psalms' })).toBeTruthy();
+    expect(repo.isDone(id, '2026-11-12')).toBe(true);
+  });
+
   it('saves a track with a title and lists it', async () => {
     const { repo } = await openNewTrackForm();
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });

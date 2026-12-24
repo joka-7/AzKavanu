@@ -195,7 +195,7 @@ Both devices are offline. The phone marks Monday done; the laptop marks Tuesday 
 planReminders(tracks, progress, settings, now) -> DesiredNotification[]
 ```
 
-It materialises a **rolling window** (for example the next 14 days) of concrete notifications, each with a stable id (`trackId + date + ruleId`), a fire time, a title that already names the day's material, and a deep link. Each platform's `NotificationPort` adapter diffs the desired set against what the OS currently has scheduled, then cancels and schedules the difference.
+It materialises a **rolling window** (90 days on Android, 2 in a browser tab) of concrete notifications, each with a stable id (`trackId + date + ruleId`), a fire time, a title that already names the day's material, and a deep link. Each platform's `NotificationPort` adapter diffs the desired set against what the OS currently has scheduled, then cancels and schedules the difference.
 
 The planner re-runs after every local change and every sync. That is what makes reminders *smart*: marking today done on the laptop cancels tonight's nudge on the phone once the phone syncs.
 

@@ -39,18 +39,18 @@ async function person(name: string, files: MemoryGroupFiles) {
   return { repo, store, groups };
 }
 
-async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles, mode: 'learn' | 'meet' = 'learn') {
+async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles) {
   const sync = new ConnectedSync(p.repo, p.store, null);
   sync.groups = p.groups;
   // The panel shares and lists people through the Google adapter; the in-memory files stand in for it.
   if (files) sync.groupFiles = Object.assign(files, { peopleWithAccess: async () => [] }) as unknown as GoogleGroupFiles;
-  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
 }
 
-async function showRenewing(p: Awaited<ReturnType<typeof person>>, mode: 'learn' | 'meet' = 'learn') {
+async function showRenewing(p: Awaited<ReturnType<typeof person>>) {
   const sync = new RenewingSync(p.repo, p.store, null);
   sync.groups = p.groups;
-  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode={mode} onSwitchMode={() => {}} />);
+  renderWith(await testServices({ repo: p.repo, sync }), <GroupsView join={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
   return sync;
 }
 
@@ -357,7 +357,7 @@ describe('GroupsView', () => {
 
     await show(dana);
 
-    expect(screen.getByText('Last 7 days')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Last 7 days' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
     expect(screen.getByText('Dana: 2 days')).toBeTruthy();
     expect(screen.getByText('All members together: 2 days')).toBeTruthy();
@@ -371,6 +371,19 @@ describe('GroupsView', () => {
     expect(dana.repo.memberships()[id]).toBeTruthy();
   });
 
+
+  it('says in words how many of the week\'s days each member did', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const track = await dana.repo.saveTrack(daf);
+    await dana.repo.setDone(track.id, '2026-11-12', true);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: track.id });
+
+    await show(dana);
+
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.replace(/[A-Z]{7}$/, ''))).toEqual(['Member', 'Last 7 days', 'Progress']);
+    expect(screen.getAllByRole('cell')[1]?.textContent).toBe('1 of 7 days done');
+  });
+
   it('shows no weekly card for a schedule-only group, where nothing about members is shared', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -378,7 +391,7 @@ describe('GroupsView', () => {
 
     await show(dana);
 
-    expect(screen.queryByText('Last 7 days')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Last 7 days' })).toBeNull();
   });
 
   it('lets the owner write a note for the group, and a member read it', async () => {
@@ -490,7 +503,7 @@ describe('GroupsView joining a group that approves its members', () => {
     const eli = await person('Eli', files);
     const sync = new ConnectedSync(eli.repo, eli.store, null);
     sync.groups = eli.groups;
-    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="learn" onSwitchMode={() => {}} />);
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
     await settle();
@@ -514,7 +527,7 @@ describe('GroupsView joining from a link without the owner key', () => {
     const eli = await person('Eli', files);
     const sync = new ConnectedSync(eli.repo, eli.store, null);
     sync.groups = eli.groups;
-    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="learn" onSwitchMode={() => {}} />);
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
@@ -554,7 +567,7 @@ describe('GroupsView after joining from a link', () => {
     const eli = await person('Eli', files);
     const sync = new ConnectedSync(eli.repo, eli.store, null);
     sync.groups = eli.groups;
-    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />);
+    renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView join={{ fileId, ownerKey }} meetingDraft={null} onMeetingDraftHandled={() => {}} onJoinHandled={() => {}} onOpenSettings={() => {}} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
     await settle();
@@ -575,7 +588,7 @@ describe('GroupsView meetings', () => {
   ])('shows what a repeating meeting repeats on, and gives the calendar $links link(s) for $name', async ({ extra, links }) => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30', recurrence: { type: 'weekly', daysOfWeek: [2, 4] }, ...extra });
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     expect(screen.getByText('Tue, Thu')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: /Open in Google Calendar/ })).toHaveLength(links);
@@ -588,14 +601,14 @@ describe('GroupsView meetings', () => {
     const eli = await person('Eli', files);
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     expect(screen.getByRole('link', { name: 'Join the WhatsApp group' }).getAttribute('href')).toBe('https://chat.whatsapp.com/ABCdef123456789012');
     const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
     expect(share.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(share)).toContain('Study evening');
     cleanup();
 
-    await show(eli, undefined, 'meet');
+    await show(eli);
     expect(screen.getByRole('link', { name: 'Join the WhatsApp group' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
   });
@@ -604,7 +617,7 @@ describe('GroupsView meetings', () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(meeting);
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.change(screen.getByRole('textbox', { name: 'Note for the invitation (optional)' }), { target: { value: 'Zoom opens at 19:25' } });
 
     const share = screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '';
@@ -616,15 +629,15 @@ describe('GroupsView meetings', () => {
   it('shows no join button when the note holds no WhatsApp group link', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting({ ...meeting, note: 'Chat: https://example.com/ABCdef123456789012' });
-    await show(dana, undefined, 'meet');
+    await show(dana);
     expect(screen.queryByRole('link', { name: 'Join the WhatsApp group' })).toBeNull();
   });
 
-  it('shows a meeting under Meet with its place and note, and records the answer the member taps', async () => {
+  it('shows a meeting with its place and note, and records the answer the member taps', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(meeting);
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
     await settle();
 
@@ -635,18 +648,15 @@ describe('GroupsView meetings', () => {
     expect(dana.groups.groups()[0]!.members[0]!.rsvp).toBe('yes');
   });
 
-  it.each([
-    { mode: 'learn', hidden: 'Study evening', shown: 'Morning' },
-    { mode: 'meet', hidden: 'Morning', shown: 'Study evening' },
-  ] as const)('under $mode lists $shown and not $hidden', async ({ mode, hidden, shown }) => {
+  it('lists study groups and meetings in one screen, each under its own heading', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(meeting);
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
 
-    await show(dana, undefined, mode);
+    await show(dana);
 
-    expect(screen.getByRole('heading', { name: shown })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: hidden })).toBeNull();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Study groups', 'Morning', 'Meetings', 'Study evening']);
   });
 
   it('lets the owner change the place and time of a meeting, and gives members no edit button', async () => {
@@ -656,11 +666,11 @@ describe('GroupsView meetings', () => {
     const eli = await person('Eli', files);
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
 
-    await show(eli, undefined, 'meet');
+    await show(eli);
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     cleanup();
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Place, or a Zoom / Meet link'), { target: { value: 'Room 4' } });
     setTime('Starts at', '20:15');
@@ -671,8 +681,8 @@ describe('GroupsView meetings', () => {
     expect(screen.getByText('Room 4')).toBeTruthy();
   });
 
-  it('says there are no meetings yet under Meet', async () => {
-    await show(await person('Dana', new MemoryGroupFiles()), undefined, 'meet');
+  it('says there are no meetings yet', async () => {
+    await show(await person('Dana', new MemoryGroupFiles()));
 
     expect(screen.getByText(/No meetings yet/)).toBeTruthy();
   });
@@ -683,7 +693,7 @@ describe('GroupsView meeting with several times', () => {
   it('shows a tapped yes, no or maybe at once, before the app has finished saving it', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting({ name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', timeZone: 'Asia/Jerusalem', durationMinutes: 90 });
-    await showRenewing(dana, 'meet');
+    await showRenewing(dana);
 
     fireEvent.click(screen.getByRole('button', { name: 'Maybe' }));
 
@@ -698,7 +708,7 @@ describe('GroupsView meeting with several times', () => {
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null, contact: '050-123-4567' });
     await dana.groups.sync();
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     expect(screen.getByText('050-123-4567')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Approve: Eli' }));
@@ -711,9 +721,9 @@ describe('GroupsView meeting with several times', () => {
 
   it('creates a meeting that approves every member when the owner ticks the box', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Closed evening' } });
+    fireEvent.change(screen.getByLabelText('Meeting name'), { target: { value: 'Closed evening' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'I approve each person who joins' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -725,10 +735,10 @@ describe('GroupsView meeting with several times', () => {
 
   it('creates a meeting that repeats on chosen weekdays, with its own time on one of them', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
+    fireEvent.change(screen.getByLabelText('Meeting name'), { target: { value: 'Weekly study' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-17' } });
     fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thu' }));
@@ -749,10 +759,10 @@ describe('GroupsView meeting with several times', () => {
     { name: 'every month', preset: 'Every month', pressed: '19', expected: { type: 'monthly', daysOfMonth: [19], calendar: 'gregorian' } },
   ])('starts $name on the day of the date that was typed', async ({ preset, pressed, expected }) => {
     const dana = await person('Dana', new MemoryGroupFiles());
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Study' } });
+    fireEvent.change(screen.getByLabelText('Meeting name'), { target: { value: 'Study' } });
     // 2026-11-19 is a Thursday.
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-19' } });
     fireEvent.click(screen.getByRole('button', { name: preset }));
@@ -765,10 +775,10 @@ describe('GroupsView meeting with several times', () => {
 
   it('starts a repeating meeting on the first chosen day on or after the date typed', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Weekly study' } });
+    fireEvent.change(screen.getByLabelText('Meeting name'), { target: { value: 'Weekly study' } });
     // 2026-11-18 is a Wednesday and the meeting is on Tuesdays.
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-18' } });
     fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
@@ -782,7 +792,7 @@ describe('GroupsView meeting with several times', () => {
 
   it('offers links that open Google Meet and Zoom to start a call whose address is then pasted in', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
 
@@ -792,10 +802,10 @@ describe('GroupsView meeting with several times', () => {
 
   it('creates a poll from the form: the owner suggests two times and none is chosen yet', async () => {
     const dana = await person('Dana', new MemoryGroupFiles());
-    await show(dana, undefined, 'meet');
+    await show(dana);
 
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Study evening' } });
+    fireEvent.change(screen.getByLabelText('Meeting name'), { target: { value: 'Study evening' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Suggest several times and let everyone vote' }));
     fireEvent.change(screen.getByLabelText('Date, Time 1'), { target: { value: '2026-11-20' } });
     fireEvent.change(screen.getByLabelText('Date, Time 2'), { target: { value: '2026-11-21' } });
@@ -812,7 +822,7 @@ describe('GroupsView meeting with several times', () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(poll);
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.click(screen.getAllByRole('button', { name: 'Maybe' })[1]!);
     await settle();
 
@@ -835,7 +845,7 @@ describe('GroupsView meeting with several times', () => {
     it('shows the organizer who joined, and who has not chosen any time yet', async () => {
       const { dana } = await pollWithEli();
 
-      await show(dana, undefined, 'meet');
+      await show(dana);
 
       const list = screen.getByRole('list', { name: 'Who joined' });
       expect(list.textContent).toContain('Eli');
@@ -844,7 +854,7 @@ describe('GroupsView meeting with several times', () => {
 
     it('lets a member finish with or without choosing, and come back to change the answers', async () => {
       const { eli } = await pollWithEli();
-      await show(eli, undefined, 'meet');
+      await show(eli);
 
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
@@ -857,7 +867,7 @@ describe('GroupsView meeting with several times', () => {
     it('shows a tapped answer at once, before the app has finished saving it', async () => {
       const dana = await person('Dana', new MemoryGroupFiles());
       await dana.groups.createMeeting(poll);
-      await showRenewing(dana, 'meet');
+      await showRenewing(dana);
 
       fireEvent.click(screen.getAllByRole('button', { name: 'Yes' })[0]!);
 
@@ -869,7 +879,7 @@ describe('GroupsView meeting with several times', () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(poll);
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[1]!);
     await answerConfirm(true);
     await settle();
@@ -884,7 +894,7 @@ describe('GroupsView meeting with several times', () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     await dana.groups.createMeeting(poll);
 
-    await show(dana, undefined, 'meet');
+    await show(dana);
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose this time' })[0]!);
     await answerConfirm(false);
     await settle();
@@ -899,7 +909,7 @@ describe('GroupsView meeting with several times', () => {
     const eli = await person('Eli', files);
     await eli.groups.joinGroup({ fileId: dana.repo.memberships()[id]!.driveFileId, displayName: 'Eli', trackId: null });
 
-    await show(eli, undefined, 'meet');
+    await show(eli);
 
     expect(screen.queryByRole('button', { name: 'Choose this time' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2);
@@ -925,7 +935,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     sync.groups = dana.groups;
     renderWith(
       await testServices({ repo: dana.repo, sync }),
-      <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={draft} onMeetingDraftHandled={onHandled} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />,
+      <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={draft} onMeetingDraftHandled={onHandled} onOpenSettings={() => {}} />,
     );
     return dana;
   }
@@ -933,7 +943,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
   it('opens the new-meeting form filled in with the draft in this device\'s zone, and creates nothing yet', async () => {
     const dana = await showDraft();
 
-    expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Study evening');
+    expect(screen.getByLabelText<HTMLInputElement>('Meeting name').value).toBe('Study evening');
     expect(screen.getByLabelText<HTMLInputElement>('Date').value).toBe('2026-11-20');
     expect(timeOf('Starts at')).toBe('21:30');
     expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('90');
@@ -979,14 +989,14 @@ describe('GroupsView meeting link from LetsTalk', () => {
     const services = await testServices({ repo: dana.repo, sync });
     const view = (d: typeof draft) => (
       <ServicesContext.Provider value={services}>
-        <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={d} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />
+        <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={d} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} />
       </ServicesContext.Provider>
     );
     const { rerender } = render(view(draft));
 
     rerender(view({ ...draft, name: 'Another evening', durationMinutes: 45 }));
 
-    expect(screen.getByLabelText<HTMLInputElement>('Group name').value).toBe('Another evening');
+    expect(screen.getByLabelText<HTMLInputElement>('Meeting name').value).toBe('Another evening');
     expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('45');
   });
 
@@ -996,7 +1006,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     sync.groups = dana.groups;
     renderWith(
       await testServices({ repo: dana.repo, sync }),
-      <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={draft} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} mode="meet" onSwitchMode={() => {}} />,
+      <GroupsView join={null} onJoinHandled={() => {}} meetingDraft={draft} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} />,
     );
 
     expect(screen.getByText('A meeting from LetsTalk is waiting: connect Google Drive to create it.')).toBeTruthy();
