@@ -77,6 +77,8 @@ A stamp is the string `<ms:15 digits>-<counter:5 digits>-<deviceId>`, so string 
 orders stamps. `HlcClock.tick()` returns a stamp greater than any issued or observed;
 `observe(stamp)` moves the clock past a remote stamp. `Repository.load()` observes every stored
 record, so a device with a slow clock still stamps its next edit after what it has seen.
+`GroupManager` stamps group files with a clock of its own, which observes the group records it admits
+and its cached copies: another member's fast clock never reaches the stamps of private data.
 
 ## Merge (`crdt.ts`)
 

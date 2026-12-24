@@ -15,6 +15,7 @@ import {
   WebCryptoSigner,
   formatHlc,
   parseGroupDoc,
+  parseHlc,
   PRIVATE_GROUP_SCHEMA_VERSION,
   APPROVAL_GROUP_SCHEMA_VERSION,
   CALL_LINK_GROUP_SCHEMA_VERSION,
@@ -53,6 +54,54 @@ async function setup() {
 }
 
 describe('GroupManager', () => {
+  it('stamps private data by this device\u2019s own clock when another member\u2019s clock is ahead, and still writes its section after theirs', async () => {
+    const { files, dana, track, groupId, fileId } = await setup();
+    const eli = await user('Eli', files);
+    await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null });
+    const ahead = Date.now() + 23 * 3_600_000;
+    const realNow = Date.now;
+    Date.now = () => ahead;
+    try {
+      const fast = await user('Noa', files);
+      await fast.groups.joinGroup({ fileId, displayName: 'Noa', trackId: null });
+    } finally {
+      Date.now = realNow;
+    }
+
+    await dana.groups.sync();
+    await dana.repo.setDone(track.id, TODAY, true);
+    await dana.groups.sync();
+
+    const mark = Object.values(dana.repo.getDoc('progress-2026').records).map((r) => parseHlc(r.hlc).ms);
+    expect(Math.max(...mark)).toBeLessThan(ahead - 3_600_000);
+    const file = parseGroupDoc(await files.download(fileId));
+    const mine = file.records[`member:${dana.repo.memberships()[groupId]!.memberId}`]!;
+    expect(parseHlc(mine.hlc).ms).toBeGreaterThanOrEqual(ahead);
+    expect(mine).toMatchObject({ recent: { [TODAY]: true } });
+  });
+
+  it('writes after what it saw before a restart, even with its own clock behind', async () => {
+    const { files, dana, track, groupId, fileId } = await setup();
+    const realNow = Date.now;
+    const ahead = realNow() + 3_600_000;
+    Date.now = () => ahead;
+    try {
+      await dana.repo.setDone(track.id, TODAY, true);
+      await dana.groups.sync();
+    } finally {
+      Date.now = realNow;
+    }
+    const again = new GroupManager(dana.repo, dana.store, files, new WebCryptoSigner(dana.store), () => TODAY, new WebCryptoSealer(dana.store));
+    await again.load();
+
+    await again.leaveGroup(groupId);
+
+    const file = parseGroupDoc(await files.download(fileId));
+    const mine = Object.values(file.records).find((r) => r.kind === 'member')!;
+    expect(mine).toMatchObject({ left: true });
+    expect(parseHlc(mine.hlc).ms).toBeGreaterThanOrEqual(ahead);
+  });
+
   it('lets a second user join and both see each other', async () => {
     const { files, dana, fileId } = await setup();
     const eli = await user('Eli', files);
