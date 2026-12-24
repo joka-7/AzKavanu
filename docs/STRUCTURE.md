@@ -385,6 +385,7 @@ AzKavanu/
 │       │   │   ├── Linkified.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── NoteWithChat.tsx
+│       │   │   ├── PassphraseForm.tsx
 │       │   │   ├── PathImport.tsx
 │       │   │   ├── PendingMembers.tsx
 │       │   │   ├── ProgressView.tsx
@@ -393,6 +394,7 @@ AzKavanu/
 │       │   │   ├── SealKeyBackup.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
+│       │   │   ├── SigningKeyLock.tsx
 │       │   │   ├── TimeField.tsx
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   ├── WeekdayPicker.tsx
@@ -456,6 +458,7 @@ AzKavanu/
 │       │   │   ├── SealKeyBackup.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
+│       │   │   ├── SigningKeyLock.test.tsx
 │       │   │   ├── TimeField.test.tsx
 │       │   │   └── TracksView.test.tsx
 │       │   ├── App.test.tsx
@@ -516,6 +519,7 @@ AzKavanu/
 │   └── core/                                     # Platform-free TypeScript: model, schedules, merge, sync, groups, reminders
 │       ├── src/
 │       │   ├── apps.ts                           # Addresses of Shas Radar, Ot va-Ot and Helech va-Ruach, and which studies open…
+│       │   ├── base64url.ts
 │       │   ├── calendarEvent.ts                  # Calendar events for a study: repeat rules, end conditions, Google Calendar…
 │       │   ├── crdt.ts                           # Per-record last-writer-wins merge of record documents
 │       │   ├── curricula.ts                      # Ordered unit lists: Talmud by daf, Mishnah by mishna
@@ -534,6 +538,7 @@ AzKavanu/
 │       │   ├── meetingLink.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
+│       │   ├── passphrase.ts
 │       │   ├── pathImport.ts
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts

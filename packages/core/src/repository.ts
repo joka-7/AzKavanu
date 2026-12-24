@@ -5,6 +5,7 @@ import { emptyDoc, hasFutureStamp, mergeDocs, type RecordDoc, type Stamped } fro
 import { yearOf, type ISODate } from './dates';
 import { HlcClock, formatHlc } from './hlc';
 import {
+  LOCKED_KEYS_SCHEMA_VERSION,
   SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
   TRACK_STEPS_SCHEMA_VERSION,
@@ -35,7 +36,7 @@ export class ImportError extends Error {}
 /** The progress schema's limit on a day's link (`progressSchema.link`). */
 export const MAX_LINK_LENGTH = 2000;
 
-type UnstampedKey = PrivateKeyRecord extends infer R ? (R extends PrivateKeyRecord ? Omit<R, 'hlc'> : never) : never;
+export type UnstampedKey = PrivateKeyRecord extends infer R ? (R extends PrivateKeyRecord ? Omit<R, 'hlc'> : never) : never;
 
 export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string | undefined };
 
@@ -367,7 +368,15 @@ export class Repository {
   }
 
   async saveKeyRecord(id: string, record: UnstampedKey): Promise<void> {
-    await this.put('keys', id, { ...record, hlc: this.clock.tick() });
+    await this.saveKeyRecords({ [id]: record });
+  }
+
+  /** Save several keys at once: a passphrase change must never be stored for only some of them. */
+  async saveKeyRecords(records: Record<string, UnstampedKey>): Promise<void> {
+    const stamped = Object.fromEntries(Object.entries(records).map(([id, record]) => [id, { ...record, hlc: this.clock.tick() }]));
+    const version = Object.values(records).some((r) => r.kind === 'lock' || r.kind === 'lockedSign') ? LOCKED_KEYS_SCHEMA_VERSION : SCHEMA_VERSION;
+    await this.persist('keys', (base) => ({ schemaVersion: Math.max(base.schemaVersion, version), records: { ...base.records, ...stamped } }));
+    await this.setDirty('keys', true);
   }
 
   async setManifestValue(key: string, value: unknown): Promise<void> {

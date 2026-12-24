@@ -6,6 +6,7 @@ import {
   GroupKeyMismatchError,
   GroupUpgradedError,
   GroupVerificationError,
+  KeysLockedError,
   NotAGroupFileError,
   SchemaTooNewError,
   SigningKeyMissingError,
@@ -41,6 +42,7 @@ export function describeError(err: unknown, t: T): string {
   if (err instanceof GroupVerificationError) return t.errVerification;
   if (err instanceof GroupUpgradedError) return t.errGroupUpgraded;
   if (err instanceof SigningKeyMissingError) return t.groupKeyMissing;
+  if (err instanceof KeysLockedError) return t.signingLocked;
   if (err instanceof WrongPassphraseError) return t.passphraseWrong;
   if (err instanceof SchemaTooNewError) return t.errUpdateApp;
   if (isInvalidDataError(err)) return t.errInvalidData;
