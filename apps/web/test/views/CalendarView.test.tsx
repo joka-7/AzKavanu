@@ -49,6 +49,37 @@ describe('CalendarView', () => {
     expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
   });
 
+  describe('when the day changes while the page stays open', () => {
+    const nextMorning = () =>
+      act(async () => {
+        vi.setSystemTime(new Date(2026, 10, 13, 8));
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+    it('moves on to the new day, so Done is saved to it', async () => {
+      const services = await testServices();
+      await services.repo.setSetting('calendar', 'gregorian');
+      const track = await services.repo.saveTrack(daf);
+      renderWith(services, <CalendarView onAddTrack={() => {}} />);
+
+      await nextMorning();
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/, pressed: false })));
+
+      expect(screen.getByText('Today · Friday')).toBeTruthy();
+      expect(services.repo.isDone(track.id, '2026-11-13')).toBe(true);
+      expect(services.repo.isDone(track.id, '2026-11-12')).toBe(false);
+    });
+
+    it('stays on another day the person chose', async () => {
+      await renderCalendar();
+      fireEvent.click(cell(/Tuesday, 3 November 2026/));
+
+      await nextMorning();
+
+      expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
+    });
+  });
+
   it('builds the month grid from rows: a header row of weekdays, then one row per week', async () => {
     await renderCalendar();
 
@@ -157,5 +188,39 @@ describe('CalendarView', () => {
 
     expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy();
     expect(document.activeElement).toBe(cell(/\s2 January 2027/));
+  });
+
+  it('keeps a note on the day, shown under its study', async () => {
+    const services = await renderCalendar();
+    await act(() => services.repo.saveTrack(daf));
+    const track = services.repo.tracks()[0]!;
+    fireEvent.click(screen.getByRole('button', { name: 'More: Daf Yomi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Note for this day' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for this day' }), { target: { value: 'Ask about Rashi' } });
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+
+    expect(services.repo.progress(track.id, '2026-11-12')).toMatchObject({ note: 'Ask about Rashi', done: false });
+    expect(screen.getByText('Ask about Rashi')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('counts a day as open only from when the track was in use', async () => {
+    const services = await renderCalendar();
+    await act(() => services.repo.saveTrack(daf));
+
+    expect(cell(/11 November 2026/).textContent).toContain('nothing scheduled');
+    expect(cell(/12 November 2026/).textContent).toContain('0 of 1');
+  });
+
+  it('says when the tractate ends, and that it is finished once its last day is done', async () => {
+    const services = await renderCalendar();
+    await act(() => services.repo.saveTrack({ ...daf, title: 'Berachot', schedule: { kind: 'sequential', startDate: '2026-11-12', curriculum: 'talmud', unitLabel: '', startUnit: 62, unitsPerSession: 1, recurrence: { type: 'daily' }, advance: 'calendar' } }));
+    expect(screen.getByText('Berachot ends on 13 November')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Berachot' })));
+
+    expect(screen.getByText('You finished Berachot!')).toBeTruthy();
   });
 });

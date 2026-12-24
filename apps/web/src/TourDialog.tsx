@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useBackLayer } from './backLayers';
 import { useLocale, useRepo } from './context';
 import { setDeviceLocale } from './deviceLanguage';
 import type { Locale } from './i18n';
@@ -22,6 +23,8 @@ export function TourDialog({ onClose }: { onClose: () => void }) {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
   }, []);
+
+  useBackLayer(true, () => dialog.current?.close());
 
   const step = (delta: number) => setIndex((i) => Math.min(TOUR_SLIDES - 1, Math.max(0, i + delta)));
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {

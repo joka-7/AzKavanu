@@ -399,3 +399,44 @@ describe('SyncController.connect', () => {
     expect(sync.getStatus()).toEqual({ state: 'needsReconnect', reason: 'popup_failed_to_open' });
   });
 });
+
+describe('SyncController.deleteDriveData', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => localStorage.clear());
+
+  async function connected(drive: MemoryDrive) {
+    const auth = new FakeAuth(['grant']);
+    await auth.renew();
+    const store = new MemoryStore();
+    const repo = new Repository(store, 'test');
+    await repo.load();
+    await repo.setSetting('locale', 'he');
+    const groups = new GroupManager(repo, store, new MemoryGroupFiles(), new WebCryptoSigner(store), () => '2026-11-12');
+    const sync = new SyncController(repo, store, { auth, drive: Object.assign(drive, { account: async () => ({ id: 'me', email: undefined }) }), groups, groupFiles: new GoogleGroupFiles(async () => 'unused') });
+    await sync.syncNow();
+    return { sync, repo };
+  }
+
+  it('empties Drive, stops syncing and keeps the data here', async () => {
+    const drive = new MemoryDrive();
+    const { sync, repo } = await connected(drive);
+    expect(drive.files.size).toBeGreaterThan(0);
+
+    await sync.deleteDriveData();
+    await sync.syncNow();
+
+    expect(drive.files.size).toBe(0);
+    expect(sync.getStatus().state).toBe('disconnected');
+    expect(repo.setting('locale', 'en')).toBe('he');
+  });
+
+  it('stays connected when Drive refuses, so it can be tried again', async () => {
+    const drive = new MemoryDrive();
+    const { sync } = await connected(drive);
+    drive.remove = async () => Promise.reject(new Error('busy'));
+
+    await expect(sync.deleteDriveData()).rejects.toThrow('busy');
+
+    expect(sync.connected).toBe(true);
+  });
+});

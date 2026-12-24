@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from './context';
+import { useModal } from './useModal';
 
 export interface ConfirmOptions {
   /** The action button's label; the question alone does not say what pressing it does. */
@@ -48,14 +49,11 @@ function ConfirmBox({ pending, onAnswer }: { pending: Pending; onAnswer: (confir
   const { t } = useLocale();
   const cancel = useRef<HTMLButtonElement>(null);
   // The safe answer holds the focus, so a stray Enter cannot delete anything.
-  useEffect(() => cancel.current?.focus(), []);
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') onAnswer(false);
-  };
+  const { box, onKeyDown } = useModal<HTMLDivElement>(cancel, () => onAnswer(false));
   return (
     <div className="confirm-backdrop" data-testid="confirm-backdrop" onClick={() => onAnswer(false)}>
       {/* The box stops clicks, so only the dimmed area around it dismisses. */}
-      <div className="confirm-box" role="alertdialog" aria-modal="true" aria-describedby="confirm-message" onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}>
+      <div ref={box} className="confirm-box" role="alertdialog" aria-modal="true" aria-describedby="confirm-message" onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}>
         <p id="confirm-message">{pending.message}</p>
         <div className="actions">
           <button ref={cancel} className="btn" onClick={() => onAnswer(false)}>

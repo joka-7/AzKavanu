@@ -49,6 +49,7 @@ The document name is also its Drive file name.
 | `tracks` | track id | `trackSchema` (schedule, link, reminders, `deleted`) |
 | `progress-<yyyy>` | `progressKey(trackId, date)` = `trackId\|YYYY-MM-DD` | `progressSchema` (`done`, optional `note` and per-day `link`) |
 | `groups` | group id | `membershipSchema` (file id, role, member id, track, `left`) |
+| `keys` | `sign:<memberId>` or `seal:<publicKey>` | `privateKeyRecordSchema`, a union on `kind: 'sign' \| 'seal' \| 'removed'` |
 | `group-<id>` (shared) | `meta` or a member key | `groupRecordSchema`, a union on `kind: 'meta' \| 'member' \| 'sealedMember'`; at most 201 records |
 
 `SCHEMA_VERSION` is 1. `parseDoc(name, raw)` / `parseGroupDoc(raw)` throw `SchemaTooNewError`
@@ -77,6 +78,8 @@ A stamp is the string `<ms:15 digits>-<counter:5 digits>-<deviceId>`, so string 
 orders stamps. `HlcClock.tick()` returns a stamp greater than any issued or observed;
 `observe(stamp)` moves the clock past a remote stamp. `Repository.load()` observes every stored
 record, so a device with a slow clock still stamps its next edit after what it has seen.
+`GroupManager` stamps group files with a clock of its own, which observes the group records it admits
+and its cached copies: another member's fast clock never reaches the stamps of private data.
 
 ## Merge (`crdt.ts`)
 
@@ -153,7 +156,8 @@ failing group keeps its cached view with an `error`, and, for this session, the 
 `failure` so the UI can explain it. `createGroup`, `peek`, `joinGroup` (throws `GroupFullError`
 past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the user actions. `leaveGroup`
 always leaves locally and returns `{ withdrawn }`: false when the member's section could not be
-emptied in the shared file, which the Groups screen reports. An owner can leave without
+emptied in the shared file, which the Groups screen reports. The section it leaves holds only the display
+name, `left: true` and the signing key: no days, `contact`, `rsvp` or `votes`. An owner can leave without
 deleting; deleting moves the file to the owner's Drive trash (`GoogleGroupFiles.remove`). A
 record whose stamp is more than a day ahead is left out of the merge (`admit`), like a record
 whose signature fails, so one member cannot stop the others' sync. The owner's People with
@@ -193,8 +197,8 @@ A meeting group (`createMeeting`, `updateMeeting`, `setRsvp`) is a signed `progr
 `MEETING_GROUP_SCHEMA_VERSION` = 6 whose `meta` has `meeting` (`meetingSchema`: `startsAt` as a
 wall-clock time, `timeZone`, `durationMinutes`, optional `where` and `note`, and optional `recurrence` and `dayStarts` for a meeting that repeats) instead of `track`;
 `parseGroupDoc` requires exactly one of the two. Each `member:` section may carry `rsvp`
-(`yes`, `no`, `maybe`), signed with the rest of it; the member's own answer is kept in the local
-store under `rsvp:<groupId>` and republished on every sync. A meeting has no `Membership.trackId`
+(`yes`, `no`, `maybe`), signed with the rest of it; the member's own answer is kept in the
+synced `manifest` under `answers:<groupId>` and republished on every sync by any of their devices. A meeting has no `Membership.trackId`
 and joining one creates no track. `meetingStart` turns the wall-clock time into a moment in the
 meeting's own zone, for the calendar event. A repeating meeting (`recurrence`: daily, weekly or monthly on Gregorian dates, never "n times a week") treats `startsAt` as its first date and usual time; `dayStarts` maps a weekday (0 = Sunday) to its own `HH:MM`, and `nextMeetingStart` finds the next occurrence that has not ended. It is written at `RECURRING_MEETING_SCHEMA_VERSION` = 11 and `parseGroupDoc` refuses it below that. A meeting that is still a poll does not repeat. Members' answers (`rsvp`) are one per meeting, not per occurrence.
 
@@ -202,8 +206,8 @@ A meeting may instead list 2 to `MAX_MEETING_OPTIONS` candidate times (`createMe
 `meeting.options` (`{ id, startsAt }`, ids `o1`…) and the file is written at
 `MEETING_POLL_SCHEMA_VERSION` = 7, so an older app refuses it (`SchemaTooNewError`) while plain meetings
 stay at 6. While no time is chosen `meeting.startsAt` is the earliest option. Each member's `votes`
-(option id → `yes`/`maybe`/`no`, at most 10) sits in their signed section, kept locally under
-`votes:<groupId>` (`setVote`); votes for ids that are no longer options are not shown or republished. The
+(option id → `yes`/`maybe`/`no`, at most 10) sits in their signed section, kept with
+the answers in `answers:<groupId>` (`setVote`); votes for ids that are no longer options are not shown or republished. The
 owner's `chooseTime` sets `meeting.chosen` and `startsAt` to that option; `parseGroupDoc` refuses a `chosen`
 that is not an option or whose start differs, and duplicate option ids. From then on it is an ordinary
 meeting answered with `rsvp`. Moving a poll before choosing is refused; moving a chosen one drops the options.
@@ -212,9 +216,9 @@ LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&star
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
 `meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
 `MeetingDraft` or null (wrong version, bad date or zone, length outside 1–1440, a link over 2000 characters). `App`
-reads it like `#join=`, clears the fragment at once, switches to Meet mode and passes the draft to `GroupsView`, which
+reads it like `#join=`, clears the fragment at once, opens the Meetings tab and passes the draft to `GroupsView`, which
 opens `CreateMeetingPanel` with `initial`. The panel shows the draft's start on this device's clock (via `meetingStart`),
-because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Groups or Meet, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
+because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Meetings, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
 
 The owner's settings panel also edits the group's call link (`updateCallLink`; `meta.callLink`, a web address only, written at `CALL_LINK_GROUP_SCHEMA_VERSION` = 12 and refused by `parseGroupDoc` below that; members get a "Join the call" button, and the link goes into the invitation and into calendar events), the group's name and size limit (`updateGroup`, never below the members already counted) and can close a link group to named accounts, one way (`setAccess`, which changes Drive sharing and `meta.access`; the UI offers no way back).
 
@@ -268,7 +272,7 @@ itself in a field. There is no link to the Drive file's page: it shows the raw J
 
 `createGroup` and `createMeeting` take `visibility: 'owner-only'`. The group record then carries
 `visibility` and `sealKey`, the organizer's ECDH P-256 public key (`WebCryptoSealer.publicKey(groupId)`;
-the private half is non-extractable and stays in the organizer's local store). The file is written at
+see Keys on several devices below for where the private half is kept). The file is written at
 version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`), so older apps refuse it.
 
 ### Approving every member (`groups.ts`)
@@ -278,7 +282,7 @@ version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`), so older apps refuse it.
 hidden and uncounted until `approveMember` adds its key. The file is written at version 10
 (`APPROVAL_GROUP_SCHEMA_VERSION`), as is any file that holds a member `contact`, so older apps
 refuse it instead of counting everyone. A joiner may give `contact` (a phone number) through
-`joinGroup`; it is kept on the device under `contact:<groupId>`, published in the member's section
+`joinGroup`; it is kept in the synced `answers:<groupId>`, published in the member's section
 (sealed with the rest in an owner-only group) and listed in `GroupView.pending` for the owner.
 The web app keeps the owner's list of expected numbers only in `localStorage`
 (`kavanu.expected.<groupId>`) and compares it on screen; nothing is uploaded.
@@ -291,7 +295,7 @@ signature covers the blob. `verified()` drops a plain section from an owner-only
 from any other, so a member cannot plant one.
 
 `syncGroup` keeps my own section sealed (`mineUpToDate` compares against what I last sealed, kept in
-`sealed:<groupId>`, so an unchanged section is not rewritten). On the organizer's device
+the synced `sealed:<groupId>`, so none of my devices rewrites it and an unchanged section is not rewritten). On the organizer's device
 `openSections` opens the others into memory only; a section that will not open, or was sealed to an earlier
 owner, is reported as `unreadable` and never blocks a sync. `groups()` builds each view from `viewRecords`:
 a member sees only their own section and `memberCount`; the organizer sees every opened one. After a
@@ -307,9 +311,9 @@ Drive cannot stop a member who may edit the file from editing another member's s
 every record of a new shared-progress group is signed and checked by every app that reads it.
 
 - `GroupSigner` (port in `signing.ts`) has one implementation, `WebCryptoSigner`: ECDSA P-256 over
-  the platform's Web Crypto. `publicKey(memberId)` makes the key pair on first use with a
-  non-extractable private key and stores it in the `LocalStorePort` under `signkey:<memberId>`;
-  nothing of it is ever uploaded. One key per member id per device.
+  the platform's Web Crypto. `publicKey(memberId)` makes the key pair on first use. The key that signs is
+  non-extractable in the `LocalStorePort` under `signkey:<memberId>`; its bytes are also in the synced
+  `keys` document (`RepositoryKeyBackup`). One key per member id.
 - `meta` and `member` records gain optional `pub` and `sig`. The message signed is
   `recordMessage(groupId, key, record)`: canonical JSON (`canonicalJson`) of the group id, the
   record's key in the file and the record without `sig`, so a record cannot be moved to another
@@ -327,8 +331,8 @@ every record of a new shared-progress group is signed and checked by every app t
   counts as signed regardless). A link without a key, for a group not yet joined, still trusts the first key seen.
   `joinGroup` refuses to move a member to a different `driveFileId` (a copy of the signed records)
   unless `switchFile` is set, which the app asks the member to confirm.
-- Only the signing device can update a section. If a section names a key this device does not
-  hold (it was made on another device, or site data was cleared), `ownKey` throws
+- If a section names a key neither this device nor the `keys` document
+  holds (made before keys were backed up), `ownKey` throws
   `SigningKeyMissingError` and nothing is written; the card says so (`errorCode`). A member can then leave and join the same file again with this device's own key (`GroupManager.rejoinGroup`, the button in `KeyMissingNotice.tsx`); the old section stays in the file until the owner removes it, and an owner is refused (`OwnerCannotRejoinError`).
   Leaving a signed group signs a `left` record, and joining again uses a new member id and key.
 - Limits: replaying a member's older signed record (for example from before they left) or deleting
@@ -337,6 +341,22 @@ every record of a new shared-progress group is signed and checked by every app t
   whatever signed records the file holds first. A member who loses their key cannot leave
   cleanly. Nothing stops someone deleting the file; `restoreGroup` covers that.
 - Groups made before signing (file version 1) are neither signed nor verified and behave as before.
+
+### Keys on several devices (`keyBackup.ts`)
+
+- The private `keys` document holds the person's signing keys, so each of their devices signs the same
+  section and an owner manages a group from any of them. It is left out of `exportAll` and refused by
+  `importAll`. Whoever can read the person's hidden Drive folder can sign as them.
+- An owner's key made without a backup is replaced by itself (`rekey`): the new key is made, and once it is
+  in Drive (`backupState` is `saved`) the old key signs a chain link to it, as in a handover. The owner
+  gets a new member id and the old section is marked left. If the membership save is lost, or another device still has the
+  old membership, `ownsUnderAnotherId` finds the owner's key in the backup and `repin` corrects it.
+- An owner whose only key was lost before that cannot manage the group again. A member can `rejoinGroup`.
+- An organizer's sealing key opens other people's data, so it is backed up only under a passphrase
+  (`backUpSealingKey`, `SealKeyBackup.tsx`): PBKDF2-SHA-256 with 600,000 iterations wraps the PKCS #8 key in
+  AES-256-GCM, bound to its public key. That always makes a new key, since the old one cannot leave its
+  device; `adoptPrepared` switches to it only once the group file names it, and members seal again on
+  their next sync. `unlockSealingKey` brings it to another device.
 
 ### Owner backup
 
@@ -361,16 +381,35 @@ Track ids are random, so the same study created on two devices before they sync 
 
 ## Reminders (`reminders.ts`, `platform/notifications.ts`)
 
-`planReminders(tracks, contextFor, now, { windowDays, locale })` returns `DesiredNotification[]`,
+`planReminders(tracks, contextFor, now, { windowDays, locale, quietOnRestDays })` returns `DesiredNotification[]`,
 each with a stable `id` so a scheduler can diff. `Notifier.reconcile(desired)` cancels and
-schedules the difference.
+schedules the difference. `ensurePermission(notifier)` asks for notification permission if it was
+never asked; `ReminderPanel` and the track form call it on save, and the panel says so when a saved
+reminder will not arrive.
+
+With the `quietOnRestDays` setting on, a reminder on Shabbat or a holiday, or from 15:00 on the day before
+(`isRestTime` in `restDays.ts`), is left out. The app does not know where the person is, so it uses that fixed
+hour, and the evening a rest day ends in is quiet too.
 
 A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
 
 | Notifier | `background` | `windowDays` | Mechanism |
 |---|---|---|---|
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |
-| native (Capacitor) | true | 14 | `@capacitor/local-notifications` |
+| native (Capacitor) | true | 90, at most 400 reminders | `@capacitor/local-notifications`; the id is a hash of the whole reminder, so only changed ones are set again |
+
+## Screens over screens (`backLayers.ts`, `useModal.ts`)
+
+An open sheet, question, tour or track form holds one history entry, so Back closes it before it changes the tab;
+an entry left by a layer closed another way is reused by the next one or skipped. `useModal` adds what a sheet and
+a confirmation need besides: Tab stays inside, Escape closes, and focus returns to what opened it. Back from a track
+form with changes asks first.
+
+## Finishing a tractate (`sectionFinish.ts`)
+
+`sectionFinish(track, date, ctx)` gives the tractate or book studied on a day and the day it ends if every session is
+kept: the last day with the same name in a cycle that has tractates, or the sessions left in the curriculum's section.
+It is null for a track with no fixed days or no sections. The day page and the Progress tab show it.
 
 ## Web composition (`apps/web/src/services.ts`)
 
@@ -385,7 +424,8 @@ instead of the app: retry, save a copy of the raw store, or delete it and start 
 `SyncController` status is a discriminated union: `unconfigured`, `disconnected`,
 `needsReconnect`, `syncing`, `synced`, `offline`, `accountMismatch`, `error`. Before syncing it
 binds the local replica to the Drive account (`meta:account`) and stops with
-`accountMismatch` if a different account connects, so two people's data never merge.
+`accountMismatch` if a different account connects, so two people's data never merge. `deleteDriveData()` turns syncing off, empties the hidden folder
+(`SyncEngine.deleteRemote`) and disconnects; the local copy stays.
 
 Tokens come from an `AccessTokenSource` (`getAccessToken(interactive)`, `invalidate`,
 `signOut`, `hasGroupAccess`, `requestGroupAccess`), chosen in `createAuth`. A token that does

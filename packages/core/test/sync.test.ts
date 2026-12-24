@@ -18,6 +18,23 @@ async function device(id: string, drive: DrivePort, now = () => Date.now()) {
   return { repo, store, engine: new SyncEngine(repo, drive, store) };
 }
 
+
+describe('SyncEngine.deleteRemote', () => {
+  it('empties the Drive folder, keeps this device\'s copy, and uploads it again on a later sync', async () => {
+    const drive = new MemoryDrive();
+    const phone = await device('phone', drive);
+    await phone.repo.saveTrack(trackInput);
+    await phone.engine.sync();
+
+    await phone.engine.deleteRemote();
+    expect(drive.files.size).toBe(0);
+    expect(phone.repo.track('t1')).toBeDefined();
+
+    await phone.engine.sync();
+    expect([...drive.files.values()].map((f) => f.name)).toContain('tracks');
+  });
+});
+
 describe('SyncEngine', () => {
   it.each([
     ['an entry that is not an object', { tracks: 'garbage' }],

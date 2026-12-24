@@ -1,6 +1,7 @@
 import {
   GroupManager,
   Repository,
+  RepositoryKeyBackup,
   SyncEngine,
   WebCryptoSealer,
   WebCryptoSigner,
@@ -55,11 +56,12 @@ export interface Remote {
 export function googleRemote(repo: Repository, store: LocalStorePort, auth: AccessTokenSource): Remote {
   const token = () => auth.getAccessToken(false);
   const groupFiles = new GoogleGroupFiles(token);
+  const keys = new RepositoryKeyBackup(repo);
   return {
     auth,
     drive: new GoogleDrive(token),
     groupFiles,
-    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()), new WebCryptoSealer(store)),
+    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store, keys), () => toISODate(new Date()), new WebCryptoSealer(store, keys)),
   };
 }
 
@@ -215,6 +217,22 @@ export class SyncController {
     } finally {
       this.set({ state: 'disconnected' });
     }
+  }
+
+  /** Deletes the app's hidden folder contents from Drive and stops syncing. On failure the connection stays, so it can be tried again. */
+  async deleteDriveData(): Promise<void> {
+    if (!this.engine) return;
+    await this.renewed();
+    clearTimeout(this.debounce);
+    // Off first: a sync starting in the middle would upload again what was just deleted.
+    prefs.remove(CONNECTED_FLAG);
+    try {
+      await this.engine.deleteRemote();
+    } catch (err) {
+      prefs.set(CONNECTED_FLAG, '1');
+      throw err;
+    }
+    await this.disconnect();
   }
 
   /** Silent attempt at startup; falls back to asking the user to reconnect. */
@@ -428,6 +446,7 @@ export async function createServices(): Promise<Services> {
         planReminders(repo.tracks(), repo.context, new Date(), {
           windowDays: notifier.windowDays,
           locale: deviceLocale(repo),
+          quietOnRestDays: repo.setting('quietOnRestDays', false),
         }),
       );
     }, 250);

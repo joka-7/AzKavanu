@@ -9,8 +9,10 @@ import {
   resolveAppLinks,
   resolveExtraLinks,
   resolveLink,
+  sectionFinish,
   toISODate,
   toLocalDate,
+  trackingSince,
   type ISODate,
   type Repository,
   type StudyTrack,
@@ -21,6 +23,7 @@ import { intlFor, type Locale } from '../i18n';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { Icon } from './Icon';
 import { startOnDay } from '../when';
+import { useToday } from '../useToday';
 
 /** The built-in links are Sefaria's, but a track can carry any address, so name the site only when it is Sefaria. */
 function isSefaria(url: string): boolean {
@@ -156,10 +159,11 @@ function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthMode
 export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => void; initialDate?: ISODate | undefined }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
-  const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'remind' } | null>(null);
+  const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'remind' | 'note' } | null>(null);
   /** The study whose secondary actions (link, reminder, calendar) are showing. */
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const [linkText, setLinkText] = useState('');
+  const [noteDraft, setNoteDraft] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   // Whether the month grid is shown; a per-device preference, so it is kept in this browser only.
   const [monthOpen, setMonthOpen] = useState(() => {
@@ -183,14 +187,25 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
     setSelected(next);
     setAnchor(next);
   };
-  const today = toISODate(new Date());
+  const today = useToday();
   const [selected, setSelected] = useState<ISODate>(initialDate ?? today);
   const hebrew = repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === 'hebrew';
   /** Any date inside the month being shown. */
   const [anchor, setAnchor] = useState<ISODate>(initialDate ?? today);
+  const [lastToday, setLastToday] = useState(today);
+  if (today !== lastToday) {
+    setLastToday(today);
+    // A page left open on today follows the date, or Done would be saved to yesterday. An open panel is about the day it was opened on.
+    if (selected === lastToday && panel === null) {
+      setSelected(today);
+      setAnchor(today);
+    }
+  }
 
-  const tracks = repo.tracks();
-  const trackById = useMemo(() => new Map(tracks.map((x) => [x.id, x])), [tracks]);
+  const tracks = repo.tracks().filter((x) => !x.archived);
+  const trackById = new Map(tracks.map((x) => [x.id, x]));
+  // A day before a track was in use was never owed, so the month shows no open dot on it.
+  const usedSince = new Map(tracks.map((x) => [x.id, trackingSince(x.schedule, repo.doneDates(x.id), today)]));
   const month = useMemo(() => monthModel(anchor, hebrew, locale), [anchor, hebrew, locale]);
   const intlLocale = intlFor(locale);
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>
@@ -311,11 +326,16 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                 doneAtDate && !Number.isNaN(doneAtDate.getTime())
                   ? new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' }).format(doneAtDate)
                   : null;
-              const togglePanel = (kind: 'link' | 'remind') => {
+              const note = repo.progress(track.id, selected)?.note;
+              const finish = sectionFinish(track, selected, repo.context(track.id));
+              const section = finish && (locale === 'he' ? finish.sectionHe : finish.section);
+              const finished = done && finish?.date === selected;
+              const togglePanel = (kind: 'link' | 'remind' | 'note') => {
                 setMessage(null);
                 if (open === kind) return setPanel(null);
                 setPanel({ trackId: track.id, kind });
                 if (kind === 'link') setLinkText(s.customUrl ?? '');
+                if (kind === 'note') setNoteDraft(note ?? '');
               };
               return (
                 <li key={track.id} className={done ? 'session done' : 'session'} style={{ '--track': track.color }}>
@@ -335,7 +355,14 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                         {t.quota(quota.done, quota.target, quota.per)}
                       </span>
                     )}
+                    {finish && section && finished && <span className="session-streak">{t.sectionDone(section)}</span>}
+                    {finish && section && !finished && selected >= today && (
+                      <span className="session-quota">
+                        {t.sectionEnds(section, new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long' }).format(toLocalDate(finish.date)))}
+                      </span>
+                    )}
                     {track.notes && <span className="session-notes">{track.notes}</span>}
+                    {note && <span className="session-notes day-note">{note}</span>}
                   </div>
 
                   <div className="session-side">
@@ -401,6 +428,10 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                           {t.changeLink}
                         </button>
                       )}
+                      <button className="btn" aria-expanded={open === 'note'} onClick={() => togglePanel('note')}>
+                        <Icon name="pencil" />
+                        {t.dayNote}
+                      </button>
                       <button className="btn" aria-expanded={open === 'remind'} onClick={() => togglePanel('remind')}>
                         <Icon name="bell" />
                         {t.remindersAndCalendar}
@@ -449,6 +480,32 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                             {t.remove}
                           </button>
                         )}
+                        <button type="button" className="btn" onClick={() => setPanel(null)}>
+                          <Icon name="close" />
+                          {t.cancel}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {open === 'note' && (
+                    <form
+                      className="session-panel"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void repo.setDayNote(track.id, selected, noteDraft).then(() => setPanel(null));
+                      }}
+                    >
+                      <label className="field">
+                        <span>{t.dayNote}</span>
+                        <textarea rows={3} maxLength={2000} autoFocus value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
+                      </label>
+                      <p className="muted small">{t.dayNoteHint}</p>
+                      <div className="actions tight">
+                        <button className="btn primary">
+                          <Icon name="check" />
+                          {t.save}
+                        </button>
                         <button type="button" className="btn" onClick={() => setPanel(null)}>
                           <Icon name="close" />
                           {t.cancel}
@@ -513,7 +570,9 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                 const hd = new HDate(toLocalDate(date));
                 const hText = gematriya(hd.getDate());
                 // A flexible track has no assigned days, so the grid marks only the days it was done.
-                const daySessions = repo.sessions(date).filter((x) => !x.optional || repo.isDone(x.trackId, date));
+                const daySessions = repo
+                  .sessions(date)
+                  .filter((x) => repo.isDone(x.trackId, date) || (!x.optional && date >= (usedSince.get(x.trackId) ?? date)));
                 const dayDone = daySessions.filter((s) => repo.isDone(s.trackId, date)).length;
                 const classes = ['cell'];
                 if (date < month.first || date > month.last) classes.push('other');

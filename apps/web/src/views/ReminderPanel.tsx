@@ -1,6 +1,7 @@
 import type { Repository, StudyTrack } from '@kavanu/core';
 import { useState } from 'react';
 import { useLocale, useServices } from '../context';
+import { ensurePermission } from '../platform/notifications';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 import { TimeField } from './TimeField';
@@ -8,12 +9,12 @@ import { WeekdayPicker } from './WeekdayPicker';
 
 /** A repeating reminder from the app for one track: a time, whether to skip it once the day is done, and which days. */
 export function ReminderPanel({ repo, track, onClose }: { repo: Repository; track: StudyTrack; onClose: () => void }) {
-  const { notifier } = useServices();
+  const { notifier, replanReminders } = useServices();
   const { t } = useLocale();
   const [time, setTime] = useState(track.time?.start ?? '20:00');
   const [onlyIfNotDone, setOnlyIfNotDone] = useState(true);
   const [days, setDays] = useState<number[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ time: string; arrives: boolean } | null>(null);
   const times = track.reminders.map((r) => r.time).sort().join(', ');
 
   return (
@@ -22,8 +23,11 @@ export function ReminderPanel({ repo, track, onClose }: { repo: Repository; trac
         className="session-panel"
         onSubmit={(e) => {
           e.preventDefault();
-          // The reminder planner re-runs on every change, so the new reminder is scheduled right away.
-          void repo.addReminder(track.id, time, onlyIfNotDone, days).then(() => setMessage(t.reminderSaved(time)));
+          void Promise.all([ensurePermission(notifier), repo.addReminder(track.id, time, onlyIfNotDone, days)]).then(([permission]) => {
+            // The save re-plans by itself, but may do so before the person has allowed notifications.
+            replanReminders();
+            setSaved({ time, arrives: permission === 'granted' });
+          });
         }}
       >
         {times && <span className="muted small">{t.reminderExisting(times)}</span>}
@@ -36,7 +40,7 @@ export function ReminderPanel({ repo, track, onClose }: { repo: Repository; trac
         </label>
         <WeekdayPicker selected={days} onChange={setDays} />
         {!notifier.background && <span className="muted small">{t.browserReminderNote}</span>}
-        {message && <span role="status">{message}</span>}
+        {saved && (saved.arrives ? <span role="status">{t.reminderSaved(saved.time)}</span> : <span className="error" role="alert">{t.reminderSavedBlocked}</span>)}
         <div className="actions tight">
           <button className="btn primary"><Icon name="check" />{t.save}</button>
           <button type="button" className="btn" onClick={onClose}>

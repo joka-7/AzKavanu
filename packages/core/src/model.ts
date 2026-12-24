@@ -57,6 +57,7 @@ const hlc = z.string().regex(/^\d{15}-\d{5}-.+$/);
 /** An ECDSA P-256 public key in uncompressed form (65 bytes) and a raw r||s signature (64 bytes), base64url without padding. */
 const publicKey = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
+const base64Url = z.string().regex(/^[A-Za-z0-9_-]+$/);
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 /** A time of day of its own for some weekdays (0 = Sunday), instead of the usual start. */
 const dayStartsSchema = z.record(z.string().regex(/^[0-6]$/), timeOfDay);
@@ -403,6 +404,18 @@ export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   return groupDocSchema.parse(raw);
 }
 
+/**
+ * A key of a group the person is in, kept in their private documents so that all their devices can use it.
+ * A signing key is stored as it is: the hidden Drive folder is as private as the rest of what is synced there.
+ * An organizer's sealing key opens other people's data, so it is stored only encrypted with a passphrase.
+ */
+export const privateKeyRecordSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('sign'), pub: publicKey, pkcs8: base64Url.max(400), hlc }),
+  z.object({ kind: z.literal('seal'), pub: publicKey, salt: base64Url.length(22), iv: base64Url.length(16), ct: base64Url.max(500), iterations: z.number().int().min(100_000).max(5_000_000), hlc }),
+  z.object({ kind: z.literal('removed'), hlc }),
+]);
+export type PrivateKeyRecord = z.infer<typeof privateKeyRecordSchema>;
+
 function docSchema<T extends z.ZodTypeAny>(record: T) {
   return z.object({ schemaVersion: z.number().int().min(1), records: z.record(z.string(), record) });
 }
@@ -413,13 +426,14 @@ const schemas = {
   tracks: docSchema(trackSchema),
   progress: docSchema(progressSchema),
   groups: docSchema(membershipSchema),
+  keys: docSchema(privateKeyRecordSchema),
 };
 
 export type DocKind = keyof typeof schemas;
 
 /** Document names are also the Drive file names (plus `.json`). */
 export function docKind(name: string): DocKind | null {
-  if (name === 'manifest' || name === 'settings' || name === 'tracks' || name === 'groups') return name;
+  if (name === 'manifest' || name === 'settings' || name === 'tracks' || name === 'groups' || name === 'keys') return name;
   if (/^progress-\d{4}$/.test(name)) return 'progress';
   return null;
 }

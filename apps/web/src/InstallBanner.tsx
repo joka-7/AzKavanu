@@ -21,14 +21,13 @@ export function InstallBanner() {
   };
 
   return (
-    <aside className="done-note install-note" aria-label={t.installBannerTitle}>
-      <div>
+    <aside className="done-note" aria-label={t.installBannerTitle}>
+      <span className="small">
         <strong>{t.installBannerTitle}</strong>
-        <p className="small">{t.installBannerText}</p>
-        {install.kind === 'manual' && <p className="small">{t.installManual}</p>}
-        {install.kind === 'unavailable' && <p className="small">{t.installMenuShort}</p>}
-      </div>
-      <div className="actions tight">
+        {install.kind === 'manual' && ` ${t.installManual}`}
+        {install.kind === 'unavailable' && ` ${t.installMenuShort}`}
+      </span>
+      <span className="actions tight">
         {install.kind === 'promptable' && (
           <button className="btn primary" onClick={() => void install.install()}>
             {t.installApp}
@@ -37,7 +36,7 @@ export function InstallBanner() {
         <button className="btn" onClick={dismiss}>
           {t.notNow}
         </button>
-      </div>
+      </span>
     </aside>
   );
 }

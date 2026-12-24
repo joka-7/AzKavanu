@@ -62,9 +62,6 @@ button, input, select { font: inherit; color: inherit; }
 }
 .topbar { display: flex; align-items: center; gap: 12px; padding: 14px 0; flex-wrap: wrap; }
 .brand { font-size: 1.35rem; letter-spacing: 0.01em; color: var(--accent); flex: 1; }
-.modes { display: flex; gap: 4px; order: 1; flex-basis: 100%; margin-inline: max(0px, calc((100% - 640px) / 2)); }
-.mode { flex: 1; min-height: 32px; font-size: 0.85rem; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; cursor: pointer; color: var(--muted); font-weight: 500; }
-.mode[aria-pressed='true'] { color: var(--accent); font-weight: 600; border-color: var(--accent); }
 .tabs { display: flex; gap: 4px; order: 1; flex-basis: 100%; margin-inline: max(0px, calc((100% - 640px) / 2)); background: var(--surface-2); border-radius: 999px; padding: 4px; }
 .tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; min-height: 40px; padding: 0 10px; border-radius: 999px; cursor: pointer; color: var(--muted); font-weight: 500; }
 .tab[aria-current='page'] { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
@@ -82,9 +79,10 @@ button, input, select { font: inherit; color: inherit; }
 .error { color: var(--danger); }
 .empty { color: var(--muted); padding: 16px 0; }
 .empty .btn { margin-top: 8px; }
+.day-note { white-space: pre-line; overflow-wrap: anywhere; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-sm);
   padding: 8px 18px; min-height: 44px; cursor: pointer; text-decoration: none; color: var(--text); white-space: nowrap; font-weight: 500;
   box-shadow: 0 1px 2px rgb(29 34 48 / 0.06); transition: background 0.12s, border-color 0.12s, transform 0.06s;
@@ -196,7 +194,7 @@ input:not([type='checkbox']):not([type='radio']), select {
 .invite input { flex: 1; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 @media (max-width: 480px) {
-  /* Four tabs must fit one phone row, so the icon sits above a smaller label. */
+  /* Five tabs must fit one phone row, so the icon sits above a smaller label. */
   .tab { flex-direction: column; gap: 2px; min-width: 0; min-height: 48px; padding: 4px 2px; font-size: 0.78rem; }
 }
 
@@ -416,12 +414,10 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); backgro
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
 .icon-btn { width: 44px; height: 44px; border: 0; background: none; }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
-.modes { background: var(--surface-2); padding: 4px; border-radius: var(--radius); gap: 4px; margin-inline: 0; }
-.mode { border: 0; background: none; border-radius: var(--radius-sm); min-height: 40px; font-size: 0.9rem; color: var(--muted); }
-.mode[aria-pressed='true'] { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 
 .tabs { position: fixed; inset-inline: 0; bottom: 0; z-index: 50; margin: 0; border-radius: 0; border-top: 1px solid var(--line); background: var(--surface-2); padding: 6px 8px calc(6px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); justify-content: space-around; gap: 2px; }
-.tab { flex-direction: column; gap: 2px; min-height: 52px; max-width: 120px; font-size: 0.7rem; font-weight: 500; padding: 4px 6px; }
+/* Capped by the screen's width: the longest label must fit a fifth of a narrow phone at the largest text size. */
+.tab { flex-direction: column; gap: 2px; min-width: 0; min-height: 52px; max-width: 120px; font-size: min(0.7rem, 3.3vw); font-weight: 500; padding: 4px 0; }
 .tab svg { width: 22px; height: 22px; }
 .tab[aria-current='page'] { background: var(--surface); box-shadow: none; color: var(--accent); font-weight: 600; }
 
@@ -602,12 +598,12 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .group-note .note-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .group-note .actions { gap: 10px; }
 
-/* The two bars must not read as the same control: the mode switch at the top is a small filled
-   toggle, the sections at the bottom are a plain bar whose current item has a line over it. */
-.modes { background: none; padding: 0; justify-content: center; gap: 8px; }
-.mode { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; min-height: 34px; min-width: 110px; padding-inline: 18px; font-size: 0.85rem; }
-.mode[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: none; }
+/* The sections at the bottom are a plain bar whose current item has a line over it. */
 .tabs { background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgb(0 0 0 / 0.04); padding-inline: max(8px, calc((100% - 640px) / 2)); }
 .tab { border-radius: 0; position: relative; max-width: none; background: none; }
 .tab[aria-current='page'] { background: none; color: var(--accent); }
 .tab[aria-current='page']::before { content: ''; position: absolute; top: -7px; inset-inline: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+/* At the largest text size on a narrow phone, long labels and rows of choices go to a second line instead of widening the page. */
+.actions > .btn { white-space: normal; max-width: 100%; }
+.segmented.wide { flex-wrap: wrap; }
+.segmented.wide button { min-width: min-content; }
