@@ -14,5 +14,10 @@
     "@playwright/test": "1.63.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.7"
+    }
   }
 }
