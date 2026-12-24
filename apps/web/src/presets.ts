@@ -170,7 +170,6 @@ export const CATEGORIES: Category[] = [
       named('mindfulness', (t) => t.pMindfulness, { when: 'daily' }),
     ],
   },
-  { key: 'chavruta', title: (t) => t.pChavruta, presets: [named('chavruta', (t) => t.pChavruta, { times: 1 })] },
   { key: 'other', title: (t) => t.catOther, presets: [named('custom', (t) => t.pCustom, { when: 'daily' })] },
 ];
 
