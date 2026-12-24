@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionFinish, sessionOn, type Schedule, type StudyTrack } from '../src';
+import { addDays, sectionFinish, sessionOn, type Schedule, type StudyTrack } from '../src';
 
 const track = (schedule: Schedule) => ({ id: 't', title: 'T', color: '#27408b', schedule, link: { provider: 'none' }, reminders: [], archived: false, deleted: false, hlc: '' }) as StudyTrack;
 const daily = { type: 'daily' } as const;
@@ -13,6 +13,18 @@ describe('sectionFinish', () => {
 
     expect(finish).toMatchObject({ section: 'Temurah', sectionHe: 'תמורה' });
     expect(sessionOn(daf, finish.date)!.label).toBe('Temurah 34');
+  });
+
+  it.each([
+    ['nachYomi', 'I Samuel 5', 'I Samuel', 'שְׁמוּאֵל א׳'],
+    ['nachYomi', 'II Kings 2', 'II Kings', 'מְלָכִים ב׳'],
+    ['nachYomi', 'Psalms 15', 'Psalms', 'תְּהִלִּים'],
+    ['mishnaYomi', 'Rosh Hashanah 1:2-3', 'Rosh Hashanah', 'ראש השנה'],
+  ] as const)('names the section of %s on %s', (cycle, label, section, sectionHe) => {
+    const t = track({ kind: 'fixedCycle', cycle });
+    const date = Array.from({ length: 2500 }, (_, i) => addDays('2024-01-01', i)).find((d) => sessionOn(t, d)?.label === label);
+
+    expect(sectionFinish(t, date!)).toMatchObject({ section, sectionHe });
   });
 
   it.each([
