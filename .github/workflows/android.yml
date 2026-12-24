@@ -62,15 +62,21 @@ jobs:
           VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
           VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
 
-      - name: Build the unsigned release APK
+      - name: Build the unsigned release APK and the bundle for Google Play
         working-directory: apps/web/android
-        run: ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION_NAME
+        run: ./gradlew --no-daemon assembleRelease bundleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION_NAME
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-apk
           retention-days: 1
           path: apps/web/android/app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-aab
+          retention-days: 1
+          path: apps/web/android/app/build/outputs/bundle/release/app-release.aab
 
   # Holds the signing key and the write token, and runs no project code: it only signs the file the build produced.
   sign-and-publish:
@@ -84,7 +90,12 @@ jobs:
           name: unsigned-apk
           path: unsigned
 
-      - name: Sign the APK
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-aab
+          path: unsigned
+
+      - name: Sign the APK and the bundle
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KEYSTORE_B64_2: ${{ secrets.ANDROID_KEYSTORE_B64_2 }}
@@ -107,6 +118,9 @@ jobs:
           "$BT/apksigner" sign --ks release.jks --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD \
             --out "$APP_NAME.apk" aligned.apk
           "$BT/apksigner" verify "$APP_NAME.apk"
+          # A bundle is a signed jar; Google Play checks it against this upload key.
+          jarsigner -keystore release.jks -storepass:env KEY_PASSWORD -keypass:env KEY_PASSWORD \
+            -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$APP_NAME.aab" unsigned/app-release.aab "$KEY_ALIAS"
           rm -f release.jks aligned.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,6 +129,11 @@ jobs:
           # The APK is also published as a release; this copy only helps while a run is being looked at.
           retention-days: 1
           path: ${{ env.APP_NAME }}.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.VERSION_NAME }}-play-aab
+          path: ${{ env.APP_NAME }}.aab
 
       - name: Publish the APK as a release
         env:
