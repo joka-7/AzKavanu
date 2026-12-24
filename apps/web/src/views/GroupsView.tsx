@@ -24,14 +24,24 @@ import { KeyMissingNotice } from './KeyMissingNotice';
 import { SealKeyBackup } from './SealKeyBackup';
 import { PendingMembers } from './PendingMembers';
 
-interface Props {
-  join: { fileId: string; ownerKey?: string } | null;
-  onJoinHandled: () => void;
-  /** A meeting link from LetsTalk: opens the new-meeting form filled in; nothing is created from it. */
-  meetingDraft: MeetingDraft | null;
-  onMeetingDraftHandled: () => void;
-  onOpenSettings: () => void;
-}
+/** What one tab of the two shows; both are kept in the same kind of shared file. */
+type Props = { onOpenSettings: () => void } & (
+  | {
+      kind: 'study';
+      join: { fileId: string; ownerKey?: string } | null;
+      onJoinHandled: () => void;
+      /** The invitation was to a meeting, which is listed on the other tab. */
+      onMeetingJoined: (id: string) => void;
+    }
+  | {
+      kind: 'meetings';
+      /** The meeting an invitation just led to. */
+      joinedMeeting: string | null;
+      /** A meeting link from LetsTalk: opens the new-meeting form filled in; nothing is created from it. */
+      meetingDraft: MeetingDraft | null;
+      onMeetingDraftHandled: () => void;
+    }
+);
 
 /** A group that studies a track, as opposed to a meeting. */
 type StudyGroup = GroupView & { track: TrackTemplate };
@@ -43,7 +53,11 @@ function GroupOrMeetingCard({ group, onLeft }: { group: GroupView; onLeft: (with
   return isStudy(group) ? <GroupCard group={group} onLeft={onLeft} /> : null;
 }
 
-export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHandled, onOpenSettings }: Props) {
+export function GroupsView(props: Props) {
+  const { kind, onOpenSettings } = props;
+  const join = props.kind === 'study' ? props.join : null;
+  const meetingDraft = props.kind === 'meetings' ? props.meetingDraft : null;
+  const joinedMeeting = props.kind === 'meetings' ? props.joinedMeeting : null;
   const { t } = useLocale();
   const { sync } = useServices();
   const groups = useGroups();
@@ -51,23 +65,25 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
   useEffect(() => {
     if (!sync.connected) sync.prepareSignIn();
   }, [sync]);
-  const [creating, setCreating] = useState<'group' | 'meeting' | null>(null);
+  const [creating, setCreating] = useState(false);
   /** A group just created or joined, whose study we offer to put in the calendar. */
-  const [calendarPrompt, setCalendarPrompt] = useState<string | null>(null);
-  const [joinedName, setJoinedName] = useState<string | null>(null);
+  const [calendarPrompt, setCalendarPrompt] = useState<string | null>(joinedMeeting);
+  const [joinedId, setJoinedId] = useState<string | null>(joinedMeeting);
   const [justGranted, setJustGranted] = useState(false);
   /** Set after leaving a group whose file still holds this member's days; the card itself is gone by then. */
   const [leftNote, setLeftNote] = useState(false);
 
+  const title = join ? t.joinTitle : kind === 'meetings' ? t.meetings : t.navGroups;
+  const shown = (g: GroupView) => isMeeting(g) === (kind === 'meetings');
   if (!groups) return <section className="card"><p>{t.groupsUnavailable}</p></section>;
   // While the sign-in waits to be renewed, the groups stay on screen from this device's copy; the
   // reconnect banner above covers it. Only a device never connected needs Drive first.
   if (!sync.connected) {
-    const saved = groups.groups();
+    const saved = groups.groups().filter(shown);
     return (
       <div className="stack wide">
       <section className="card">
-        <h2>{join ? t.joinTitle : t.navGroups}</h2>
+        <h2>{title}</h2>
         <p>{t.groupsNeedDrive}</p>
         {meetingDraft && <p role="status"><strong>{t.meetingWaiting}</strong></p>}
         <div className="actions">
@@ -88,7 +104,6 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
   }
 
   if (!sync.hasGroupAccess() && !justGranted) {
-    const title = join ? t.joinTitle : t.navGroups;
     // Only a fresh token says whether access was granted; until then (offline, mid-sync) don't ask.
     if (status.state !== 'synced') {
       return (
@@ -101,29 +116,27 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
     return <GroupAccessCard title={title} waiting={meetingDraft !== null} onGranted={() => setJustGranted(true)} />;
   }
 
-  const all = groups.groups();
-  const meetings = all.filter(isMeeting);
-  const studyGroups = all.filter((g) => !isMeeting(g));
-  const quiet = !creating && !join && !meetingDraft;
-  const cards = (list: readonly GroupView[]) => list.map((g) => <GroupOrMeetingCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />);
+  const list = groups.groups().filter(shown);
+  const joinedName = groups.groups().find((g) => g.id === joinedId)?.name;
   return (
     <div className="stack wide">
       {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
-      {join && (
+      {props.kind === 'study' && props.join && (
         <JoinPanel
-          fileId={join.fileId}
-          ownerKey={join.ownerKey}
-          onDone={onJoinHandled}
+          fileId={props.join.fileId}
+          ownerKey={props.join.ownerKey}
+          onDone={props.onJoinHandled}
           onJoined={(id) => {
             const joined = groups.groups().find((g) => g.id === id);
-            if (joined) setJoinedName(joined.name);
+            if (joined && isMeeting(joined)) return props.onMeetingJoined(id);
+            setJoinedId(id);
             setCalendarPrompt(id);
           }}
         />
       )}
-      {joinedName && (
+      {joinedName !== undefined && (
         <p className="done-note" role="status">
-          {t.joinedNote(joinedName)} <button className="btn" onClick={() => setJoinedName(null)}>{t.dismiss}</button>
+          {t.joinedNote(joinedName)} <button className="btn" onClick={() => setJoinedId(null)}>{t.dismiss}</button>
         </p>
       )}
       {leftNote && (
@@ -131,43 +144,37 @@ export function GroupsView({ join, onJoinHandled, meetingDraft, onMeetingDraftHa
           {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
         </p>
       )}
-      {creating === 'group' && !meetingDraft ? (
-        <CreatePanel
-          onDone={(createdId) => {
-            setCreating(null);
-            if (createdId) setCalendarPrompt(createdId);
-          }}
-        />
-      ) : (
+      {!creating && !meetingDraft && (
         <div className="list-head">
-          <h2>{t.studyGroups}</h2>
-          <button className="btn primary" onClick={() => setCreating('group')}>
-            {t.newGroup}
+          <h2>{kind === 'meetings' ? t.meetings : t.studyGroups}</h2>
+          <button className="btn primary" onClick={() => setCreating(true)}>
+            {kind === 'meetings' ? t.newMeeting : t.newGroup}
           </button>
         </div>
       )}
-      {studyGroups.length === 0 && quiet && <p className="empty">{t.noGroupsYet}</p>}
-      {cards(studyGroups)}
-      {creating === 'meeting' || meetingDraft ? (
+      {props.kind === 'study' && creating && (
+        <CreatePanel
+          onDone={(createdId) => {
+            setCreating(false);
+            if (createdId) setCalendarPrompt(createdId);
+          }}
+        />
+      )}
+      {props.kind === 'meetings' && (creating || meetingDraft) && (
         <CreateMeetingPanel
           // A new link replaces what an earlier one filled in.
           key={meetingDraft ? JSON.stringify(meetingDraft) : 'new'}
           initial={meetingDraft ?? undefined}
           onDone={() => {
-            setCreating(null);
-            onMeetingDraftHandled();
+            setCreating(false);
+            props.onMeetingDraftHandled();
           }}
         />
-      ) : (
-        <div className="list-head">
-          <h2>{t.meetings}</h2>
-          <button className="btn primary" onClick={() => setCreating('meeting')}>
-            {t.newMeeting}
-          </button>
-        </div>
       )}
-      {meetings.length === 0 && quiet && <p className="empty">{t.noMeetingsYet}</p>}
-      {cards(meetings)}
+      {list.length === 0 && !creating && !join && !meetingDraft && <p className="empty">{kind === 'meetings' ? t.noMeetingsYet : t.noGroupsYet}</p>}
+      {list.map((g) => (
+        <GroupOrMeetingCard key={g.id} group={g} onLeft={(withdrawn) => setLeftNote(!withdrawn)} />
+      ))}
     </div>
   );
 }
@@ -482,8 +489,8 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
         if (!(err instanceof GroupFileChangedError) || !(await confirm(t.confirmSwitchFile))) throw err;
         id = await groups.joinGroup({ ...input, switchFile: true });
       }
+      onDone(); // First: it clears the invitation from the address, before a move to another tab adds an entry.
       onJoined(id);
-      onDone();
     } catch (err) {
       setError(describeError(err, t));
       setBusy(false);

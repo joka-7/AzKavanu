@@ -25,8 +25,8 @@ const TEXT_SIZES: Record<string, string> = { small: '90%', normal: '100%', large
 
 const TOUR_SEEN_KEY = 'azk.tourSeen';
 
-type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
-const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'settings'];
+type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'meetings' | 'settings';
+const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'meetings', 'settings'];
 
 /** The tab a history entry was made for; an entry made by anything else is the calendar. */
 function tabFromState(state: unknown): Tab {
@@ -38,6 +38,8 @@ export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
   const [meetingDraft, setMeetingDraft] = useState<MeetingDraft | null>(null);
+  /** An invitation does not say what it is for: one to a meeting moves the person from Groups to Meetings once they joined. */
+  const [joinedMeeting, setJoinedMeeting] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : 'calendar'));
   const firstTab = useRef(tab);
   // A day picked on the Progress tab; the day page starts there once, and the next visit to it starts on today again.
@@ -46,8 +48,11 @@ export function App() {
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
   // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
   const goTab = (next: Tab) => {
-    // A meeting link waits only while the person stays on Groups; leaving drops it, so it cannot come back stale.
-    if (next !== 'groups') setMeetingDraft(null);
+    // A meeting link waits only while the person stays on Meetings; leaving drops it, so it cannot come back stale.
+    if (next !== 'meetings') {
+      setMeetingDraft(null);
+      setJoinedMeeting(null);
+    }
     if (next !== 'calendar') setOpenDay(undefined);
     if (next === tab) return;
     pushScreen({ kavanuTab: next });
@@ -89,8 +94,8 @@ export function App() {
     if (draft) {
       // Cleared at once, so a reload does not open the form again; the draft waits in state until it is used or cancelled.
       history.replaceState(history.state, '', location.pathname + location.search);
+      goTab('meetings');
       setMeetingDraft(draft);
-      goTab('groups');
       return;
     }
     const back = parseDoneHash(location.hash);
@@ -157,6 +162,7 @@ export function App() {
     { id: 'tracks', label: t.navTracks, icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
     { id: 'progress', label: t.navProgress, icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { id: 'groups', label: t.navGroups, icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5' },
+    { id: 'meetings', label: t.meetings, icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
   ];
 
   return (
@@ -234,11 +240,23 @@ export function App() {
         )}
         {tab === 'groups' && (
           <GroupsView
+            kind="study"
             join={join}
             onJoinHandled={() => {
               setJoin(null);
               history.replaceState({ kavanuTab: tab }, '', location.pathname + location.search);
             }}
+            onMeetingJoined={(id) => {
+              goTab('meetings');
+              setJoinedMeeting(id);
+            }}
+            onOpenSettings={() => goTab('settings')}
+          />
+        )}
+        {tab === 'meetings' && (
+          <GroupsView
+            kind="meetings"
+            joinedMeeting={joinedMeeting}
             meetingDraft={meetingDraft}
             onMeetingDraftHandled={() => setMeetingDraft(null)}
             onOpenSettings={() => goTab('settings')}
