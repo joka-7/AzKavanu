@@ -908,6 +908,26 @@ describe('member approval in groups with a size limit', () => {
       expect(JSON.stringify(await files.download(fileId))).not.toContain('+972501234567');
     });
 
+    it('takes the number, answer and votes out of the file when the member leaves, keeping only the name', async () => {
+      const files = new MemoryGroupFiles();
+      const dana = await user('Dana', files);
+      const groupId = await dana.groups.createMeeting({ name: 'Evening', displayName: 'Dana', startsAt: '2026-11-20T19:30', options: ['2026-11-20T19:30', '2026-11-21T19:30'], timeZone: 'Asia/Jerusalem', durationMinutes: 60, approval: true });
+      const { driveFileId: fileId, ownerKey } = dana.repo.memberships()[groupId]!;
+      const eli = await user('Eli', files);
+      await eli.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, ownerKey: ownerKey!, contact: '050-123-4567' });
+      await eli.groups.setRsvp(groupId, 'yes');
+      await eli.groups.setVote(groupId, 'o1', 'yes');
+      const key = `member:${eli.repo.memberships()[groupId]!.memberId}`;
+      expect(parseGroupDoc(await files.download(fileId)).records[key]).toMatchObject({ contact: '050-123-4567', rsvp: 'yes', votes: { o1: 'yes' } });
+
+      expect(await eli.groups.leaveGroup(groupId)).toEqual({ withdrawn: true });
+
+      const { hlc: _hlc, pub: _pub, sig: _sig, ...kept } = parseGroupDoc(await files.download(fileId)).records[key]!;
+      expect(kept).toEqual({ kind: 'member', displayName: 'Eli', recent: {}, left: true });
+      await dana.groups.sync();
+      expect(dana.groups.groups()[0]!.pending).toEqual([]);
+    });
+
     it('does not publish a number to a group that does not approve its members', async () => {
       const { files, dana, fileId } = await setup();
       const eli = await user('Eli', files);
