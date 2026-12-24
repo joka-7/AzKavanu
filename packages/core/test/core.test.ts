@@ -676,7 +676,7 @@ describe('links to the user\'s own apps', () => {
     expect(parseDoneHash('#done=t_a%20b&day=2026-11-28')).toEqual(origin);
   });
 
-  it.each(['', '#join=abc', '#done=&day=2026-11-28', '#done=t_1&day=28-11-2026', '#done=%E0%A4%A&day=2026-11-28', '#done=t_1&day=2026-11-28&x=1'])(
+  it.each(['', '#join=abc', '#done=&day=2026-11-28', '#done=t_1&day=28-11-2026', '#done=%E0%A4%A&day=2026-11-28', '#done=t_1&day=2026-11-28&x=1', '#done=t_1&day=2026-02-30', '#done=t_1&day=2026-13-01'])(
     'ignores a hash that is not a well-formed done: %s',
     (hash) => {
       expect(parseDoneHash(hash)).toBeNull();
