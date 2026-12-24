@@ -47,6 +47,7 @@ Implemented (architecture phases 1a and 1b):
 - An About card in Settings introduces the app in English and Hebrew
 
 - Android app (Capacitor shell): the same interface, with reminders that fire while the app is closed, and Drive sync through Android's own Google sign-in (Google blocks its web sign-in inside an app).
+- A link to <https://kavanu-yahad.vercel.app> opens the Android app when it is installed (App Links), so "done" sent back by a study app marks it in the app. `apps/web/public/.well-known/assetlinks.json` holds the signing key's fingerprint, so a new key means a new file.
 
 Not yet implemented: the Google Calendar reminder mirror, the desktop shell. Joining someone else's group on Android depends on Google's Picker working inside the app, which has not been tried.
 
@@ -388,6 +389,8 @@ AzKavanu/
 │       │   ├── art.png                           # Logo master: the book and check mark on transparency
 │       │   └── background.png                    # Logo master: the blue gradient behind the art
 │       ├── public/
+│       │   ├── .well-known/
+│       │   │   └── assetlinks.json
 │       │   ├── tour/
 │       │   │   ├── en/
 │       │   │   │   ├── 1.webp
@@ -413,6 +416,7 @@ AzKavanu/
 │       │   └── sw-notify.js                      # Service-worker hook: tapping a reminder opens the day's study link
 │       ├── src/
 │       │   ├── platform/
+│       │   │   ├── appLinks.ts
 │       │   │   ├── boundedJson.ts
 │       │   │   ├── deviceCalendar.ts             # Opens the phone's calendar app on a filled-in event, through the app's own…
 │       │   │   ├── googleAuth.ts                 # AccessTokenSource contract and the browser's Google Identity Services token…
@@ -474,6 +478,7 @@ AzKavanu/
 │       │   └── when.ts
 │       ├── test/                                 # Vitest: web adapters and errors in Node; screens (.tsx) in happy-dom
 │       │   ├── platform/
+│       │   │   ├── appLinks.test.ts
 │       │   │   ├── boundedJson.test.ts
 │       │   │   ├── googleAuth.test.ts
 │       │   │   ├── googleDrive.test.ts
