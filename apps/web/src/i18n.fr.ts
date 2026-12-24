@@ -631,7 +631,6 @@ export const fr: Strings = {
   pOtherLanguage: 'Une autre langue',
   pCourse: 'Un cours',
   pHomework: 'Devoirs ou révision',
-  pChavruta: 'Havrouta (partenaire d’étude)',
   timeOfDay: 'Heure de la journée',
   timeAny: 'À tout moment de la journée',
   timeFixed: 'À une heure fixe',
