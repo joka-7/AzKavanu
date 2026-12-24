@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kavanu-yahad.vercel.app/sitemap.xml
