@@ -136,28 +136,28 @@ describe('App', () => {
     expect(currentTab()).toBe(expected);
   });
 
-  it('shows the four tabs, with no switch above them', async () => {
+  it('shows the five tabs, with no switch above them', async () => {
     renderWith(await testServices(), <App />);
 
-    expect(within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendar', 'Tracks', 'Progress', 'Groups']);
+    expect(within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendar', 'Tracks', 'Progress', 'Groups', 'Meetings']);
     expect(screen.queryByRole('button', { name: 'Meet' })).toBeNull();
   });
 
   describe('a meeting link from LetsTalk', () => {
     const link = '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90';
 
-    it('fills the new-meeting form on the Groups tab, is cleared from the address, and does not come back once left', async () => {
+    it('fills the new-meeting form on the Meetings tab, is cleared from the address, and does not come back once left', async () => {
       history.replaceState(null, '', link);
       renderWith(await connectedServices(), <App />);
       await settle();
 
-      expect(currentTab()).toBe('Groups');
+      expect(currentTab()).toBe('Meetings');
       expect(location.hash).toBe('');
       expect(screen.getByLabelText<HTMLInputElement>('Meeting name').value).toBe('Study evening');
 
       fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
       await settle();
-      fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Meetings' }));
       await settle();
 
       expect(screen.queryByLabelText('Meeting name')).toBeNull();
