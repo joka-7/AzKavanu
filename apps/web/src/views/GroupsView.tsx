@@ -21,6 +21,7 @@ import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
+import { SealKeyBackup } from './SealKeyBackup';
 import { PendingMembers } from './PendingMembers';
 
 interface Props {
@@ -792,7 +793,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </span>
         </div>
         <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
-        {owner && group.sealKeyLost && <p className="error" role="alert">{t.privateKeyLost}</p>}
+        <SealKeyBackup group={group} groups={groups} />
         {owner && !group.sealKeyLost && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         <details className="about">

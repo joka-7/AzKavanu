@@ -16,6 +16,7 @@ export * from './repository';
 export * from './dedupe';
 export * from './sync';
 export * from './memory';
+export * from './keyBackup';
 export * from './signing';
 export * from './sealing';
 export * from './groups';

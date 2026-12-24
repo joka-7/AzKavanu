@@ -15,6 +15,7 @@ import {
   progressKey,
   trackSchema,
   type Membership,
+  type PrivateKeyRecord,
   type ProgressRecord,
   type ReminderRule,
   type StudyTrack,
@@ -33,6 +34,8 @@ export class ImportError extends Error {}
 
 /** The progress schema's limit on a day's link (`progressSchema.link`). */
 export const MAX_LINK_LENGTH = 2000;
+
+type UnstampedKey = PrivateKeyRecord extends infer R ? (R extends PrivateKeyRecord ? Omit<R, 'hlc'> : never) : never;
 
 export type TrackInput = Omit<StudyTrackInput, 'hlc' | 'deleted' | 'id'> & { id?: string | undefined };
 
@@ -320,6 +323,15 @@ export class Repository {
     await this.put('groups', groupId, { ...m, hlc: this.clock.tick() });
   }
 
+  /** The person's group keys; read through `RepositoryKeyBackup`. */
+  keyRecords(): Record<string, PrivateKeyRecord> {
+    return (this.docs.get('keys')?.records ?? {}) as Record<string, PrivateKeyRecord>;
+  }
+
+  async saveKeyRecord(id: string, record: UnstampedKey): Promise<void> {
+    await this.put('keys', id, { ...record, hlc: this.clock.tick() });
+  }
+
   async setManifestValue(key: string, value: unknown): Promise<void> {
     await this.put('manifest', key, { value, hlc: this.clock.tick() });
   }
@@ -355,9 +367,9 @@ export class Repository {
     await this.persist(name, (stored) => mergeDocs(stored, doc).merged);
   }
 
-  /** Everything, for user-initiated export. */
+  /** Everything but the group keys, for user-initiated export: the file is not encrypted and gets sent around. */
   exportAll(): Record<string, RecordDoc> {
-    return Object.fromEntries(this.docs);
+    return Object.fromEntries([...this.docs].filter(([name]) => name !== 'keys'));
   }
 
   /**
@@ -368,7 +380,7 @@ export class Repository {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ImportError('Not an Az Kavanu export');
     const docs: [string, RecordDoc][] = [];
     for (const [name, value] of Object.entries(raw)) {
-      if (!docKind(name)) throw new ImportError(`Unknown document: ${name}`);
+      if (!docKind(name) || name === 'keys') throw new ImportError(`Unknown document: ${name}`);
       try {
         docs.push([name, parseDoc(name, value)]);
       } catch (err) {

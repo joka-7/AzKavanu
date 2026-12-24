@@ -1,12 +1,17 @@
 /** Signing of shared group records: the GroupSigner port, its Web Crypto implementation and canonical JSON. */
+import type { SigningKeyBackup } from './keyBackup';
 import type { LocalStorePort } from './ports';
 
-/** Signs and checks the records of a shared group file; one key per member id on this device. */
+/** Signs and checks the records of a shared group file; one key per member id. */
 export interface GroupSigner {
-  /** This device's public key for `keyId` (base64url, 65 bytes), creating the key pair on first use. */
+  /** The public key for `keyId` (base64url, 65 bytes), creating the key pair on first use. */
   publicKey(keyId: string): Promise<string>;
-  /** Like `publicKey` but never creates a key: `undefined` when this device has none. */
+  /** Like `publicKey` but never creates a key: `undefined` when neither this device nor the backup has one. */
   existingPublicKey(keyId: string): Promise<string | undefined>;
+  /** Where the key's private half is: only here, backed up but not in Drive yet, or in Drive for every device. `unsupported` when keys are not backed up at all. */
+  backupState(keyId: string): 'unsupported' | 'none' | 'pending' | 'saved';
+  /** The id of the backed-up key whose public half is `publicKey`, whichever device made it. */
+  keyIdOf(publicKey: string): string | undefined;
   sign(keyId: string, message: string): Promise<string>;
   /** `false` for any key, signature or message that does not match, including malformed ones. */
   verify(publicKey: string, message: string, signature: string): Promise<boolean>;
@@ -34,28 +39,59 @@ export function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * ECDSA P-256 over the platform's standard Web Crypto, with no crypto of our own. The private
- * key is generated non-extractable and kept in the local store (IndexedDB stores a CryptoKey
- * as is), so it never exists as bytes that script, a backup or a log could read.
+ * ECDSA P-256 over the platform's standard Web Crypto, with no crypto of our own. The key that signs
+ * is non-extractable in the local store (IndexedDB stores a CryptoKey as is). With a `backup`, a new
+ * key is also saved there as bytes, which is how the person's other devices get it; without one it
+ * never exists as bytes at all.
  */
 export class WebCryptoSigner implements GroupSigner {
-  constructor(private readonly store: LocalStorePort) {}
+  constructor(
+    private readonly store: LocalStorePort,
+    private readonly backup?: SigningKeyBackup,
+  ) {}
 
   async existingPublicKey(keyId: string): Promise<string | undefined> {
-    return (await this.store.get<StoredKey>(KEY_PREFIX + keyId))?.publicKey;
+    return (await this.stored(keyId))?.publicKey;
+  }
+
+  backupState(keyId: string): 'unsupported' | 'none' | 'pending' | 'saved' {
+    if (!this.backup) return 'unsupported';
+    if (!this.backup.readSigningKey(keyId)) return 'none';
+    return this.backup.uploaded() ? 'saved' : 'pending';
+  }
+
+  keyIdOf(publicKey: string): string | undefined {
+    return this.backup?.signingKeyIdOf(publicKey);
+  }
+
+  /** The key on this device, brought in from the backup the first time it is needed here. */
+  private async stored(keyId: string): Promise<StoredKey | undefined> {
+    const local = await this.store.get<StoredKey>(KEY_PREFIX + keyId);
+    if (local) return local;
+    const saved = this.backup?.readSigningKey(keyId);
+    if (!saved) return undefined;
+    const privateKey = await crypto.subtle.importKey('pkcs8', fromBase64Url(saved.pkcs8), ALGORITHM, false, ['sign']);
+    const key = { publicKey: saved.pub, privateKey } satisfies StoredKey;
+    await this.store.set(KEY_PREFIX + keyId, key);
+    return key;
   }
 
   async publicKey(keyId: string): Promise<string> {
     const existing = await this.existingPublicKey(keyId);
     if (existing) return existing;
-    const pair = await crypto.subtle.generateKey(ALGORITHM, false, ['sign', 'verify']);
+    const pair = await crypto.subtle.generateKey(ALGORITHM, this.backup !== undefined, ['sign', 'verify']);
     const publicKey = toBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    if (this.backup) {
+      await this.backup.saveSigningKey(keyId, { pub: publicKey, pkcs8: toBase64Url(new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey))) });
+      await this.stored(keyId);
+      return publicKey;
+    }
     await this.store.set(KEY_PREFIX + keyId, { publicKey, privateKey: pair.privateKey } satisfies StoredKey);
     return publicKey;
   }
 
   async sign(keyId: string, message: string): Promise<string> {
-    const stored = await this.store.get<StoredKey>(KEY_PREFIX + keyId);
+    const stored = await this.stored(keyId);
     if (!stored) throw new Error('No signing key on this device');
     const signature = await crypto.subtle.sign(SIGN_PARAMS, stored.privateKey, new TextEncoder().encode(message));
     return toBase64Url(new Uint8Array(signature));

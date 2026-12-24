@@ -1,6 +1,7 @@
 import {
   GroupManager,
   Repository,
+  RepositoryKeyBackup,
   SyncEngine,
   WebCryptoSealer,
   WebCryptoSigner,
@@ -55,11 +56,12 @@ export interface Remote {
 export function googleRemote(repo: Repository, store: LocalStorePort, auth: AccessTokenSource): Remote {
   const token = () => auth.getAccessToken(false);
   const groupFiles = new GoogleGroupFiles(token);
+  const keys = new RepositoryKeyBackup(repo);
   return {
     auth,
     drive: new GoogleDrive(token),
     groupFiles,
-    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store), () => toISODate(new Date()), new WebCryptoSealer(store)),
+    groups: new GroupManager(repo, store, groupFiles, new WebCryptoSigner(store, keys), () => toISODate(new Date()), new WebCryptoSealer(store, keys)),
   };
 }
 

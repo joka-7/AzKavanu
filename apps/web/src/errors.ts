@@ -9,6 +9,7 @@ import {
   NotAGroupFileError,
   SchemaTooNewError,
   SigningKeyMissingError,
+  WrongPassphraseError,
   isInvalidDataError,
 } from '@kavanu/core';
 import type { strings } from './i18n';
@@ -40,6 +41,7 @@ export function describeError(err: unknown, t: T): string {
   if (err instanceof GroupVerificationError) return t.errVerification;
   if (err instanceof GroupUpgradedError) return t.errGroupUpgraded;
   if (err instanceof SigningKeyMissingError) return t.groupKeyMissing;
+  if (err instanceof WrongPassphraseError) return t.passphraseWrong;
   if (err instanceof SchemaTooNewError) return t.errUpdateApp;
   if (isInvalidDataError(err)) return t.errInvalidData;
   return t.errUnexpected(err instanceof Error ? err.message : String(err));
