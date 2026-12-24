@@ -98,7 +98,7 @@ describe('PathImport', () => {
 
     await chooseFile(JSON.stringify(exported));
 
-    expect(screen.getByText('Learn Python: 2 שלבים, שלב אחד בכל מפגש.')).toBeTruthy();
+    expect(screen.getByText('Learn Python: 2 שלבים, שלב אחד בכל יום לימוד.')).toBeTruthy();
     expect(screen.getByRole('group').getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'הוספה לתוכנית' })).toBeTruthy();
   });
