@@ -386,6 +386,7 @@ AzKavanu/
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── ReminderOrCalendar.tsx
 │       │   │   ├── ReminderPanel.tsx
+│       │   │   ├── SealKeyBackup.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
 │       │   │   ├── TimeField.tsx
@@ -440,6 +441,7 @@ AzKavanu/
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── ReminderOrCalendar.test.tsx
 │       │   │   ├── ReminderPanel.test.tsx
+│       │   │   ├── SealKeyBackup.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
 │       │   │   ├── TimeField.test.tsx
@@ -508,6 +510,7 @@ AzKavanu/
 │       │   ├── hlc.ts                            # Hybrid logical clock stamps that sort as strings
 │       │   ├── ics.ts                            # ICalendar (.ics) text: escaping, line folding, events
 │       │   ├── index.ts                          # Public exports of @kavanu/core
+│       │   ├── keyBackup.ts
 │       │   ├── links.ts                          # Daily study links: Sefaria and URL templates, unsafe schemes rejected
 │       │   ├── locale.ts
 │       │   ├── materials.ts
@@ -530,6 +533,7 @@ AzKavanu/
 │       │   ├── core.test.ts
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
+│       │   ├── keyBackup.test.ts
 │       │   ├── locale.test.ts
 │       │   ├── materials.test.ts
 │       │   ├── meeting.test.ts

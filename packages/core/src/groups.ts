@@ -45,15 +45,23 @@ export const GROUP_WINDOW_DAYS = 60;
 const CACHE_PREFIX = 'group:';
 /** A device-local note of a group plan I chose to keep my own track over, so it is not offered again. */
 const PLAN_KEPT_PREFIX = 'plan-kept:';
-/** A device-local note of what my section of an owner-only group last held, so an unchanged section is not sealed and uploaded again. */
-const SEALED_PREFIX = 'sealed:';
-/** A device-local note that I accepted the owner's offer of a group, published in my section until it completes. */
-const TAKEOVER_PREFIX = 'takeover:';
-/** A device-local copy of my answer to a meeting, published in my section. */
-const RSVP_PREFIX = 'rsvp:';
-/** A device-local copy of the contact (a phone number) I gave a group that approves its members, published in my section. */
-const CONTACT_PREFIX = 'contact:';
-const VOTES_PREFIX = 'votes:';
+/** Where a device kept its answers before they were synced; read once, to move them. */
+const LOCAL_ANSWER_PREFIXES = { rsvp: 'rsvp:', contact: 'contact:', votes: 'votes:', takeOver: 'takeover:' } as const;
+
+/** What I told a group about myself, published in my section. Kept in my synced documents: each of my devices writes the same section, so one that did not know an answer would erase it. */
+const answersSchema = z.object({
+  rsvp: z.enum(RSVP_ANSWERS).optional().catch(undefined),
+  /** The contact (a phone number) I gave a group that approves its members. */
+  contact: z.string().min(3).max(40).optional().catch(undefined),
+  votes: z.record(z.string(), z.enum(RSVP_ANSWERS)).optional().catch(undefined),
+  /** The stamp of the owner's offer of the group that I accepted, until the handover completes. */
+  takeOver: z.string().optional().catch(undefined),
+});
+type Answers = z.infer<typeof answersSchema>;
+/** What my section of an owner-only group last held, so an unchanged section is not sealed and uploaded again by any of my devices. */
+const sealedNoteSchema = z.object({ digest: z.string(), hlc: z.string() });
+/** A device-local note of the member id, with a backed-up key, that is about to replace one whose key is only on this device. */
+const REKEY_PREFIX = 'rekey:';
 /** The schema's limit on the chain of owners. */
 const MAX_OWNERS = 20;
 
@@ -164,6 +172,8 @@ export interface GroupView {
   successor?: { memberId: string; displayName: string; isMe: boolean; accepted: boolean };
   /** The organizer's device no longer holds the key members seal to, so their data cannot be read here. */
   sealKeyLost?: true;
+  /** Organizer of an owner-only group: the key members seal to is backed up under a passphrase, which opens it on another device. */
+  sealKeyBackedUp?: true;
   error?: string | undefined;
   errorCode?: GroupErrorCode;
   /** The error behind `error`, from this session's last sync; absent after a restart. */
@@ -219,6 +229,11 @@ function parseMeeting(input: {
 function votesForOptions(votes: Readonly<Record<string, RsvpAnswer>> | undefined, meeting: Meeting | undefined): Record<string, RsvpAnswer> {
   const ids = new Set(meeting?.options?.map((o) => o.id));
   return Object.fromEntries(Object.entries(votes ?? {}).filter(([id]) => ids.has(id)));
+}
+
+function definedOnly<T extends object>(value: T): Partial<T> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dropping entries leaves a part of T
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
 /** A member's place in the file: plain, or sealed to the organizer in an owner-only group. */
@@ -429,15 +444,8 @@ export class GroupManager {
   private failures = new Map<string, unknown>();
   /** Group plans I chose to keep my own track over, by group. */
   private keptPlans = new Map<string, string>();
-  /** Groups whose owner's offer I accepted on this device, with the offer's stamp, until the handover completes. */
-  private takeovers = new Map<string, string>();
-  private rsvps = new Map<string, RsvpAnswer>();
-  private contacts = new Map<string, string>();
-  private votes = new Map<string, Record<string, RsvpAnswer>>();
   /** Owner-only groups I organize: what each member's section held when last opened, by place in the file. Kept in memory only, so members' data never lands in the device's storage in the clear. */
   private opened = new Map<string, Map<string, { hlc: string; to: string; data: SealedPayload | null }>>();
-  /** What my own section of an owner-only group held when I last sealed it. */
-  private sealedMine = new Map<string, { digest: string; hlc: string }>();
   /** Owner-only groups I organize whose sealing key is not on this device. */
   private keyLost = new Set<string>();
   private listeners = new Set<() => void>();
@@ -457,32 +465,11 @@ export class GroupManager {
   }
 
   async load(): Promise<void> {
+    await this.moveLocalAnswers();
     for (const key of await this.store.keys()) {
       if (key.startsWith(PLAN_KEPT_PREFIX)) {
         const plan = await this.store.get<unknown>(key);
         if (typeof plan === 'string') this.keptPlans.set(key.slice(PLAN_KEPT_PREFIX.length), plan);
-      }
-      if (key.startsWith(RSVP_PREFIX)) {
-        const answer = await this.store.get<unknown>(key);
-        const known = RSVP_ANSWERS.find((x) => x === answer);
-        if (known) this.rsvps.set(key.slice(RSVP_PREFIX.length), known);
-      }
-      if (key.startsWith(CONTACT_PREFIX)) {
-        const contact = z.string().min(3).max(40).safeParse(await this.store.get<unknown>(key));
-        if (contact.success) this.contacts.set(key.slice(CONTACT_PREFIX.length), contact.data);
-      }
-      if (key.startsWith(VOTES_PREFIX)) {
-        const raw = await this.store.get<unknown>(key);
-        const parsed = z.record(z.string(), z.enum(RSVP_ANSWERS)).safeParse(raw);
-        if (parsed.success) this.votes.set(key.slice(VOTES_PREFIX.length), parsed.data);
-      }
-      if (key.startsWith(SEALED_PREFIX)) {
-        const note = z.object({ digest: z.string(), hlc: z.string() }).safeParse(await this.store.get<unknown>(key));
-        if (note.success) this.sealedMine.set(key.slice(SEALED_PREFIX.length), note.data);
-      }
-      if (key.startsWith(TAKEOVER_PREFIX)) {
-        const at = await this.store.get<unknown>(key);
-        if (typeof at === 'string') this.takeovers.set(key.slice(TAKEOVER_PREFIX.length), at);
       }
       if (!key.startsWith(CACHE_PREFIX)) continue;
       const cached = await this.store.get<CachedGroup>(key);
@@ -552,10 +539,10 @@ export class GroupManager {
               memberId: meta.successor.key.slice('member:'.length),
               displayName: heir.displayName,
               isMe: meta.successor.key === memberKey(m.memberId),
-              accepted: heir.takeOver === meta.successor.at || this.takeovers.get(id) === meta.successor.at,
+              accepted: heir.takeOver === meta.successor.at || this.answers(id).takeOver === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, ...(this.keyLost.has(id) ? { sealKeyLost: true as const } : {}), description: meta.description, callLink: meta.callLink, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, ...(this.keyLost.has(id) ? { sealKeyLost: true as const } : {}), ...(m.role === 'owner' && isOwnerOnly(meta) && this.sealer?.hasBackup(meta.sealKey) ? { sealKeyBackedUp: true as const } : {}), description: meta.description, callLink: meta.callLink, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -739,16 +726,37 @@ export class GroupManager {
   private async forgetSealed(groupId: string): Promise<void> {
     await this.sealer?.forget(groupId);
     this.opened.delete(groupId);
-    this.sealedMine.delete(groupId);
     this.keyLost.delete(groupId);
-    await this.store.delete(SEALED_PREFIX + groupId);
+    if (this.repo.manifestValue(`sealed:${groupId}`) != null) await this.repo.setManifestValue(`sealed:${groupId}`, null);
   }
 
-  private async forgetRsvp(groupId: string): Promise<void> {
-    if (this.contacts.delete(groupId)) await this.store.delete(CONTACT_PREFIX + groupId);
-    if (this.votes.delete(groupId)) await this.store.delete(VOTES_PREFIX + groupId);
-    if (!this.rsvps.delete(groupId)) return;
-    await this.store.delete(RSVP_PREFIX + groupId);
+  /** My answers to a group. Another device or a hand-edited export may have written them, so they are checked. */
+  private answers(groupId: string): Answers {
+    const parsed = answersSchema.safeParse(this.repo.manifestValue(`answers:${groupId}`) ?? {});
+    return parsed.success ? parsed.data : {};
+  }
+
+  private async saveAnswers(groupId: string, patch: Answers): Promise<void> {
+    await this.repo.setManifestValue(`answers:${groupId}`, { ...this.answers(groupId), ...patch });
+  }
+
+  private async forgetAnswers(groupId: string): Promise<void> {
+    if (Object.values(this.answers(groupId)).some((v) => v !== undefined)) await this.repo.setManifestValue(`answers:${groupId}`, {});
+  }
+
+  /** Answers an earlier version kept on this device alone move to the synced documents. */
+  private async moveLocalAnswers(): Promise<void> {
+    for (const key of await this.store.keys()) {
+      if (key.startsWith('sealed:')) await this.store.delete(key);
+      for (const [field, prefix] of Object.entries(LOCAL_ANSWER_PREFIXES)) {
+        if (!key.startsWith(prefix)) continue;
+        const groupId = key.slice(prefix.length);
+        const old = answersSchema.safeParse({ [field]: await this.store.get<unknown>(key) });
+        const m = this.repo.memberships()[groupId];
+        if (old.success && m && !m.left) await this.saveAnswers(groupId, { ...old.data, ...definedOnly(this.answers(groupId)) });
+        await this.store.delete(key);
+      }
+    }
   }
 
   private async forgetKeptPlan(groupId: string): Promise<void> {
@@ -905,8 +913,7 @@ export class GroupManager {
     if (!m || m.left) throw new Error('Not a member of this group');
     const meta = this.cache.get(groupId)?.doc.records.meta;
     if (meta?.kind !== 'meta' || !meta.meeting) throw new Error('This group has no meeting to answer');
-    this.rsvps.set(groupId, answer);
-    await this.store.set(RSVP_PREFIX + groupId, answer);
+    await this.saveAnswers(groupId, { rsvp: answer });
     await this.syncGroup(groupId, m);
   }
 
@@ -920,9 +927,8 @@ export class GroupManager {
     if (!meeting?.options) throw new Error('This meeting has no times to vote on');
     if (meeting.chosen !== undefined) throw new Error('A time has been chosen already');
     if (!meeting.options.some((o) => o.id === optionId)) throw new Error('That is not one of the times');
-    const next = { ...votesForOptions(this.votes.get(groupId), meeting), [optionId]: answer };
-    this.votes.set(groupId, next);
-    await this.store.set(VOTES_PREFIX + groupId, next);
+    const next = { ...votesForOptions(this.answers(groupId).votes, meeting), [optionId]: answer };
+    await this.saveAnswers(groupId, { votes: next });
     await this.syncGroup(groupId, m);
   }
 
@@ -996,8 +1002,7 @@ export class GroupManager {
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
     const contact = info.approval ? input.contact?.trim() : undefined;
     if (contact) {
-      this.contacts.set(info.id, contact);
-      await this.store.set(CONTACT_PREFIX + info.id, contact);
+      await this.saveAnswers(info.id, { contact });
     }
     await this.repo.saveMembership(info.id, {
       driveFileId: input.fileId,
@@ -1038,16 +1043,7 @@ export class GroupManager {
     let withdrawn = !(cached && isSection(mine));
     if (cached && isSection(mine)) {
       try {
-        const meta = cached.doc.records.meta;
-        const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true };
-        // Built from nothing rather than from my section, so a field added to sections later is not left behind.
-        const left: GroupMember = { ...gone, ...(mine.kind === 'member' ? { displayName: mine.displayName } : {}), ...(mine.pub ? { pub: mine.pub } : {}), hlc: this.clock.tick() };
-        // A sealed section keeps nothing of mine once I leave: it is sealed again with only the fact that I left.
-        const record = isOwnerOnly(meta)
-          ? await this.sealedSection(groupId, memberKey(m.memberId), m.memberId, meta.sealKey, gone, await this.existingKey(m.memberId))
-          : isSigned(cached.doc)
-            ? await this.signRecord(groupId, memberKey(m.memberId), m.memberId, left)
-            : left;
+        const record = await this.leftSection(groupId, m, cached.doc, mine);
         await this.files.update(m.driveFileId, { ...cached.doc, records: { ...cached.doc.records, [memberKey(m.memberId)]: record } });
         withdrawn = true;
       } catch {
@@ -1058,9 +1054,21 @@ export class GroupManager {
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
     await this.forgetSealed(groupId);
-    await this.forgetRsvp(groupId);
+    await this.forgetAnswers(groupId);
+    await this.store.delete(REKEY_PREFIX + groupId);
     this.emit();
     return { withdrawn };
+  }
+
+  /** My section as it stays in the file once I leave: built from nothing rather than from the old one, so a field added to sections later is not left behind. */
+  private async leftSection(groupId: string, m: Membership, doc: GroupDoc, mine: Section): Promise<Section> {
+    const key = memberKey(m.memberId);
+    const meta = doc.records.meta;
+    const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true };
+    // A sealed section keeps nothing of mine: it is sealed again with only the fact that I left.
+    if (isOwnerOnly(meta)) return this.sealedSection(groupId, key, m.memberId, meta.sealKey, gone, await this.existingKey(m.memberId));
+    const left: GroupMember = { ...gone, ...(mine.kind === 'member' ? { displayName: mine.displayName } : {}), ...(mine.pub ? { pub: mine.pub } : {}), hlc: this.clock.tick() };
+    return isSigned(doc) ? this.signRecord(groupId, key, m.memberId, left) : left;
   }
 
   /** Forget a group locally (used after the owner deletes its file). */
@@ -1070,7 +1078,7 @@ export class GroupManager {
     this.cache.delete(groupId);
     await this.store.delete(CACHE_PREFIX + groupId);
     await this.forgetSealed(groupId);
-    await this.forgetRsvp(groupId);
+    await this.forgetAnswers(groupId);
     this.emit();
   }
 
@@ -1110,8 +1118,8 @@ export class GroupManager {
 
     const displayName = this.repo.setting<string>('displayName', '') || 'Member';
     let mine = this.projection(displayName, m.trackId, id, cachedMeeting(cached?.doc));
-    const key = memberKey(m.memberId);
-    if (cached && !isSchedule(cached.doc) && cached.version === version && (await this.mineUpToDate(id, m, cached.doc, mine)) && (await this.ownsSection(cached.doc, m.memberId))) {
+    let key = memberKey(m.memberId);
+    if (cached && !isSchedule(cached.doc) && cached.version === version && (await this.mineUpToDate(id, m, cached.doc, mine)) && (await this.ownsSection(cached.doc, m.memberId)) && !(await this.keysNeedWork(id, m, cached.doc)) && !this.mustOpen(id, m, cached.doc)) {
       if (cached.error) await this.setCache(id, { doc: cached.doc, version });
       return;
     }
@@ -1140,7 +1148,7 @@ export class GroupManager {
 
     // After a handover the group record carries the new owner's key: follow it, and with it who owns the group.
     let meta = doc.records.meta;
-    if (signed && meta?.kind === 'meta' && meta.pub !== undefined && meta.pub !== m.ownerKey) m = await this.repin(id, m, meta.pub);
+    if (signed && meta?.kind === 'meta' && meta.pub !== undefined && (meta.pub !== m.ownerKey || this.ownsUnderAnotherId(m, meta.pub))) m = await this.repin(id, m, meta.pub);
     if (signed && meta?.kind === 'meta') {
       const step = await this.handoverStep(id, m, doc, meta);
       // An owner's app approves everyone already in a limited group made before approvals.
@@ -1158,6 +1166,13 @@ export class GroupManager {
         if (next.pub !== undefined && next.pub !== m.ownerKey) m = await this.repin(id, m, next.pub);
       }
     }
+
+    const rekeyed = signed && meta?.kind === 'meta' ? await this.rekey(id, m, doc, meta) : null;
+    if (rekeyed) {
+      ({ m, doc, meta } = rekeyed);
+      mustPush = true;
+    }
+    key = memberKey(m.memberId);
 
     // My section is derived from my private progress; whatever the file says, republish the truth.
     // Projected again: the handover step may have settled my acceptance.
@@ -1180,6 +1195,66 @@ export class GroupManager {
     let newVersion = version;
     if (mustPush) newVersion = (await this.files.update(m.driveFileId, { ...doc, records: { ...doc.records, ...keepInFile } })).version;
     await this.setCache(id, { doc, version: newVersion });
+    // Only now: had the upload failed, the file would still name the old key. If this save is lost, `ownsUnderAnotherId` puts it right.
+    if (rekeyed) {
+      const { hlc: _hlc, ...fields } = m;
+      await this.repo.saveMembership(id, fields);
+      await this.store.delete(REKEY_PREFIX + id);
+    }
+  }
+
+  /** I hold the group's owner key in my backup, but this membership does not say so: another device of mine replaced the key. */
+  private ownsUnderAnotherId(m: Membership, ownerPub: string): boolean {
+    const keyId = this.signer.keyIdOf(ownerPub);
+    return keyId !== undefined && (keyId !== m.memberId || m.role !== 'owner');
+  }
+
+  /** The organizer's device opens members' sections when it reads the file, and keeps them in memory only: after a restart it has none to show until then. */
+  private mustOpen(id: string, m: Membership, doc: GroupDoc): boolean {
+    return m.role === 'owner' && isOwnerOnly(doc.records.meta) && !this.opened.has(id);
+  }
+
+  private async keysNeedWork(groupId: string, m: Membership, doc: GroupDoc): Promise<boolean> {
+    const meta = doc.records.meta;
+    if (meta?.kind !== 'meta' || meta.pub === undefined) return false;
+    return this.ownsUnderAnotherId(m, meta.pub) || (await this.replacementId(groupId, m, meta)) !== undefined;
+  }
+
+  /**
+   * An owner's key made before keys were backed up cannot leave the device that holds it. Its replacement
+   * is made first and used only once it is in Drive, so no device can lose the group in between.
+   */
+  private async replacementId(groupId: string, m: Membership, meta: GroupMeta): Promise<string | undefined> {
+    if (m.role !== 'owner' || meta.successor || owners(meta).length >= MAX_OWNERS) return undefined;
+    if (this.signer.backupState(m.memberId) !== 'none' || meta.pub !== (await this.signer.existingPublicKey(m.memberId))) return undefined;
+    const noted = await this.store.get<unknown>(REKEY_PREFIX + groupId);
+    const next = typeof noted === 'string' ? noted : `m_${crypto.randomUUID()}`;
+    if (next !== noted) {
+      await this.signer.publicKey(next);
+      await this.store.set(REKEY_PREFIX + groupId, next);
+    }
+    return this.signer.backupState(next) === 'saved' ? next : undefined;
+  }
+
+  /** Hand the group over from my device-only key to my backed-up one, by the same signed chain as a handover to another member. */
+  private async rekey(groupId: string, m: Membership, doc: GroupDoc, meta: GroupMeta): Promise<{ m: Membership; doc: GroupDoc; meta: GroupMeta } | null> {
+    const next = await this.replacementId(groupId, m, meta);
+    if (next === undefined) return null;
+    const pub = await this.signer.publicKey(next);
+    const chain = owners(meta);
+    const link = await this.signer.sign(m.memberId, chainMessage(groupId, chain.length, pub));
+    const { [memberKey(m.memberId)]: _old, ...admitted } = meta.admitted ?? {};
+    const { sig: _sig, ...unsigned } = meta;
+    const signedMeta = await this.signRecord<GroupMeta>(groupId, 'meta', next, {
+      ...unsigned,
+      ...(meta.admitted ? { admitted: { ...admitted, [memberKey(next)]: pub } } : {}),
+      pub,
+      chain: [...chain, { pub, sig: link }],
+      hlc: this.clock.tick(),
+    });
+    const old = doc.records[memberKey(m.memberId)];
+    const records = { ...doc.records, meta: signedMeta, ...(isSection(old) ? { [memberKey(m.memberId)]: await this.leftSection(groupId, m, doc, old) } : {}) };
+    return { m: { ...m, memberId: next, ownerKey: pub }, doc: parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, GROUP_SCHEMA_VERSION), records }), meta: signedMeta };
   }
 
   /** Whether my section in `doc` is one this device can keep up to date: it is unsigned, or it carries this device's key. */
@@ -1254,11 +1329,12 @@ export class GroupManager {
 
   /** Follow the group to the owner key `pub`; this device owns the group when `pub` is its own key. */
   private async repin(groupId: string, m: Membership, pub: string): Promise<Membership> {
-    const role = pub === (await this.signer.existingPublicKey(m.memberId)) ? 'owner' : 'member';
+    const memberId = this.signer.keyIdOf(pub) ?? m.memberId;
+    const role = pub === (await this.signer.existingPublicKey(memberId)) ? 'owner' : 'member';
     // No longer the organizer: the key members sealed to goes, so what was sealed to it cannot be read from here, including in Drive's old revisions.
     if (m.role === 'owner' && role === 'member') await this.sealer?.forget(groupId);
     const { hlc: _hlc, ...fields } = m;
-    await this.repo.saveMembership(groupId, { ...fields, ownerKey: pub, role });
+    await this.repo.saveMembership(groupId, { ...fields, memberId, ownerKey: pub, role });
     return this.repo.memberships()[groupId] ?? m;
   }
 
@@ -1336,14 +1412,38 @@ export class GroupManager {
     const { meta } = await this.freshSigned(groupId, m);
     const offer = meta.successor;
     if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== (await this.signer.existingPublicKey(m.memberId))) throw new Error('This group was not offered to you');
-    this.takeovers.set(groupId, offer.at);
-    await this.store.set(TAKEOVER_PREFIX + groupId, offer.at);
+    await this.saveAnswers(groupId, { takeOver: offer.at });
     await this.syncGroup(groupId, m);
   }
 
+  /**
+   * Organizer of an owner-only group: replace the key members seal to by one that is backed up under
+   * `passphrase`. A key made without a passphrase cannot leave its device, so members seal again to the
+   * new one on their next sync; until then what they sealed before shows as unreadable.
+   */
+  async backUpSealingKey(groupId: string, passphrase: string): Promise<void> {
+    const { m, doc, meta } = await this.owned(groupId);
+    if (!isOwnerOnly(meta)) throw new Error('Only a group whose data is sealed to the organizer has a sealing key');
+    const sealer = this.requireSealer();
+    const sealKey = await sealer.prepareBackedUp(groupId, passphrase);
+    await this.writeMeta(groupId, m, doc, { ...meta, sealKey });
+    await sealer.adoptPrepared(groupId, sealKey);
+    await this.syncGroup(groupId, m);
+  }
+
+  /** Organizer on another device: bring the backed-up sealing key here. @throws WrongPassphraseError */
+  async unlockSealingKey(groupId: string, passphrase: string): Promise<void> {
+    const m = this.owner(groupId, 'members\' data');
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    if (!isOwnerOnly(meta)) throw new Error('Only a group whose data is sealed to the organizer has a sealing key');
+    await this.requireSealer().unlock(groupId, meta.sealKey, passphrase);
+    this.opened.delete(groupId);
+    await this.syncGroup(groupId, m);
+    this.emit();
+  }
+
   private async forgetTakeover(groupId: string): Promise<void> {
-    if (!this.takeovers.delete(groupId)) return;
-    await this.store.delete(TAKEOVER_PREFIX + groupId);
+    if (this.answers(groupId).takeOver !== undefined) await this.saveAnswers(groupId, { takeOver: undefined });
   }
 
   /**
@@ -1353,7 +1453,7 @@ export class GroupManager {
   private async handoverStep(groupId: string, m: Membership, doc: GroupDoc, meta: GroupMeta): Promise<GroupMeta | null> {
     const offer = meta.successor;
     const mine = await this.signer.existingPublicKey(m.memberId);
-    if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== mine || this.takeovers.get(groupId) !== offer.at) await this.forgetTakeover(groupId);
+    if (!offer || offer.key !== memberKey(m.memberId) || offer.pub !== mine || this.answers(groupId).takeOver !== offer.at) await this.forgetTakeover(groupId);
     if (!offer || meta.pub === undefined) return null;
     const chain = owners(meta);
     const index = chain.length;
@@ -1430,7 +1530,8 @@ export class GroupManager {
     const recent: Record<string, true> = {};
     const today = this.today();
     // Votes for times that are no longer options are dead weight in a shared file.
-    const votes = votesForOptions(this.votes.get(groupId), meeting);
+    const { rsvp, contact, votes: given, takeOver } = this.answers(groupId);
+    const votes = votesForOptions(given, meeting);
     for (let i = GROUP_WINDOW_DAYS - 1; i >= 0; i--) {
       const date = addDays(today, -i);
       if (trackId && this.repo.isDone(trackId, date)) recent[date] = true;
@@ -1440,10 +1541,10 @@ export class GroupManager {
       displayName: displayName.trim().slice(0, 60) || 'Member',
       recent,
       left: false,
-      ...(this.contacts.has(groupId) ? { contact: this.contacts.get(groupId) } : {}),
-      ...(this.rsvps.has(groupId) ? { rsvp: this.rsvps.get(groupId) } : {}),
+      ...(contact ? { contact } : {}),
+      ...(rsvp ? { rsvp } : {}),
       ...(Object.keys(votes).length ? { votes } : {}),
-      ...(this.takeovers.has(groupId) ? { takeOver: this.takeovers.get(groupId) } : {}),
+      ...(takeOver ? { takeOver } : {}),
     };
   }
 
@@ -1476,8 +1577,7 @@ export class GroupManager {
       hlc: this.clock.tick(),
     });
     const note = { digest: await digestOf([payload, plain.left, plain.takeOver ?? null]), hlc: section.hlc };
-    this.sealedMine.set(groupId, note);
-    await this.store.set(SEALED_PREFIX + groupId, note);
+    await this.repo.setManifestValue(`sealed:${groupId}`, note);
     return section;
   }
 
@@ -1486,9 +1586,8 @@ export class GroupManager {
     const meta = doc.records.meta;
     const existing = doc.records[memberKey(m.memberId)];
     if (!isOwnerOnly(meta)) return sameContent(existing, mine);
-    // The organizer's device opens members' sections on every sync that reads the file, so it has none to show until then.
-    if (m.role === 'owner' && !this.opened.has(id)) return false;
-    const note = this.sealedMine.get(id);
+    const saved = sealedNoteSchema.safeParse(this.repo.manifestValue(`sealed:${id}`));
+    const note = saved.success ? saved.data : undefined;
     const digest = await digestOf([canonicalJson(sealedPayloadOf(mine)), mine.left, mine.takeOver ?? null]);
     return (
       existing?.kind === 'sealedMember' &&
@@ -1505,8 +1604,12 @@ export class GroupManager {
     if (!isOwnerOnly(meta) || m.role !== 'owner' || !this.sealer) {
       this.opened.delete(id);
       this.keyLost.delete(id);
+      // Handed over from another device of mine: the key goes from this one too.
+      if (m.role !== 'owner' && (await this.sealer?.existingPublicKey(id)) !== undefined) await this.sealer?.forget(id);
       return;
     }
+    // The file already names the new key, but the app closed before this device switched to it.
+    if ((await this.sealer.existingPublicKey(id)) !== meta.sealKey) await this.sealer.adoptPrepared(id, meta.sealKey);
     // Without the private half of the key members seal to, nothing will ever open: say so rather than suggest waiting.
     if ((await this.sealer.existingPublicKey(id)) === meta.sealKey) this.keyLost.delete(id);
     else this.keyLost.add(id);
