@@ -57,6 +57,8 @@ flowchart LR
 | `apps/web/src/views/` | Tracks, Calendar, Groups and Settings screens | Read from `Repository`, write through its methods |
 | `apps/web/android` | Capacitor shell around the same web build | Native notifications and native Google sign-in |
 
+Android App Links send every link to the website to the installed app (`platform/appLinks.ts` puts its hash on the page). That includes invitations (`#join=`), and joining through Google's Picker inside the app has not been tried.
+
 ## Data flow
 
 The UI only reads and writes the local replica; syncing is a background reconciliation.
