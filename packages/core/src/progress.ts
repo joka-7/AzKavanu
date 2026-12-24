@@ -19,7 +19,7 @@ export interface TrackProgress {
 const STREAK_LOOKBACK_DAYS = 400;
 
 /** The first day the track can have been missed: its start date, or else the first day marked done. */
-function trackingSince(schedule: Schedule, doneDates: readonly ISODate[], today: ISODate): ISODate {
+export function trackingSince(schedule: Schedule, doneDates: readonly ISODate[], today: ISODate): ISODate {
   const firstDone = doneDates.reduce<ISODate | undefined>((first, date) => (first === undefined || date < first ? date : first), undefined);
   const start = schedule.kind === 'fixedCycle' ? undefined : schedule.startDate;
   return [firstDone, start].filter((d): d is ISODate => d !== undefined).sort()[0] ?? today;

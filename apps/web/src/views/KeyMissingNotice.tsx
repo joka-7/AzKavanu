@@ -27,7 +27,7 @@ export function KeyMissingNotice({ group, groups }: { group: GroupView; groups: 
 
   return (
     <div className="error" role="alert">
-      <p>{t.groupKeyMissing}</p>
+      <p>{group.role === 'owner' ? t.groupKeyMissingOwner : t.groupKeyMissing}</p>
       {group.role !== 'owner' && (
         <button className="btn" onClick={() => void rejoin()}>
           {t.groupKeyRejoin}

@@ -1,5 +1,8 @@
 import { parseDoneHash, parseMeetingLink, type ISODate, type MeetingDraft } from '@kavanu/core';
-import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { AppUpdateNotice } from './AppUpdateNotice';
+import { backClosedLayer, pushScreen } from './backLayers';
+import { BackupNotice } from './BackupNotice';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { useConfirm } from './confirm';
 import { InstallBanner } from './InstallBanner';
@@ -21,27 +24,9 @@ const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ de
 const TEXT_SIZES: Record<string, string> = { small: '90%', normal: '100%', large: '125%', larger: '150%' };
 
 const TOUR_SEEN_KEY = 'azk.tourSeen';
-const MODE_KEY = 'azk.mode';
 
-type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'settings';
-const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'settings'];
-
-type Mode = 'learn' | 'meet';
-const MODES: readonly Mode[] = ['learn', 'meet'];
-/**
- * The tabs each mode shows. Groups are in both: a study group is a study, and a meeting is a group.
- * Settings is in neither, so it opens in whichever mode the visitor is in.
- */
-const MODE_TABS: Record<Mode, readonly Tab[]> = { learn: ['calendar', 'tracks', 'progress', 'groups'], meet: ['groups'] };
-
-function modeOfTab(tab: Tab): Mode | null {
-  return MODES.find((mode) => MODE_TABS[mode].includes(tab)) ?? null;
-}
-
-function savedMode(): Mode {
-  const saved = prefs.get(MODE_KEY);
-  return MODES.find((mode) => mode === saved) ?? 'learn';
-}
+type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'meetings' | 'settings';
+const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'meetings', 'settings'];
 
 /** The tab a history entry was made for; an entry made by anything else is the calendar. */
 function tabFromState(state: unknown): Tab {
@@ -53,40 +38,35 @@ export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
   const [meetingDraft, setMeetingDraft] = useState<MeetingDraft | null>(null);
-  const [mode, setMode] = useState<Mode>(savedMode);
-  const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : MODE_TABS[mode][0] ?? 'calendar'));
+  /** An invitation does not say what it is for: one to a meeting moves the person from Groups to Meetings once they joined. */
+  const [joinedMeeting, setJoinedMeeting] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : 'calendar'));
   const firstTab = useRef(tab);
   // A day picked on the Progress tab; the day page starts there once, and the next visit to it starts on today again.
   const [openDay, setOpenDay] = useState<ISODate | undefined>(undefined);
 
-  const showTab = useCallback((next: Tab) => {
-    // A tab both modes show leaves the mode as it is.
-    setMode((current) => (MODE_TABS[current].includes(next) ? current : (modeOfTab(next) ?? current)));
-    setTab(next);
-  }, []);
-  useEffect(() => prefs.set(MODE_KEY, mode), [mode]);
-  // Set the mode itself: the first tab of Meet is also a Study tab, which alone would not change it.
-  const switchMode = (next: Mode) => {
-    setMode(next);
-    goTab(MODE_TABS[next][0] ?? 'calendar');
-  };
-
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
   // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
   const goTab = (next: Tab) => {
-    // A meeting link waits only while the person stays on Groups; leaving drops it, so it cannot come back stale.
-    if (next !== 'groups') setMeetingDraft(null);
+    // A meeting link waits only while the person stays on Meetings; leaving drops it, so it cannot come back stale.
+    if (next !== 'meetings') {
+      setMeetingDraft(null);
+      setJoinedMeeting(null);
+    }
     if (next !== 'calendar') setOpenDay(undefined);
     if (next === tab) return;
-    history.pushState({ kavanuTab: next }, '');
-    showTab(next);
+    pushScreen({ kavanuTab: next });
+    setTab(next);
   };
+  // Before the effects of anything open on top (the tour), which add an entry of their own above this one.
+  useLayoutEffect(() => history.replaceState({ kavanuTab: firstTab.current }, ''), []);
   useEffect(() => {
-    history.replaceState({ kavanuTab: firstTab.current }, '');
-    const onPopState = (event: PopStateEvent) => showTab(tabFromState(event.state));
+    const onPopState = (event: PopStateEvent) => {
+      if (!backClosedLayer(event.state)) setTab(tabFromState(event.state));
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [showTab]);
+  }, []);
   const status = useSyncStatus();
   const { sync, persistent } = useServices();
   const repo = useRepo();
@@ -114,13 +94,13 @@ export function App() {
     if (draft) {
       // Cleared at once, so a reload does not open the form again; the draft waits in state until it is used or cancelled.
       history.replaceState(history.state, '', location.pathname + location.search);
+      goTab('meetings');
       setMeetingDraft(draft);
-      switchMode('meet');
       return;
     }
     const back = parseDoneHash(location.hash);
     if (!back) return;
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState({ kavanuTab: tab }, '', location.pathname + location.search);
     const track = repo.track(back.trackId);
     if (!track) return setDoneNote(t.doneFromAppUnknown);
     // A link can be opened by anyone who sends it, so nothing changes until the person agrees.
@@ -177,14 +157,13 @@ export function App() {
     }
   })();
 
-  const allTabs: { id: Tab; label: string; icon: string }[] = [
+  const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'calendar', label: t.navCalendar, icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4' },
     { id: 'tracks', label: t.navTracks, icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
     { id: 'progress', label: t.navProgress, icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { id: 'groups', label: t.navGroups, icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5' },
+    { id: 'meetings', label: t.meetings, icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
   ];
-  const tabs = allTabs.filter((x) => MODE_TABS[mode].includes(x.id));
-  const modeLabels: Record<Mode, string> = { learn: t.modeLearn, meet: t.modeMeet };
 
   return (
     <div className="shell">
@@ -194,14 +173,6 @@ export function App() {
       <header className="topbar">
         <img className="app-icon" src="./icon-192.png" alt="" width="32" height="32" />
         <h1 className="brand">{t.appName}</h1>
-        <div className="modes" role="group" aria-label={t.modeSwitch}>
-          {MODES.map((m) => (
-            <button key={m} className="mode" aria-pressed={mode === m} onClick={() => switchMode(m)}>
-              {modeLabels[m]}
-            </button>
-          ))}
-        </div>
-        {tabs.length > 1 && (
         <nav className="tabs" aria-label={t.appName}>
           {tabs.map((x) => (
             <button
@@ -217,7 +188,6 @@ export function App() {
             </button>
           ))}
         </nav>
-        )}
         <button className={`badge badge-${badge.tone}`} aria-label={`${badge.text}, ${t.navSettings}`} title={t.navSettings} onClick={() => goTab('settings')}>
           {badge.text}
         </button>
@@ -233,7 +203,9 @@ export function App() {
           </svg>
         </button>
       </header>
-      <InstallBanner />
+      <AppUpdateNotice />
+      {tab === 'calendar' && <InstallBanner />}
+      {tab === 'calendar' && <BackupNotice />}
       {!persistent && (
         <p className="done-note reconnect-note" role="alert">
           {t.storageMemoryOnly}
@@ -268,16 +240,26 @@ export function App() {
         )}
         {tab === 'groups' && (
           <GroupsView
+            kind="study"
             join={join}
             onJoinHandled={() => {
               setJoin(null);
-              history.replaceState(null, '', location.pathname + location.search);
+              history.replaceState({ kavanuTab: tab }, '', location.pathname + location.search);
             }}
+            onMeetingJoined={(id) => {
+              goTab('meetings');
+              setJoinedMeeting(id);
+            }}
+            onOpenSettings={() => goTab('settings')}
+          />
+        )}
+        {tab === 'meetings' && (
+          <GroupsView
+            kind="meetings"
+            joinedMeeting={joinedMeeting}
             meetingDraft={meetingDraft}
             onMeetingDraftHandled={() => setMeetingDraft(null)}
             onOpenSettings={() => goTab('settings')}
-            mode={mode}
-            onSwitchMode={switchMode}
           />
         )}
         {tab === 'settings' && <SettingsView onOpenTour={() => setTourOpen(true)} />}

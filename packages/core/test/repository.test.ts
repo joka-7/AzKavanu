@@ -330,3 +330,52 @@ describe('time stamps in a document', () => {
     else expect(() => parseDoc('settings', doc(hlc))).toThrow();
   });
 });
+
+describe('Repository.markLearned', () => {
+  const days = ['2025-12-31', '2026-01-01', '2026-01-02'];
+
+  it('marks days across years, returns only the ones it changed, and undoes exactly those', async () => {
+    const r = await repo('a');
+    const { id } = await r.saveTrack(daf);
+    await r.setDone(id, '2026-01-01', true);
+    await r.setDayNote(id, '2026-01-02', 'Hard one');
+
+    const marked = await r.markLearned(id, days);
+    expect(marked).toEqual(['2025-12-31', '2026-01-02']);
+    expect(r.doneDates(id)).toEqual(days);
+    expect(r.progress(id, '2026-01-02')).toMatchObject({ note: 'Hard one' });
+    expect(r.progress(id, '2026-01-02')?.doneAt).toBeUndefined();
+    expect(['progress-2025', 'progress-2026'].every((name) => r.isDirty(name))).toBe(true);
+
+    await r.markLearned(id, marked, false);
+    expect(r.doneDates(id)).toEqual(['2026-01-01']);
+  });
+});
+
+describe('Repository.setDayNote', () => {
+  it('keeps the day as it was, and removes the note when it is emptied', async () => {
+    const r = await repo('a');
+    const { id } = await r.saveTrack(daf);
+    await r.setDone(id, '2026-01-01', true);
+
+    await r.setDayNote(id, '2026-01-01', '  Ask about Rashi ');
+    expect(r.progress(id, '2026-01-01')).toMatchObject({ done: true, note: 'Ask about Rashi' });
+
+    await r.setDayNote(id, '2026-01-01', ' ');
+    expect(r.progress(id, '2026-01-01')).toMatchObject({ done: true });
+    expect(r.progress(id, '2026-01-01')).not.toHaveProperty('note');
+  });
+});
+
+describe('Repository.setArchived', () => {
+  it('takes a track off the days and back, keeping what it holds', async () => {
+    const r = await repo('a');
+    const { id } = await r.saveTrack(daf);
+
+    await r.setArchived(id, true);
+    expect(r.sessions('2026-01-01')).toEqual([]);
+
+    await r.setArchived(id, false);
+    expect(r.sessions('2026-01-01')).toHaveLength(1);
+  });
+});

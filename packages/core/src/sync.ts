@@ -41,6 +41,13 @@ export class SyncEngine {
     return this.inFlight;
   }
 
+  /** Deletes everything the app keeps in the hidden Drive folder. This device's copy stays, and is uploaded again if the person reconnects. */
+  async deleteRemote(): Promise<void> {
+    await this.inFlight?.catch(() => undefined);
+    for (const file of await this.drive.list()) await this.drive.remove(file.id);
+    await this.store.delete(STATE_KEY);
+  }
+
   private async run(): Promise<SyncReport> {
     const report: SyncReport = { pulled: [], pushed: [], errors: [] };
     // Another instance of the app on this device may have saved since this one last looked.

@@ -67,7 +67,7 @@ describe('KeyMissingNotice', () => {
     const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
     await show(dana, id);
 
-    expect(screen.getByRole('alert').textContent).toContain('another device or browser');
+    expect(screen.getByRole('alert').textContent).toContain('Open Az Kavanu there once');
     expect(screen.queryByRole('button', { name: 'Leave and join again here' })).toBeNull();
   });
 });

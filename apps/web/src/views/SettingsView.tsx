@@ -1,19 +1,21 @@
 import { APP_BASE, defaultsForLanguage, HUB_URL } from '@kavanu/core';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo, useServices, useSyncStatus } from '../context';
-import { saveFile } from '../download';
+import { saveBackupFile } from '../backupFile';
 import { describeError } from '../errors';
 import { useConfirm } from '../confirm';
 import { setDeviceLocale } from '../deviceLanguage';
 import { readJsonFile } from '../readJsonFile';
 import { intlFor, type Locale } from '../i18n';
+import { ANDROID_APP_URL, isAndroidBrowser } from '../platform/androidApp';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
+import { Icon } from './Icon';
 import { PathImport } from './PathImport';
 
 interface AppLink {
-  readonly label: 'linkGithub' | 'linkWebsite' | 'linkCode' | 'privacy' | 'linkEmail' | 'linkFeedback';
+  readonly label: 'linkGithub' | 'linkWebsite' | 'linkCode' | 'privacy' | 'linkFeedback';
   readonly href: (locale: Locale) => string;
   readonly external: boolean;
   readonly icon: string;
@@ -34,8 +36,7 @@ const APP_LINKS: readonly AppLink[] = [
   { label: 'linkWebsite', href: () => 'https://jk-dev-7.vercel.app', external: true, icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' },
   { label: 'linkCode', href: () => 'https://github.com/joka-7/AzKavanu', external: true, icon: 'M16 18l6-6-6-6M8 6l-6 6 6 6' },
   { label: 'privacy', href: (l) => (l === 'he' ? './privacy.html#he' : './privacy.html'), external: false, icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
-  { label: 'linkEmail', href: () => 'mailto:joka.dev.7@gmail.com', external: false, icon: 'M3 5h18v14H3zM3 6l9 7 9-7' },
-  { label: 'linkFeedback', href: () => 'https://github.com/joka-7/AzKavanu/issues/new', external: true, icon: 'M3 4h18v13H8l-5 4z' },
+  { label: 'linkFeedback', href: () => 'mailto:joka.dev.7@gmail.com?subject=Az%20Kavanu', external: false, icon: 'M3 4h18v13H8l-5 4z' },
 ];
 
 
@@ -76,10 +77,6 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
   })();
   const docErrors = status.state === 'synced' ? status.report.errors : [];
 
-  const exportData = () => {
-    saveFile(JSON.stringify(repo.exportAll(), null, 2), `kavanu-export-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-  };
-
   const importInput = useRef<HTMLInputElement>(null);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
   const importData = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -92,6 +89,18 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
     } catch (err) {
       console.warn('Import failed', err);
       setImportNote({ ok: false, text: t.importFailed });
+    }
+  };
+
+  const [driveDelete, setDriveDelete] = useState<{ ok: boolean; text: string } | null>(null);
+  const deleteDriveData = async () => {
+    if (!(await confirm(t.confirmDeleteDrive, { confirmLabel: t.deleteDrive }))) return;
+    setDriveDelete(null);
+    try {
+      await sync.deleteDriveData();
+      setDriveDelete({ ok: true, text: t.driveDeleted });
+    } catch (err) {
+      setDriveDelete({ ok: false, text: describeError(err, t) });
     }
   };
 
@@ -121,7 +130,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
         )}
         {docErrors.length > 0 && (
           <p className="error" role="alert">
-            {docErrors.some((e) => e.needsClientUpdate) ? t.driveNeedsUpdate : t.driveDocErrors(docErrors.length)}
+            {docErrors.some((e) => e.needsClientUpdate) ? (isNative ? t.driveNeedsUpdateNative : t.driveNeedsUpdate) : t.driveDocErrors(docErrors.length)}
           </p>
         )}
         {status.state === 'needsReconnect' && status.reason === POPUP_BLOCKED && <p className="error" role="alert">{t.popupBlocked}</p>}
@@ -151,6 +160,11 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
             </button>
           )}
         </div>
+        {driveDelete && (
+          <p className={driveDelete.ok ? undefined : 'error'} role="status">
+            {driveDelete.text}
+          </p>
+        )}
         {status.state !== 'unconfigured' && <p className="muted small">{t.drivePrivacy}</p>}
       </section>
 
@@ -170,6 +184,14 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
             {t.notifEnable}
           </button>
         )}
+        <label className="choice-row">
+          <input type="checkbox" checked={repo.setting('quietOnRestDays', false)} onChange={(e) => void repo.setSetting('quietOnRestDays', e.target.checked)} />
+          <span>
+            {t.quietRestDays}
+            <br />
+            <span className="muted small">{t.quietRestDaysHint}</span>
+          </span>
+        </label>
       </section>
 
       <section className="card">
@@ -229,7 +251,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
       <section className="card">
         <h2 className="section-label">{t.data}</h2>
         <div className="row-list">
-          <button className="row-btn" onClick={exportData}>
+          <button className="row-btn" onClick={() => saveBackupFile(repo)}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
             </svg>
@@ -243,6 +265,12 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
           </button>
           <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e)} />
           <PathImport />
+          {sync.connected && (
+            <button className="row-btn danger" disabled={status.state === 'syncing'} onClick={() => void deleteDriveData()}>
+              <Icon name="trash" />
+              {t.deleteDrive}
+            </button>
+          )}
           <button className="row-btn danger" onClick={() => void deleteLocal()}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
@@ -269,46 +297,25 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
                 {t.installApp}
               </button>
             )}
+            {isAndroidBrowser() && (
+              <a className="btn" href={ANDROID_APP_URL}>
+                {t.androidApp}
+              </a>
+            )}
           </div>
+          {isAndroidBrowser() && <p className="muted small">{t.androidAppHint}</p>}
         </section>
       )}
-
-      <section className="card">
-        <h2 className="section-label">{t.tourTitle}</h2>
-        <div className="actions">
-          <button className="btn" onClick={onOpenTour}>
-            {t.tourOpen}
-          </button>
-        </div>
-      </section>
 
       <section className="card">
         <h2 className="section-label">{t.aboutTitle}</h2>
         <p>{t.aboutText}</p>
         <p className="muted">{t.sourcesNote}</p>
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.otherApps}</h2>
-        <ul className="app-list">
-          {OTHER_APPS.map((app) => (
-            <li key={app.name}>
-              <a href={APP_BASE[app.base]} target="_blank" rel="noopener noreferrer">
-                <span className="app-name">{t[app.name]}</span>
-                <span className="app-desc">{t[app.desc]}</span>
-              </a>
-            </li>
-          ))}
-          <li>
-            <a href={HUB_URL} target="_blank" rel="noopener noreferrer">
-              <span className="app-name">{t.appHub}</span>
-              <span className="app-desc">{t.appHubDesc}</span>
-            </a>
-          </li>
-        </ul>
-      </section>
-
-      <section className="card">
+        <div className="actions">
+          <button className="btn" onClick={onOpenTour}>
+            {t.tourOpen}
+          </button>
+        </div>
         <p className="settings-credit">{t.builtBy}</p>
         <nav className="settings-links" aria-label={t.builtBy}>
           {APP_LINKS.map((l) => (
@@ -324,6 +331,25 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
             </a>
           ))}
         </nav>
+        <details className="about">
+          <summary>{t.otherApps}</summary>
+          <ul className="app-list">
+            {OTHER_APPS.map((app) => (
+              <li key={app.name}>
+                <a href={APP_BASE[app.base]} target="_blank" rel="noopener noreferrer">
+                  <span className="app-name">{t[app.name]}</span>
+                  <span className="app-desc">{t[app.desc]}</span>
+                </a>
+              </li>
+            ))}
+            <li>
+              <a href={HUB_URL} target="_blank" rel="noopener noreferrer">
+                <span className="app-name">{t.appHub}</span>
+                <span className="app-desc">{t.appHubDesc}</span>
+              </a>
+            </li>
+          </ul>
+        </details>
       </section>
     </div>
   );

@@ -1,3 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 async function dismissInstallBanner(page: Page) {
@@ -85,7 +89,11 @@ test('the progress page of a track does not scroll sideways, in either calendar'
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
 
+  // The calendar is chosen in the settings, not on this screen.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Hebrew', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('button', { name: /Psalms/ }).click();
   await expect(page.getByText(/\d{4}$/).first()).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
@@ -109,4 +117,74 @@ test('the tour opens on a first visit, not again after it is closed, and from th
   await page.getByRole('button', { name: 'Tour of the app' }).click();
   await expect(tour.getByText('1 of 5')).toBeVisible();
   await page.close();
+});
+
+test('Back closes what is open before it leaves the tab, and asks before dropping a filled form', async ({ page }) => {
+  await addTrack(page, 'Psalms');
+  await page.getByRole('button', { name: /Reminder or calendar/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Tracks' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit: Psalms' }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('Tehillim');
+  await page.goBack();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Tehillim');
+  await page.goBack();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByRole('button', { name: 'Edit: Psalms' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Calendar', exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+test.describe('with the service worker on', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
+
+  /** Serves the build, and can publish a new version of it: Playwright cannot intercept the browser's own check of `sw.js`. */
+  async function serveBuild() {
+    const dist = join(test.info().config.rootDir, '../apps/web/dist');
+    let version = '';
+    const server = createServer((req, res) => {
+      const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+      readFile(join(dist, path === '/' ? 'index.html' : path)).then(
+        (body) => {
+          res.writeHead(200, { 'content-type': TYPES[extname(path === '/' ? 'index.html' : path)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+          res.end(path === '/sw.js' ? `${body.toString()}\n${version}` : body);
+        },
+        () => res.writeHead(404).end(),
+      );
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    return { url: `http://localhost:${(server.address() as AddressInfo).port}/`, publish: () => (version = '// newer'), close: () => server.close() };
+  }
+
+  test('the app opens offline, and moves to a new version once one is published', async ({ page, context }) => {
+    const build = await serveBuild();
+    try {
+      await page.goto(build.url);
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+
+      await context.setOffline(true);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Tracks', exact: true })).toBeAttached();
+      await context.setOffline(false);
+
+      // The app starts listening for its return to view once the worker is registered.
+      await page.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === 'activated');
+      build.publish();
+      const reloaded = page.waitForEvent('load');
+      await expect(async () => {
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await Promise.race([reloaded, page.waitForTimeout(1000).then(() => Promise.reject(new Error('not reloaded yet')))]);
+      }).toPass({ timeout: 20_000 });
+      await expect(page.getByRole('button', { name: 'Tracks', exact: true })).toBeAttached();
+    } finally {
+      build.close();
+    }
+  });
 });

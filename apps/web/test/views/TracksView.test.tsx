@@ -21,6 +21,25 @@ describe('TracksView', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    { name: 'asks to allow notifications when the track has a reminder', timed: true, asked: 1 },
+    { name: 'does not ask when it has none', timed: false, asked: 0 },
+  ])('$name', async ({ timed, asked }) => {
+    let calls = 0;
+    const base = await testServices();
+    const notifier = { ...base.notifier, requestPermission: async () => (calls++, 'denied' as const) };
+    renderWith({ ...base, notifier }, <TracksView />);
+    fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+    fireEvent.click(screen.getByRole('button', { name: /Something else/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Guitar' } });
+    if (timed) fireEvent.change(screen.getByRole('combobox', { name: 'Time of day' }), { target: { value: 'fixed' } });
+
+    await submit();
+
+    expect(base.repo.tracks()).toHaveLength(1);
+    expect(calls).toBe(asked);
+  });
+
   describe('searching for what to study', () => {
     async function search(text: string) {
       const services = await testServices();
@@ -291,6 +310,23 @@ describe('TracksView', () => {
 
     expect(repo.tracks().map((t) => t.title)).toEqual(['Psalms']);
     expect(screen.queryByText('Deleted "Psalms".')).toBeNull();
+  });
+
+  it('puts a track away and brings it back with its days', async () => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Psalms' } });
+    await submit();
+    const id = repo.tracks()[0]!.id;
+    await act(() => repo.setDone(id, '2026-11-12', true));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Psalms' }));
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Archive' })));
+    expect(repo.track(id)?.archived).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Edit: Psalms' })).toBeNull();
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Bring back: Psalms', hidden: true })));
+    expect(screen.getByRole('button', { name: 'Edit: Psalms' })).toBeTruthy();
+    expect(repo.isDone(id, '2026-11-12')).toBe(true);
   });
 
   it('saves a track with a title and lists it', async () => {

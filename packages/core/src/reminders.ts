@@ -1,6 +1,7 @@
 import { addDays, dayOfWeek, toISODate, toLocalDate } from './dates';
 import { resolveLink } from './links';
 import type { ReminderRule, StudyTrack } from './model';
+import { isRestTime } from './restDays';
 import { isDoneOn, periodProgress, sessionOn, type ScheduleContext } from './schedule';
 
 export interface DesiredNotification {
@@ -17,6 +18,8 @@ export interface DesiredNotification {
 export interface PlanOptions {
   windowDays?: number;
   locale?: string;
+  /** Leave out what falls on Shabbat and holidays, by the calendar `contextFor` says the person keeps. */
+  quietOnRestDays?: boolean;
 }
 
 /**
@@ -57,6 +60,7 @@ export function planReminders(
       const done = isDoneOn(ctx.doneDates, date);
       for (const rule of rulesFor(track.reminders, date)) {
         if (rule.onlyIfNotDone && done) continue;
+        if (opts.quietOnRestDays && isRestTime(date, rule.time, ctx.israel ?? true)) continue;
         const [h, m] = rule.time.split(':').map(Number);
         const fireAt = toLocalDate(date, h, m).getTime();
         if (fireAt <= now.getTime()) continue;

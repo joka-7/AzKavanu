@@ -4,6 +4,7 @@ import { addEventsToCalendar } from '../calendarFile';
 import { useGroupManager, useLocale, useRepo, useServices } from '../context';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
+import { SealKeyBackup } from './SealKeyBackup';
 import { PendingMembers } from './PendingMembers';
 import { describeError } from '../errors';
 import { NoCalendarAppError } from '../platform/deviceCalendar';
@@ -158,7 +159,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         </p>
       )}
       <label className="field">
-        <span>{t.groupName}</span>
+        <span>{t.meetingName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
@@ -525,6 +526,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
 
       {notice && <p className="done-note" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
+      <SealKeyBackup group={group} groups={groups} />
       {group.errorCode === 'signingKeyMissing' ? (
         <KeyMissingNotice group={group} groups={groups} />
       ) : (

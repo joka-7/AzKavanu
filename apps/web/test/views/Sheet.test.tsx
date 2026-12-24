@@ -37,6 +37,29 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['from the last control to the first', 'Inside', false, 'Close'],
+    ['back from the first control to the last', 'Close', true, 'Inside'],
+  ])('keeps Tab inside, %s', async (_name, from, shiftKey, to) => {
+    await show(() => {});
+    screen.getByRole('button', { name: from }).focus();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: from }), { key: 'Tab', shiftKey });
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: to }));
+  });
+
+  it('returns the focus to what opened it', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    await show(() => {});
+
+    cleanup();
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it('stays open when the content is clicked', async () => {
     const onClose = vi.fn();
     await show(onClose);
