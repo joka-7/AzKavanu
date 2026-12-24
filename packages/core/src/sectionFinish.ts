@@ -15,10 +15,19 @@ const SECTIONED_CYCLES: ReadonlySet<FixedCycle> = new Set(['dafYomi', 'dirshuAmu
 /** Longer than any tractate takes in those cycles (Bava Batra, an amud a day, takes 350 days). */
 const LOOKAHEAD_DAYS = 800;
 
-/** The label without its place in the section: "Chullin 44" is in "Chullin". */
-const sectionOf = (label: string): string => /^(.+?)\s+\d/.exec(label)?.[1] ?? label;
-/** The Hebrew label's section: what comes before the page or chapter. */
-const sectionHeOf = (label: string): string => label.replace(/\s+(?:דף|פרק)\s.*$/, '').replace(/\s+\d.*$/, '').replace(/\s+[א-ת]{0,3}[׳״][א-ת]?.*$/, '');
+/** The words of a label before its page or chapter; the first word always belongs to the section ("Chullin 44" is in "Chullin"). */
+function sectionBefore(label: string, isPlace: (word: string) => boolean): string {
+  const words = label.split(' ');
+  const place = words.findIndex((word, i) => i > 0 && isPlace(word));
+  return place < 0 ? label : words.slice(0, place).join(' ');
+}
+const sectionOf = (label: string): string => sectionBefore(label, (word) => /^\d/.test(word));
+/** The section in Hebrew. In a book of two parts the first numeral names the part: "שמואל א׳ ה׳" is in "שמואל א׳". */
+function sectionHeOf({ label, labelHe }: Session): string {
+  if (!labelHe) return sectionOf(label);
+  let numeralsInName = /^II? /.test(label) ? 1 : 0;
+  return sectionBefore(labelHe, (word) => word === 'דף' || word === 'פרק' || (/^(?:\d|[א-ת]{0,3}[׳״])/.test(word) && numeralsInName-- === 0));
+}
 
 /**
  * The day the section studied on `date` ends, if every session from then on is kept. Null when the track
@@ -52,7 +61,7 @@ function cycleFinish(track: StudyTrack, session: Session, ctx: ScheduleContext):
     const date = addDays(session.date, i);
     const next = sessionOn(track, date, ctx);
     if (!next) continue;
-    if (sectionOf(next.label) !== section) return { section, sectionHe: sectionHeOf(session.labelHe ?? session.label), date: last };
+    if (sectionOf(next.label) !== section) return { section, sectionHe: sectionHeOf(session), date: last };
     last = date;
   }
   return null;
