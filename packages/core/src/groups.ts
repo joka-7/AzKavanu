@@ -1026,7 +1026,7 @@ export class GroupManager {
   }
 
   /**
-   * Leave locally whatever happens; `withdrawn` says whether my days were also taken out of the
+   * Leave locally whatever happens; `withdrawn` says whether my days, contact and answers were also taken out of the
    * shared file. It is false when the file cannot be reached or my section's key is on another
    * device, so the person can be told their days are still there.
    */
@@ -1040,7 +1040,8 @@ export class GroupManager {
       try {
         const meta = cached.doc.records.meta;
         const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true };
-        const left = { ...mine, recent: {}, left: true, hlc: this.clock.tick() };
+        // Built from nothing rather than from my section, so a field added to sections later is not left behind.
+        const left: GroupMember = { ...gone, ...(mine.kind === 'member' ? { displayName: mine.displayName } : {}), ...(mine.pub ? { pub: mine.pub } : {}), hlc: this.clock.tick() };
         // A sealed section keeps nothing of mine once I leave: it is sealed again with only the fact that I left.
         const record = isOwnerOnly(meta)
           ? await this.sealedSection(groupId, memberKey(m.memberId), m.memberId, meta.sealKey, gone, await this.existingKey(m.memberId))

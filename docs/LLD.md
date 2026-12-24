@@ -155,7 +155,8 @@ failing group keeps its cached view with an `error`, and, for this session, the 
 `failure` so the UI can explain it. `createGroup`, `peek`, `joinGroup` (throws `GroupFullError`
 past `maxMembers`, 2–100), `leaveGroup` and `forgetGroup` are the user actions. `leaveGroup`
 always leaves locally and returns `{ withdrawn }`: false when the member's section could not be
-emptied in the shared file, which the Groups screen reports. An owner can leave without
+emptied in the shared file, which the Groups screen reports. The section it leaves holds only the display
+name, `left: true` and the signing key: no days, `contact`, `rsvp` or `votes`. An owner can leave without
 deleting; deleting moves the file to the owner's Drive trash (`GoogleGroupFiles.remove`). A
 record whose stamp is more than a day ahead is left out of the merge (`admit`), like a record
 whose signature fails, so one member cannot stop the others' sync. The owner's People with
