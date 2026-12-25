@@ -22,6 +22,11 @@ server of ours that could read it, and there must never be one.
 ### Invariants
 - **No backend.** Don't add a server, a database, analytics or any third-party script beyond
   Google's own sign-in, Drive and Picker.
+- **AI is asked only by the user, with the user's own key**, straight from the device
+  (`apps/web/src/platform/ai.ts`). A request carries what they typed for it and nothing from their
+  tracks, progress, notes or groups. Keys stay in this device's `localStorage`: never synced,
+  exported or logged. A model's reply is untrusted input (`parseTrackProposal`), and nothing in it
+  is saved before the user reviews it.
 - **Drive scopes stay `drive.appdata` + `drive.file`.** Both are non-sensitive; any broader
   Drive scope is restricted and needs a yearly security assessment.
 - **Drive content is untrusted input.** Every document is parsed with its Zod schema

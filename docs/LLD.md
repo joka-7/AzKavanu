@@ -72,6 +72,24 @@ vowel marks, final letters and common transliteration variants (Baba/Bava, Berac
 nothing fits, offers a plain track named with the typed text. A text track stores where the person is
 up to as `startUnit` (the section's first unit plus the chosen chapter).
 
+### Creating a track with AI (`trackProposal.ts`, `apps/web/src/platform/ai.ts`, `views/AiTrackPanel.tsx`)
+
+`trackProposalPrompt` builds the whole request: the user's words (at most 1000 characters), today's date, the
+language, and the ids and section names the app knows, so Jewish texts come back as a cycle or a text with the app's own
+links instead of invented ones. It carries nothing from the repository. `askAi` sends it through
+`modeldispatcher-browser-agent`, which tries each configured provider and key in turn; when none answers it throws
+`AiUnavailableError` without the providers' own messages, since those can quote a key. Without a key, the panel copies
+the same request and opens a chat app at its plain address (a request in the address would stay in the browser's
+history), and the user pastes the reply back.
+
+`parseTrackProposal` finds the first JSON object in the reply that parses. What the track is and when it is studied must be valid,
+or it throws `TrackProposalError`; an optional value that makes no sense is dropped, as is a link that is not `http(s)`.
+`trackFromProposal` turns the result into a track that `TracksView` opens in its form, where steps can be renamed, relinked or
+removed. Whether a link leads anywhere cannot be checked from a browser, so each step has a button that opens it.
+
+Keys and the preferred chat app are kept under `azk.ai` and `azk.aiChat` in `localStorage` (`platform/aiStore.ts`), outside the
+repository, so they are neither synced nor exported; deleting local data clears them.
+
 ## HLC (`hlc.ts`)
 
 A stamp is the string `<ms:15 digits>-<counter:5 digits>-<deviceId>`, so string comparison
@@ -486,7 +504,7 @@ chosen weekdays.
 
 Core throws typed errors (`SchemaTooNewError`, `GroupFullError`, `GroupFileChangedError`,
 `NotAGroupFileError`, `GroupKeyMismatchError`, `GroupVerificationError`,
-`SigningKeyMissingError`, `ImportError`, Zod errors; `isInvalidDataError` recognises the last).
+`SigningKeyMissingError`, `ImportError`, `TrackProposalError`, Zod errors; `isInvalidDataError` recognises the last).
 The sync engine turns per-document failures into `SyncReport.errors`; `SyncController` turns
 everything else into a status the UI shows, keeping the error object (`{ state: 'error', error }`).
 The UI never shows an exception's text as such: `describeError` (`apps/web/src/errors.ts`) maps

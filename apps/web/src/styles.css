@@ -607,3 +607,17 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .actions > .btn { white-space: normal; max-width: 100%; }
 .segmented.wide { flex-wrap: wrap; }
 .segmented.wide button { min-width: min-content; }
+
+/* The shared AI settings (modeldispatcher-react-ui) in this app's colours; two classes, to win over its own sheet. */
+.stack .md-picker {
+  --md-accent: var(--accent); --md-accent-ink: var(--accent-text); --md-accent-soft: var(--accent-soft); --md-border: var(--line);
+  --md-text: var(--text); --md-text-muted: var(--muted); --md-danger: var(--danger); --md-success: var(--ok);
+  --md-surface: var(--surface); --md-surface-muted: var(--surface-2); --md-radius: var(--radius); --md-radius-sm: var(--radius-sm);
+  max-width: none;
+}
+.stack .md-picker :is(.md-select, .md-input, .md-add-btn) { min-height: 44px; }
+.stack .md-picker .md-remove-btn { width: 44px; height: 44px; }
+.stack .md-picker .md-add-provider { flex-wrap: wrap; }
+.stack .md-picker .md-link-btn { min-height: 32px; }
+.ai-entry { width: 100%; margin-bottom: 14px; }
+.stack .md-picker .md-add-provider .md-select { flex-basis: 10rem; }

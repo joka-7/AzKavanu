@@ -13,6 +13,7 @@ import {
   isInvalidDataError,
 } from '@kavanu/core';
 import type { strings } from './i18n';
+import { AiUnavailableError } from './platform/aiStore';
 import { AuthRequiredError } from './platform/googleAuth';
 import { DriveHttpError, DriveResponseError } from './platform/googleDrive';
 
@@ -32,6 +33,7 @@ export function describeError(err: unknown, t: T): string {
   }
   if (err instanceof DriveResponseError) return t.errDriveResponse;
   if (isNetworkFailure(err)) return t.errNetwork;
+  if (err instanceof AiUnavailableError) return t.aiUnavailable;
   if (err instanceof GroupFullError) return t.groupFull;
   if (err instanceof GroupFileChangedError) return t.errFileChanged;
   if (err instanceof NotAGroupFileError) return t.errNotGroup;

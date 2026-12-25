@@ -20,7 +20,7 @@
     <main>
       <p><a href="./">&larr; Back to Az Kavanu</a> · <a href="#he" lang="he">עברית</a></p>
       <h1>Privacy</h1>
-      <p class="updated">Last updated 24 December 2026</p>
+      <p class="updated">Last updated 25 December 2026</p>
 
       <p>
         Az Kavanu tracks your study schedule in your browser or in the Android app. It has no
@@ -32,7 +32,7 @@
       <p>
         Your tracks, the days you ticked, links and notes you added, your reminders and your settings are saved on this
         device (in the browser's or the app's local storage). Reminders are scheduled on the
-        device too. Nothing leaves it unless you connect Google Drive. Use
+        device too. Nothing leaves it unless you connect Google Drive or ask an AI model to create a track, both explained below. Use
         <strong>Export as JSON</strong> in Settings to keep a backup file.
       </p>
 
@@ -158,6 +158,25 @@
         Nothing else about you, such as your other tracks, is written to a group.
       </p>
 
+      <h2>Optional: creating a track with AI</h2>
+      <p>
+        You can describe what you want to study and have an AI model propose a track. The request holds what you
+        typed, today's date, your language and a fixed list of texts the app knows. Your tracks, progress, notes and
+        groups are not in it.
+      </p>
+      <p>
+        <strong>In the app</strong>, the request goes from your device straight to the AI company whose key you entered
+        in Settings (Google, OpenAI, Anthropic or Groq, or an Ollama server you run yourself), never through us. When you
+        enter a key, the app also asks that company which models the key can use. If you entered keys of several companies and
+        one does not answer, the next one gets the request. Each company handles it under its own terms, and like any website sees your
+        IP address. Your keys are kept in the local storage of this device only: they are not synced to Google Drive or
+        included in an export, and <strong>Delete local data</strong> removes them.
+      </p>
+      <p>
+        <strong>In a chat app</strong> such as ChatGPT, Claude or Gemini, Az Kavanu only copies the request to your clipboard and opens
+        the site. What you paste there is between you and that company.
+      </p>
+
       <h2>Links you open and calendars you add to</h2>
       <p>
         Tapping a day's study link opens that page (on Sefaria, Shas Radar, Ot va-Ot, Helech va-Ruach, or a link you
@@ -210,7 +229,7 @@
       <section id="he" lang="he" dir="rtl">
         <p><a href="./">&rarr; חזרה לאז קבענו</a> · <a href="#" lang="en">English</a></p>
         <h1>פרטיות</h1>
-        <p class="updated">עודכן לאחרונה: 24 בדצמבר 2026</p>
+        <p class="updated">עודכן לאחרונה: 25 בדצמבר 2026</p>
 
         <p>
           אז קבענו עוקבת אחר סדר הלימוד שלך בדפדפן או באפליקציית Android. אין לה חשבונות משלה ואין
@@ -220,7 +239,7 @@
         <h2>מה נשאר במכשיר שלך</h2>
         <p>
           המסלולים, הימים שסימנת, הקישורים שהוספת, התזכורות וההגדרות נשמרים במכשיר זה (באחסון המקומי של הדפדפן או של
-          האפליקציה). גם התזכורות מתוזמנות במכשיר. דבר אינו יוצא ממנו אלא אם חיברת את Google Drive.
+          האפליקציה). גם התזכורות מתוזמנות במכשיר. דבר אינו יוצא ממנו אלא אם חיברת את Google Drive או ביקשת ממודל AI ליצור מסלול; שניהם מוסברים בהמשך.
           אפשר לשמור קובץ גיבוי באמצעות <strong>ייצוא לקובץ</strong> בהגדרות.
         </p>
 
@@ -322,6 +341,23 @@
           כמו בכל קובץ משותף ב־Drive, מי שהקובץ משותף איתם יכולים לראות גם את שם חשבון Google וכתובת
           הדוא״ל זה של זה ב־Drive. כל מי שהקובץ משותף איתו יכול לערוך אותו. שום דבר אחר עליך, כמו
           המסלולים האחרים שלך, אינו נכתב לקבוצה.
+        </p>
+
+        <h2>אפשרי: יצירת מסלול עם AI</h2>
+        <p>
+          אפשר לתאר מה רוצים ללמוד ולקבל הצעה למסלול ממודל AI. הבקשה כוללת את מה שכתבת, את התאריך של היום, את השפה
+          שלך ורשימה קבועה של טקסטים שהאפליקציה מכירה. המסלולים, ההתקדמות, ההערות והקבוצות שלך לא נכללים בה.
+        </p>
+        <p>
+          <strong>בתוך האפליקציה</strong> הבקשה יוצאת מהמכשיר שלך ישר לחברת ה־AI שהכנסת את המפתח שלה בהגדרות (Google,&rlm;
+          OpenAI,&rlm; Anthropic או Groq, או שרת Ollama שלך), ולא עוברת דרכנו. כשמכניסים מפתח, האפליקציה גם שואלת את החברה באילו
+          מודלים אפשר להשתמש איתו. אם הכנסת מפתחות של כמה חברות ואחת לא עונה, הבקשה נשלחת לבאה אחריה. כל חברה מטפלת בבקשה לפי
+          התנאים שלה, וכמו כל אתר רואה את כתובת ה־IP שלך. המפתחות נשמרים רק באחסון המקומי של המכשיר הזה: הם לא מסונכרנים ל־Google Drive
+          ולא נכללים בקובץ הייצוא, ו<strong>מחיקת נתונים מקומיים</strong> מוחקת אותם.
+        </p>
+        <p>
+          <strong>באפליקציית צ׳אט</strong> כמו ChatGPT,&rlm; Claude או Gemini, אז קבענו רק מעתיקה את הבקשה ללוח ופותחת את האתר. מה שמדביקים שם
+          הוא בינך לבין אותה חברה.
         </p>
 
         <h2>קישורים שפתחת ויומנים שהוספת אליהם</h2>
