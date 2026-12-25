@@ -188,3 +188,19 @@ test.describe('with the service worker on', () => {
     }
   });
 });
+
+test('a track made by a chat app is pasted in, reviewed and saved with a link for its step', async ({ page }) => {
+  const plan = { title: 'Python', study: { kind: 'steps', steps: [{ title: 'Variables', url: 'https://docs.python.org/3/' }] }, when: { type: 'daily' } };
+  await page.getByRole('button', { name: 'Tracks', exact: true }).click();
+  await page.getByRole('button', { name: 'New track' }).click();
+  await page.getByRole('button', { name: 'Create a track with AI' }).click();
+  await page.getByLabel('Paste the answer here').fill(`Here it is: ${JSON.stringify(plan)}`);
+  await page.getByRole('button', { name: 'Show the track' }).click();
+  await expect(page.getByLabel('Name of step 1')).toHaveValue('Variables');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+
+  await expect(page.getByText('Variables').first()).toBeVisible();
+  await expect(page.locator('a[href="https://docs.python.org/3/"]').first()).toBeVisible();
+});

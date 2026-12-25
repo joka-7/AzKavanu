@@ -4,7 +4,8 @@ import { MemoryStore, Repository, formatHlc } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceLocale } from '../../src/deviceLanguage';
 import { SettingsView } from '../../src/views/SettingsView';
-import { renderWith, testServices } from '../services';
+import { saveAiConfig, isAiReady, loadAiConfig } from '../../src/platform/ai';
+import { answerConfirm, renderWith, testServices } from '../services';
 
 const track = {
   id: 't_x',
@@ -42,6 +43,19 @@ describe('SettingsView', () => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
 
     expect(deviceLocale(services.repo)).toBe(locale);
+  });
+
+  it('forgets the AI keys with the rest of the local data, and never puts them in an export', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    saveAiConfig({ providers: [{ provider: 'openai', model: 'gpt', apiKeys: ['test-key'] }], ollamaUrl: '' });
+    expect(JSON.stringify(services.repo.exportAll())).not.toContain('test-key');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete local data' }));
+    await answerConfirm(true);
+
+    expect(isAiReady(loadAiConfig())).toBe(false);
   });
 
   it('lets the person make all text smaller, and remembers the choice', async () => {

@@ -13,7 +13,8 @@ Az Kavanu has no server, so the most useful reports concern what runs on the dev
 - a way for a group file, or anything else read from Google Drive, to change a member's
   data beyond their own section, or to run script in the app;
 - a way to reach files in someone's Drive other than Az Kavanu's own;
-- the Google access token leaving the device or being written to storage or logs.
+- the Google access token leaving the device or being written to storage or logs;
+- a user's AI key being synced, exported, logged or sent to anyone but the company it belongs to.
 
 ## Supported versions
 

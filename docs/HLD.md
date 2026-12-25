@@ -18,6 +18,8 @@ to open, see [`STRUCTURE.md`](STRUCTURE.md); for per-module contracts, see [`LLD
 - Reminders, in the app or as a downloaded calendar file; adding a study to your own calendar
   (the phone's calendar app, an `.ics` file, or in a browser a Google Calendar link).
 - Optional sync between the user's devices through their Google Drive.
+- Creating a track from a description with an AI model, reached with the user's own key or by copying a
+  request to a chat app.
 - Study groups: one shared Drive file per group, invitations by email, a seven-day view of
   each member's progress.
 - English and Hebrew (right-to-left), and French (`i18n.fr.ts`, written but not yet reviewed by a native speaker; on a French device it is the default, and its dates and months follow French formats, while the Hebrew calendar's month and holiday names stay in English).
@@ -110,7 +112,8 @@ Build-time Vite variables (`apps/web/.env.example`), none of them secret:
 CI and the Android release read them from repository variables. The web app is hosted on
 Vercel only, which reads its own project settings; its Root Directory must be `apps/web`, where
 `vercel.json` sets the build and the security headers (a Content-Security-Policy that allows only
-this site and Google's sign-in, Drive and Picker hosts, and forbids framing). A static host that
+this site, Google's sign-in, Drive and Picker hosts and the APIs of the AI providers the user can enter a
+key for, and forbids framing). A static host that
 cannot send these headers, such as GitHub Pages, would serve the app without them. The Android
 app gets no CSP either: Capacitor injects an inline bridge script that a policy would block.
 
@@ -126,6 +129,9 @@ parsed with its Zod schema (`parseDoc`, `parseGroupDoc`) before merging. A docum
 is reported in the sync result and left untouched. A document with a newer schema version than
 the client knows raises `SchemaTooNewError`, so an old build never rewrites data it doesn't
 understand.
+
+A reply from an AI model, or one pasted from a chat app, is untrusted too: `parseTrackProposal` reads it
+with a Zod schema, keeps only `http(s)` links, and the result is shown for review before it is saved.
 
 ## Platforms
 

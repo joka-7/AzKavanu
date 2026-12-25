@@ -23,6 +23,8 @@
     "@hebcal/core": "^6.17.1",
     "@joka-07/capacitor-auth": "^0.2.0",
     "@kavanu/core": "*",
+    "modeldispatcher-browser-agent": "^0.7.3",
+    "modeldispatcher-react-ui": "^0.7.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
