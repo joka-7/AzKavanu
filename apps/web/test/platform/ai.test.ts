@@ -29,7 +29,7 @@ describe('askAi', () => {
 
   it('asks the next company when the first refuses', async () => {
     use('openai', 'groq');
-    vi.stubGlobal('fetch', async (url: string) => (url.startsWith('https://api.openai.com') ? new Response('{}', { status: 401 }) : answer('from groq')));
+    vi.stubGlobal('fetch', async (url: string) => (new URL(url).origin === 'https://api.openai.com' ? new Response('{}', { status: 401 }) : answer('from groq')));
 
     expect(await askAi('x', new AbortController().signal)).toBe('from groq');
   });
