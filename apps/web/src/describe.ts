@@ -32,8 +32,8 @@ export function describeRecurrence(rec: Recurrence, t: T, locale: string): strin
             : t.xPerMonth(rec.times);
 }
 
-/** One-line human summary of what a schedule studies and when. */
-export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)['en'], locale: string): string {
+/** One-line human summary of what a schedule studies and when; `steps` is the length of the track's own list, if it has one. */
+export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)['en'], locale: string, steps = 0): string {
   const rec = recurrenceOf(s);
   const when = describeRecurrence(rec, t, locale);
 
@@ -47,7 +47,7 @@ export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)[
       const name = textName(s.curriculum, locale, t);
       what = `${name}${section ? ` (${locale === 'he' ? section.nameHe : section.name})` : ''} × ${s.unitsPerSession}`;
     } else {
-      what = `${s.unitsPerSession} × ${s.unitLabel || '#'}`;
+      what = steps > 0 ? t.steps(steps) : `${s.unitsPerSession} × ${s.unitLabel || '#'}`;
     }
     if (s.advance === 'completion' || rec.type === 'flexible') what += ` · ${t.ownPace}`;
   }

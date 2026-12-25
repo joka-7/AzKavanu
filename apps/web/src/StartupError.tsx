@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { saveFile } from './download';
 import { defaultLocale, strings } from './i18n';
+import { clearAi } from './platform/aiStore';
 import { deleteLocalStore, dumpLocalStore } from './platform/idbStore';
 
 /**
@@ -25,6 +26,7 @@ export function StartupError({ error }: { error: unknown }) {
     if (!confirm(t.confirmStartupReset)) return;
     try {
       await deleteLocalStore();
+      clearAi();
       location.reload();
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));

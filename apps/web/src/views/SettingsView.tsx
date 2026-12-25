@@ -12,6 +12,8 @@ import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
 import { Icon } from './Icon';
+import { AiSettings } from './AiSettings';
+import { clearAi } from '../platform/aiStore';
 import { PathImport } from './PathImport';
 
 interface AppLink {
@@ -108,6 +110,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
     if (!(await confirm(t.confirmDeleteLocal))) return;
     await sync.disconnect();
     await repo.clearAll();
+    clearAi();
     location.reload();
   };
 
@@ -246,6 +249,12 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
             </label>
           ))}
         </div>
+      </section>
+
+      <section className="card">
+        <h2 className="section-label">{t.aiKeys}</h2>
+        <p>{t.aiSettingsText}</p>
+        <AiSettings />
       </section>
 
       <section className="card">

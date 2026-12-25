@@ -5,13 +5,18 @@ import {
   findDuplicateTracks,
   getCurriculum,
   mergeDuplicateTracks,
+  MAX_LINK_LENGTH,
+  safe,
   recurrenceOf,
+  trackFromProposal,
   unitsPerSessionToFinish,
   toISODate,
   type FixedCycle,
   type ReminderRule,
   type StudyTrack,
   type TrackInput,
+  type TrackProposal,
+  type UnsavedTrack,
 } from '@kavanu/core';
 import { useState } from 'react';
 import { useGroups, useLocale, useRepo, useServices } from '../context';
@@ -21,6 +26,7 @@ import { describeSchedule } from '../describe';
 import { sectionName, suggestionsFor, textName, type Pick } from '../materialSearch';
 import { describeError } from '../errors';
 import { ensurePermission } from '../platform/notifications';
+import { AiTrackPanel } from './AiTrackPanel';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
@@ -73,6 +79,8 @@ interface Draft extends WhenValue {
   remindAtStart: boolean;
   /** `key` exists only in the form, to keep each row's identity while rows are removed. */
   extraLinks: { key: string; label: string; urlTemplate: string }[];
+  /** The named units of a track that has its own list of them, such as a learning path. */
+  steps: { key: string; title: string; url: string }[];
   reminders: ReminderRule[];
 }
 
@@ -110,6 +118,7 @@ function blankDraft(count: number): Draft {
     timeStart: '20:00',
     remindAtStart: true,
     extraLinks: [],
+    steps: [],
     reminders: [],
   };
 }
@@ -119,9 +128,9 @@ function isJudaism(d: Draft): boolean {
   return (d.material !== 'units' && d.material !== 'none') || d.urlTemplate.includes('sefaria.org');
 }
 
-function toDraft(t: StudyTrack): Draft {
+function toDraft(t: UnsavedTrack & { id?: string }): Draft {
   const d = blankDraft(0);
-  d.id = t.id;
+  if (t.id) d.id = t.id;
   d.title = t.title;
   d.color = t.color;
   d.reminders = t.reminders.filter((r) => !r.id.startsWith(AT_START));
@@ -133,6 +142,7 @@ function toDraft(t: StudyTrack): Draft {
     d.remindAtStart = t.reminders.some((r) => r.id.startsWith(AT_START));
   }
   d.extraLinks = (t.extraLinks ?? []).map((l) => ({ ...l, key: crypto.randomUUID() }));
+  d.steps = (t.steps ?? []).map((s) => ({ key: crypto.randomUUID(), title: s.title, url: s.url ?? '' }));
   d.notes = t.notes ?? '';
   d.sessionMinutes = t.sessionMinutes ? String(t.sessionMinutes) : '';
   if (t.goal) {
@@ -254,6 +264,7 @@ function toInput(d: Draft): TrackInput {
     ...(d.material === 'units' && d.finishBy ? { goal: { date: d.finishBy, kind: d.goal } } : {}),
     ...(d.timed ? { time: { start: d.timeStart, ...(dayStartsToStore(d) ? { dayStarts: dayStartsToStore(d) } : {}) } } : {}),
     ...(extra.length ? { extraLinks: extra } : {}),
+    ...(d.steps.length ? { steps: d.steps.map((s) => ({ title: s.title.trim(), ...(s.url.trim() ? { url: s.url.trim() } : {}) })) } : {}),
     schedule,
     link: hasBuiltin
       ? d.builtinLink
@@ -281,6 +292,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   const tracks = repo.tracks().filter((x) => !x.archived);
   const archived = repo.tracks().filter((x) => x.archived);
   const [picking, setPicking] = useState(startNew);
+  /** Within the chooser: describing the track to an AI model instead of choosing it. */
+  const [asking, setAsking] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
   const [groupIndex, setGroupIndex] = useState(0);
@@ -311,11 +324,13 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   };
   const closePicker = () => {
     setPicking(false);
+    setAsking(false);
     setCategory(null);
     setQuery('');
   };
   // In a sheet the sheet itself answers Back; here it goes one step back, and asks before dropping what was typed.
   useBackLayer(!onCancel && (picking || draft !== null), () => {
+    if (picking && asking) return setAsking(false);
     if (picking) return category ? setCategory(null) : closePicker();
     if (JSON.stringify(draft) === JSON.stringify(opened)) return setDraft(null);
     void confirm(t.confirmDropForm, { confirmLabel: t.dropForm }).then((drop) => drop && setDraft(null));
@@ -362,6 +377,15 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     setQuery('');
   };
 
+  const startFromProposal = (proposal: TrackProposal) => {
+    const color = blankDraft(tracks.length).color;
+    const d = withJudaism(toDraft(trackFromProposal(proposal, { today: todayIso, color })));
+    setDraft({ ...d, remindAtStart: true });
+    // Nothing of it is saved yet, so going back asks first, as for a form the person filled in.
+    setOpened(null);
+    closePicker();
+  };
+
   const startNamed = (name: string) => {
     const d = blankDraft(tracks.length);
     d.title = name;
@@ -376,11 +400,9 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       if (finishPace(draft) === null) return setError(t.errPace);
       const input = toInput(draft);
       if (!input.title) return setError(t.errTitleRequired);
-      // The form has no field for a path's steps; saving it must not drop them.
-      const steps = input.id ? repo.track(input.id)?.steps : undefined;
       // Asked while the tap still counts as the person's own action; the track is saved whatever they answer.
       if (input.reminders.length) void ensurePermission(notifier).then(replanReminders);
-      const saved = await repo.saveTrack(steps ? { ...input, steps } : input);
+      const saved = await repo.saveTrack(input);
       setDraft(null);
       setError(null);
       onSaved?.(saved.id);
@@ -412,15 +434,15 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     return (
       <section className="card">
         <div className="list-head">
-          <h2>{category ? category.title(t) : t.chooseCategory}</h2>
+          <h2>{asking ? t.aiTitle : category ? category.title(t) : t.chooseCategory}</h2>
           <div className="month-nav">
-            {category && (
-              <button className="btn" onClick={() => setCategory(null)}>
+            {(category || asking) && (
+              <button className="btn" onClick={() => (asking ? setAsking(false) : setCategory(null))}>
                 {t.back}
               </button>
             )}
             {/* Inside a sheet, the sheet's own Close button does this. */}
-            {!onCancel && (
+            {!onCancel && !asking && (
               <button className="btn" onClick={closePicker}>
                 <Icon name="close" />
                 {t.cancel}
@@ -428,7 +450,14 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             )}
           </div>
         </div>
-        {!category && (
+        {asking && <AiTrackPanel onProposal={startFromProposal} />}
+        {!asking && !category && !query.trim() && (
+          <button type="button" className="row-btn ai-entry" onClick={() => setAsking(true)}>
+            <Icon name="spark" />
+            {t.aiTitle}
+          </button>
+        )}
+        {!asking && !category && (
           <div className="search">
             <label className="field">
               <span>{t.searchLabel}</span>
@@ -453,7 +482,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             {!query.trim() && <p className="muted">{t.orBrowse}</p>}
           </div>
         )}
-        {!category && query.trim() ? null : !category ? (
+        {asking || (!category && query.trim()) ? null : !category ? (
           <div className="categories">
             {CATEGORIES.map((c) => (
               <button
@@ -506,6 +535,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   if (draft) {
     const curriculum = getCurriculum(curriculumOf(draft.material));
     const flexible = draft.when === 'perWeek' || draft.when === 'perMonth';
+    /** A new track with its own list of steps: the list says what is studied, so there is no material to choose. */
+    const listed = !draft.id && draft.steps.length > 0;
     const sequential = draft.material !== 'cycle' && draft.material !== 'none';
     const hasBuiltin = draft.material === 'cycle' || !!curriculum;
     const chosenSection = curriculum?.sections.find((x) => x.name === draft.section) ?? curriculum?.sections[0];
@@ -537,6 +568,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         }}
       >
         <h2>{draft.id ? t.editTrack : t.newTrack}</h2>
+        {opened === null && <div className="notice"><p>{t.aiReview}</p></div>}
         <p className="muted small">{t.requiredNote}</p>
 
         <section className="form-section">
@@ -569,6 +601,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </div>
         </fieldset>
 
+        {!listed && (
         <label className="field">
           <span>{t.material}</span>
           <select
@@ -587,6 +620,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             ))}
           </select>
         </label>
+        )}
 
         {draft.material === 'cycle' && (
           <label className="field">
@@ -648,7 +682,43 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
 
-        {draft.material === 'units' && !draft.judaism && (
+        {draft.steps.length > 0 && (
+          <fieldset className="field">
+            <legend>{t.steps(draft.steps.length)}</legend>
+            {draft.steps.map((s, i) => {
+              const setStep = (patch: Partial<Draft['steps'][number]>) => set({ steps: draft.steps.map((x) => (x.key === s.key ? { ...x, ...patch } : x)) });
+              const page = safe(s.url.trim());
+              return (
+                <div className="extra-link" key={s.key}>
+                  <input required value={s.title} maxLength={200} aria-label={t.stepName(i + 1)} onChange={(e) => setStep({ title: e.target.value })} />
+                  <input type="url" dir="ltr" value={s.url} maxLength={MAX_LINK_LENGTH} placeholder="https://" aria-label={t.stepLink(i + 1)} onChange={(e) => setStep({ url: e.target.value })} />
+                  <div className="actions tight">
+                    {page && (
+                      <a className="btn" href={page} target="_blank" rel="noopener noreferrer" aria-label={t.stepOpen(i + 1)}>
+                        <Icon name="link" />
+                        {t.stepCheck}
+                      </a>
+                    )}
+                    {/* Days already studied count along the list, so only a new track's list can be shortened. */}
+                    {listed && draft.steps.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-label={t.stepRemove(i + 1)}
+                        onClick={() => set({ steps: draft.steps.filter((x) => x.key !== s.key), totalUnits: String(draft.steps.length - 1) })}
+                      >
+                        <Icon name="trash" />
+                        {t.remove}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
+
+        {draft.material === 'units' && !draft.judaism && !listed && (
           <div className="days" role="group" aria-label={t.unitSuggestions}>
             {[t.unitPage, t.unitChapter, t.unitLesson, t.unitTopic, t.unitExercise, t.unitEpisode].map((name) => (
               <button type="button" key={name} className="day-toggle" aria-pressed={draft.unitLabel === name} onClick={() => set({ unitLabel: name })}>
@@ -657,7 +727,13 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             ))}
           </div>
         )}
-        {draft.material === 'units' && (
+        {listed && (
+          <label className="field narrow">
+            <span>{t.perSession}</span>
+            <input type="number" min={1} max={100} value={draft.unitsPerSession} onChange={(e) => set({ unitsPerSession: e.target.value })} />
+          </label>
+        )}
+        {draft.material === 'units' && !listed && (
           <div className="row">
             <label className="field">
               <span>{t.unitLabel}</span>
@@ -924,7 +1000,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             return (
               <li key={tr.id} style={{ '--track': tr.color }}>
                 <div className="track-text">
-                  <span className="chip schedule-chip">{describeSchedule(tr.schedule, t, cycles, locale)}</span>
+                  <span className="chip schedule-chip">{describeSchedule(tr.schedule, t, cycles, locale, tr.steps?.length)}</span>
                   <span className="session-title">{tr.title}</span>
                   {current && (
                     <span className="current-unit">
