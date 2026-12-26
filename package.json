@@ -11,7 +11,7 @@
     "e2e": "playwright test --trace off"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009"
   },
