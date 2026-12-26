@@ -49,7 +49,7 @@ The document name is also its Drive file name.
 | `tracks` | track id | `trackSchema` (schedule, link, reminders, `deleted`) |
 | `progress-<yyyy>` | `progressKey(trackId, date)` = `trackId\|YYYY-MM-DD` | `progressSchema` (`done`, optional `note` and per-day `link`) |
 | `groups` | group id | `membershipSchema` (file id, role, member id, track, `left`) |
-| `keys` | `sign:<memberId>` or `seal:<publicKey>` | `privateKeyRecordSchema`, a union on `kind: 'sign' \| 'seal' \| 'removed'` |
+| `keys` | `sign:<memberId>`, `seal:<publicKey>` or `lock` | `privateKeyRecordSchema`, a union on `kind: 'sign' \| 'lockedSign' \| 'lock' \| 'seal' \| 'removed'` |
 | `group-<id>` (shared) | `meta` or a member key | `groupRecordSchema`, a union on `kind: 'meta' \| 'member' \| 'sealedMember'`; at most 201 records |
 
 `SCHEMA_VERSION` is 1. `parseDoc(name, raw)` / `parseGroupDoc(raw)` throw `SchemaTooNewError`
@@ -331,7 +331,7 @@ every record of a new shared-progress group is signed and checked by every app t
 - `GroupSigner` (port in `signing.ts`) has one implementation, `WebCryptoSigner`: ECDSA P-256 over
   the platform's Web Crypto. `publicKey(memberId)` makes the key pair on first use. The key that signs is
   non-extractable in the `LocalStorePort` under `signkey:<memberId>`; its bytes are also in the synced
-  `keys` document (`RepositoryKeyBackup`). One key per member id.
+  `keys` document (`RepositoryKeyBackup`), encrypted if the person set a passphrase. One key per member id.
 - `meta` and `member` records gain optional `pub` and `sig`. The message signed is
   `recordMessage(groupId, key, record)`: canonical JSON (`canonicalJson`) of the group id, the
   record's key in the file and the record without `sig`, so a record cannot be moved to another
@@ -364,7 +364,19 @@ every record of a new shared-progress group is signed and checked by every app t
 
 - The private `keys` document holds the person's signing keys, so each of their devices signs the same
   section and an owner manages a group from any of them. It is left out of `exportAll` and refused by
-  `importAll`. Whoever can read the person's hidden Drive folder can sign as them.
+  `importAll`. Until the person sets a passphrase, whoever can read their hidden Drive
+  folder can sign as them.
+- With a passphrase (`protectKeys`, `SigningKeyLock.tsx` in Settings) every `sign` record becomes a
+  `lockedSign`: the PKCS #8 key in AES-256-GCM, bound to its public key, under one key derived from the
+  passphrase (`passphrase.ts`). The `lock` record holds the salt and a value that tells a wrong passphrase
+  from a right one. All are replaced in one write, at version 2 (`LOCKED_KEYS_SCHEMA_VERSION`), so an older app
+  refuses the document. A device keeps the derived key, non-extractable, under `signlock`; the passphrase is not stored.
+- `keyLock` is `locked` on a device that was not given the current passphrase. It still shows its groups and
+  signs with keys it already holds, but signing with another or making a new one throws `KeysLockedError`
+  (`errorCode: 'keysLocked'`). `unlockKeys` also re-encrypts keys two devices locked at the same moment;
+  `lockReadableKeys`, on every sync, encrypts one that a device added before it knew of the passphrase.
+- Choosing a new passphrase on a locked device removes the keys it cannot open: members join again, and
+  an owner's device that still holds its key replaces it (`rekey`).
 - An owner's key made without a backup is replaced by itself (`rekey`): the new key is made, and once it is
   in Drive (`backupState` is `saved`) the old key signs a chain link to it, as in a handover. The owner
   gets a new member id and the old section is marked left. If the membership save is lost, or another device still has the

@@ -48,8 +48,10 @@ describe('PathImport', () => {
     await chooseFile(JSON.stringify(exported));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add to my plan' })));
 
-    await chooseFile(JSON.stringify(exported));
+    await chooseFile(JSON.stringify({ ...exported, path: { ...exported.path, title: 'Other', steps: [{ title: 'Basics', url: 'https://example.org/1' }] } }));
 
+    expect(screen.getByText('This updates “Learn Python”: 1 changed, 0 added, 1 removed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Update the path' })).toBeTruthy();
     expect(screen.getByText(/already in your plan/)).toBeTruthy();
     expect(screen.queryByLabelText('Start date')).toBeNull();
   });

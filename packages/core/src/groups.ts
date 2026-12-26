@@ -38,7 +38,7 @@ import type { LocalStorePort } from './ports';
 import type { Repository } from './repository';
 import { occurrence } from './schedule';
 import type { GroupSealer } from './sealing';
-import { canonicalJson, type GroupSigner } from './signing';
+import { canonicalJson, KeysLockedError, type GroupSigner, type KeyLock } from './signing';
 
 /** How many days of completion history a member publishes to a group. */
 export const GROUP_WINDOW_DAYS = 60;
@@ -108,7 +108,7 @@ export interface GroupPreview {
 }
 
 /** Failures a card can explain in its own words instead of showing the raw message. */
-export type GroupErrorCode = 'signingKeyMissing';
+export type GroupErrorCode = 'signingKeyMissing' | 'keysLocked';
 
 interface CachedGroup {
   doc: GroupDoc;
@@ -1089,9 +1089,28 @@ export class GroupManager {
     return this.inFlight;
   }
 
+  /** Whether my signing keys in Drive are encrypted with a passphrase. */
+  keyLock(): Promise<KeyLock> {
+    return this.signer.keyLock();
+  }
+
+  /** Encrypt my signing keys in Drive with a passphrase. On a locked device this gives up the keys only the lost passphrase opens. */
+  async protectKeys(passphrase: string): Promise<void> {
+    await this.signer.protectKeys(passphrase);
+    this.emit();
+  }
+
+  /** Give this device the passphrase set on another. @throws WrongPassphraseError */
+  async unlockKeys(passphrase: string): Promise<void> {
+    await this.signer.unlockKeys(passphrase);
+    await this.sync();
+    this.emit();
+  }
+
   // ---- internals ---------------------------------------------------------
 
   private async run(): Promise<void> {
+    await this.signer.lockReadableKeys();
     for (const [id, m] of Object.entries(this.repo.memberships())) {
       if (m.left) continue;
       try {
@@ -1099,7 +1118,7 @@ export class GroupManager {
       } catch (err) {
         const cached = this.cache.get(id);
         const error = err instanceof Error ? err.message : String(err);
-        const errorCode = err instanceof SigningKeyMissingError ? ('signingKeyMissing' as const) : undefined;
+        const errorCode = err instanceof SigningKeyMissingError ? ('signingKeyMissing' as const) : err instanceof KeysLockedError ? ('keysLocked' as const) : undefined;
         this.failures.set(id, err);
         if (cached) await this.setCache(id, { doc: cached.doc, version: cached.version, error, ...(errorCode ? { errorCode } : {}) });
       }
@@ -1144,6 +1163,8 @@ export class GroupManager {
       await this.setCache(id, { doc, version });
       return;
     }
+    // The group shows even if my own section then cannot be signed here.
+    if (!cached) await this.setCache(id, { doc, version });
     let mustPush = Object.entries(doc.records).some(([k, rec]) => !(k in keepInFile) && remote.records[k]?.hlc !== rec.hlc);
 
     // After a handover the group record carries the new owner's key: follow it, and with it who owns the group.
@@ -1227,6 +1248,7 @@ export class GroupManager {
   private async replacementId(groupId: string, m: Membership, meta: GroupMeta): Promise<string | undefined> {
     if (m.role !== 'owner' || meta.successor || owners(meta).length >= MAX_OWNERS) return undefined;
     if (this.signer.backupState(m.memberId) !== 'none' || meta.pub !== (await this.signer.existingPublicKey(m.memberId))) return undefined;
+    if ((await this.signer.keyLock()) === 'locked') return undefined;
     const noted = await this.store.get<unknown>(REKEY_PREFIX + groupId);
     const next = typeof noted === 'string' ? noted : `m_${crypto.randomUUID()}`;
     if (next !== noted) {

@@ -1,4 +1,4 @@
-import { defaultsForLanguage, type FixedCycle } from '@kavanu/core';
+import { defaultsForLanguage, type FixedCycle, type PathChanges } from '@kavanu/core';
 import { fr, frCycleNames } from './i18n.fr';
 
 export type Locale = 'en' | 'he' | 'fr';
@@ -226,7 +226,12 @@ const en = {
   pathImportDays: 'Study on',
   pathImportEveryDay: 'None selected means every day.',
   pathImportAgain: 'This path is already in your plan. Its steps are updated; your schedule and progress stay.',
+  pathImportChanges: ({ currentTitle, added, removed, changed }: PathChanges) =>
+    added + removed + changed === 0
+      ? `This updates “${currentTitle}”. Its steps are the same.`
+      : `This updates “${currentTitle}”: ${changed} changed, ${added} added, ${removed} removed.`,
   pathImportAdd: 'Add to my plan',
+  pathImportUpdate: 'Update the path',
   pathImportDone: (title: string) => `Added “${title}” to your plan.`,
   pathImportFailed: 'That file could not be imported, and nothing was changed. Choose a path file exported from StepByLearn.',
   deleteLocal: 'Delete local data',
@@ -440,6 +445,17 @@ const en = {
   passphraseShort: (min: number) => `A passphrase has at least ${min} characters.`,
   passphraseDiffers: 'The two passphrases are not the same.',
   passphraseWrong: 'That passphrase does not open this group\'s key.',
+  signingLockSet: 'Lock your group keys with a passphrase',
+  signingLockChange: 'Your group keys are locked with a passphrase',
+  signingLockOff: 'The keys that sign your entries in groups are kept in your Google Drive so that all your devices can use them. Whoever gets into your Google account could use them too. A passphrase encrypts them.',
+  signingLockOn: 'The keys that sign your entries in groups are encrypted in your Google Drive. A new device asks for the passphrase once. You can choose a new one here.',
+  signingLockHint: 'Choose a few unrelated words and keep them somewhere safe: nobody can recover a forgotten passphrase. It does not protect against a copy of the keys someone took earlier. Update Az Kavanu on your other devices first.',
+  signingLockSave: 'Lock with this passphrase',
+  signingLocked: 'Your group keys are locked. Enter your passphrase to update your groups from this device.',
+  signingUnlockHint: 'Enter the passphrase you chose in Settings on another device. This device asks only once.',
+  signingForgot: 'I forgot the passphrase',
+  signingForgotHint: 'First try a device where your groups still work: you can choose a new passphrase there without losing anything. If there is none, choose a new one here. You will then have to join your groups again, and groups you own can be managed only from a device that still has their key.',
+  confirmSigningForgot: 'Give up the keys that only the old passphrase opens?',
   privateKeyLost: "This device no longer has the key your members' data is sealed to, so it cannot be read here, and what was sealed to it cannot be recovered. Choose a passphrase to make a new key; members' data appears again after each of them next opens the app.",
   errInvitationRequired: 'This group keeps members\' data to its organizer. Open the invitation link the organizer sent you, not the file.',
   errStaleGroup: 'This group file looks older than the group is, so it is not safe to join from it. Ask the organizer for a new invitation.',
@@ -974,7 +990,12 @@ const he: Strings = {
   pathImportDays: 'ללמוד בימים',
   pathImportEveryDay: 'אם לא סומן יום, הלימוד יהיה בכל יום.',
   pathImportAgain: 'המסלול הזה כבר בתוכנית שלכם. השלבים שלו יתעדכנו, ולוח הזמנים וההתקדמות יישארו.',
+  pathImportChanges: ({ currentTitle, added, removed, changed }) =>
+    added + removed + changed === 0
+      ? `הייבוא יעדכן את ״${currentTitle}״. השלבים זהים.`
+      : `הייבוא יעדכן את ״${currentTitle}״. שלבים שהשתנו: ${changed}, שנוספו: ${added}, שהוסרו: ${removed}.`,
   pathImportAdd: 'הוספה לתוכנית',
+  pathImportUpdate: 'עדכון המסלול',
   pathImportDone: (title) => `״${title}״ נוסף לתוכנית.`,
   pathImportFailed: 'לא ניתן היה לייבא את הקובץ, ושום דבר לא השתנה. בחרו קובץ מסלול שיוצא מ־StepByLearn.',
   deleteLocal: 'מחיקת נתונים מקומיים',
@@ -1188,6 +1209,17 @@ const he: Strings = {
   passphraseShort: (min) => `בסיסמה צריכים להיות לפחות ${min} תווים.`,
   passphraseDiffers: 'שתי הסיסמאות אינן זהות.',
   passphraseWrong: 'הסיסמה הזאת לא פותחת את מפתח הקבוצה.',
+  signingLockSet: 'נעילת מפתחות הקבוצות בסיסמה',
+  signingLockChange: 'מפתחות הקבוצות נעולים בסיסמה',
+  signingLockOff: 'המפתחות שחותמים על הרישומים שלך בקבוצות נשמרים ב־Google Drive שלך, כדי שכל המכשירים שלך יוכלו להשתמש בהם. גם מי שייכנס לחשבון Google שלך יוכל להשתמש בהם. סיסמה מצפינה אותם.',
+  signingLockOn: 'המפתחות שחותמים על הרישומים שלך בקבוצות מוצפנים ב־Google Drive שלך. מכשיר חדש מבקש את הסיסמה פעם אחת. אפשר לבחור כאן סיסמה חדשה.',
+  signingLockHint: 'כדאי לבחור כמה מילים לא קשורות ולשמור אותן במקום בטוח: אי אפשר לשחזר סיסמה שנשכחה. היא לא מגינה מפני עותק של המפתחות שמישהו לקח קודם. לפני כן יש לעדכן את אז קבענו במכשירים האחרים.',
+  signingLockSave: 'נעילה עם הסיסמה הזאת',
+  signingLocked: 'מפתחות הקבוצות שלך נעולים. כדי לעדכן את הקבוצות מהמכשיר הזה צריך להזין את הסיסמה.',
+  signingUnlockHint: 'זאת הסיסמה שבחרת בהגדרות במכשיר אחר. המכשיר הזה מבקש אותה רק פעם אחת.',
+  signingForgot: 'שכחתי את הסיסמה',
+  signingForgotHint: 'קודם כדאי לנסות מכשיר שבו הקבוצות עדיין עובדות: שם אפשר לבחור סיסמה חדשה בלי לאבד דבר. אם אין כזה, אפשר לבחור סיסמה חדשה כאן. אחר כך צריך להצטרף מחדש לקבוצות, וקבוצות שבבעלותך אפשר לנהל רק ממכשיר שהמפתח שלהן עדיין בו.',
+  confirmSigningForgot: 'לוותר על המפתחות שרק הסיסמה הישנה פותחת?',
   privateKeyLost: 'במכשיר הזה כבר אין את המפתח שאליו מוצפנים נתוני החברים, ולכן אי אפשר לקרוא אותם כאן, ומה שהוצפן אליו לא ניתן לשחזור. בחירת סיסמה יוצרת מפתח חדש, ונתוני החברים יופיעו שוב אחרי שכל אחד מהם יפתח את האפליקציה.',
   errInvitationRequired: 'בקבוצה הזו הנתונים של החברים נשמרים רק למארגן. פתחו את קישור ההזמנה שהמארגן שלח, ולא את הקובץ.',
   errStaleGroup: 'קובץ הקבוצה נראה ישן יותר ממה שהקבוצה היא, ולכן לא בטוח להצטרף ממנו. בקשו מהמארגן הזמנה חדשה.',

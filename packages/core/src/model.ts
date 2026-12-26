@@ -28,6 +28,11 @@ export const TRACK_STEPS_SCHEMA_VERSION = 4;
  * list the members the owner approved and hand the group over to a new owner.
  */
 export const GROUP_SCHEMA_VERSION = 4;
+/**
+ * 2 is a `keys` document whose signing keys are encrypted with a passphrase; an older app would find no key in it,
+ * so it must refuse the document instead. Written only once the person sets a passphrase.
+ */
+export const LOCKED_KEYS_SCHEMA_VERSION = 2;
 /** 5 is a signed group whose group record also lists members the owner removed; written only once someone is removed. */
 export const REMOVAL_GROUP_SCHEMA_VERSION = 5;
 /** 6 is a signed group made for one meeting: its group record has `meeting` instead of `track`, and members' sections may carry an answer. */
@@ -404,14 +409,19 @@ export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   return groupDocSchema.parse(raw);
 }
 
+const wrappedSecret = { salt: base64Url.length(22), iv: base64Url.length(16), ct: base64Url.max(500), iterations: z.number().int().min(100_000).max(5_000_000) };
+
 /**
  * A key of a group the person is in, kept in their private documents so that all their devices can use it.
- * A signing key is stored as it is: the hidden Drive folder is as private as the rest of what is synced there.
+ * A signing key is stored as it is until the person sets a passphrase, then as `lockedSign`; the `lock` record
+ * says how to derive the key that opens those, and holds a value that shows whether a passphrase is the right one.
  * An organizer's sealing key opens other people's data, so it is stored only encrypted with a passphrase.
  */
 export const privateKeyRecordSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('sign'), pub: publicKey, pkcs8: base64Url.max(400), hlc }),
-  z.object({ kind: z.literal('seal'), pub: publicKey, salt: base64Url.length(22), iv: base64Url.length(16), ct: base64Url.max(500), iterations: z.number().int().min(100_000).max(5_000_000), hlc }),
+  z.object({ kind: z.literal('lockedSign'), pub: publicKey, ...wrappedSecret, hlc }),
+  z.object({ kind: z.literal('lock'), ...wrappedSecret, hlc }),
+  z.object({ kind: z.literal('seal'), pub: publicKey, ...wrappedSecret, hlc }),
   z.object({ kind: z.literal('removed'), hlc }),
 ]);
 export type PrivateKeyRecord = z.infer<typeof privateKeyRecordSchema>;
@@ -467,7 +477,7 @@ export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = schemaVersionOf(raw);
-  const supported = kind === 'tracks' ? TRACK_STEPS_SCHEMA_VERSION : SCHEMA_VERSION;
+  const supported = kind === 'tracks' ? TRACK_STEPS_SCHEMA_VERSION : kind === 'keys' ? LOCKED_KEYS_SCHEMA_VERSION : SCHEMA_VERSION;
   if (typeof version === 'number' && version > supported) throw new SchemaTooNewError(name, version, supported);
   return schemas[kind].parse(raw);
 }

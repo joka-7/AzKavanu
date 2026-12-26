@@ -117,7 +117,9 @@
         Groups made since entries were signed work like this: each member's device makes a signing key
         and saves it in the hidden app folder of that member's own Google Drive, so their other devices can
         update the same entry; no other member can see it. Someone who got into a member's Google account
-        could use it to change that member's entries, or to manage the groups they own. Keys made before
+        could use it to change that member's entries, or to manage the groups they own. A member can choose a
+        passphrase in Settings: these keys are then saved in Drive only encrypted with it. The passphrase itself
+        is never saved or sent, and it does not protect against a copy of the keys taken before. Keys made before
         24 December 2026 stay on the device that made them; an owner's is replaced the next time the app syncs there. Every entry is signed
         with it, and each member's app ignores an entry whose signature does not match, so a change
         another member makes to your entry has no effect. Groups made before this are not signed. The
@@ -309,7 +311,7 @@
         </p>
         <p>
           בקבוצות שנוצרו מאז שהרישומים נחתמים זה עובד כך: המכשיר של כל חבר יוצר מפתח חתימה ושומר אותו
-          בתיקיית היישום הנסתרת ב־Google Drive של אותו חבר, כדי שגם המכשירים האחרים שלו יוכלו לעדכן את אותו רישום; אף חבר אחר לא רואה אותו. מי שנכנס לחשבון Google של חבר יכול להשתמש בו כדי לשנות את הרישומים שלו או לנהל קבוצות שבבעלותו. מפתחות שנוצרו לפני 24 בדצמבר 2026 נשארים במכשיר שיצר אותם; מפתח של בעלי קבוצה מוחלף בסנכרון הבא של האפליקציה שם. כל רישום נחתם בו, והאפליקציה של כל חבר
+          בתיקיית היישום הנסתרת ב־Google Drive של אותו חבר, כדי שגם המכשירים האחרים שלו יוכלו לעדכן את אותו רישום; אף חבר אחר לא רואה אותו. מי שנכנס לחשבון Google של חבר יכול להשתמש בו כדי לשנות את הרישומים שלו או לנהל קבוצות שבבעלותו. אפשר לבחור סיסמה בהגדרות, ואז המפתחות האלה נשמרים ב־Drive רק כשהם מוצפנים בה. הסיסמה עצמה לא נשמרת ולא נשלחת, והיא לא מגינה מפני עותק של המפתחות שנלקח קודם. מפתחות שנוצרו לפני 24 בדצמבר 2026 נשארים במכשיר שיצר אותם; מפתח של בעלי קבוצה מוחלף בסנכרון הבא של האפליקציה שם. כל רישום נחתם בו, והאפליקציה של כל חבר
           מתעלמת מרישום שהחתימה שלו אינה תואמת, ולכן שינוי שחבר אחר עושה ברישום שלך אינו משפיע. קבוצות
           שנוצרו קודם אינן חתומות. המכשיר של הבעלים שומר גם את העותק האחרון של קובץ הקבוצה, כדי שיוכלו
           להחזיר את הקובץ אם נפגע או נמחק.

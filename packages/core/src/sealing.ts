@@ -1,7 +1,8 @@
 /** Sealing of a member's data to the organizer: ECDH P-256 per write, HKDF-SHA-256, AES-256-GCM, all platform Web Crypto. */
+import { fromBase64Url, toBase64Url } from './base64url';
 import type { SealingKeyBackup } from './keyBackup';
+import { deriveWrappingKey, requireLongPassphrase, unwrapSecret, wrapSecret } from './passphrase';
 import type { LocalStorePort } from './ports';
-import { fromBase64Url, toBase64Url } from './signing';
 
 /** What is stored in a member's section instead of their plain data. All fields are base64url. */
 export interface SealedBlob {
@@ -45,18 +46,6 @@ export class SealOpenError extends Error {
   }
 }
 
-export class WrongPassphraseError extends Error {
-  constructor() {
-    super('The passphrase does not open this key');
-    this.name = 'WrongPassphraseError';
-  }
-}
-
-/** The shortest passphrase accepted: whoever got hold of the encrypted key could try guesses without limit. */
-export const MIN_PASSPHRASE_LENGTH = 12;
-/** OWASP's figure for PBKDF2 with SHA-256; stored with each key, so it can be raised later. */
-const PBKDF2_ITERATIONS = 600_000;
-
 const KEY_PREFIX = 'sealkey:';
 const PREPARED_PREFIX = 'sealkey-next:';
 const CURVE = { name: 'ECDH', namedCurve: 'P-256' } as const;
@@ -77,12 +66,6 @@ async function contentKey(privateKey: CryptoKey, peerPublic: CryptoKey, context:
     false,
     ['encrypt', 'decrypt'],
   );
-}
-
-async function wrappingKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
-  // Normalised, so the same words typed on another keyboard give the same key.
-  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase.trim().normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
 const importPublic = (key: string): Promise<CryptoKey> => crypto.subtle.importKey('raw', fromBase64Url(key), CURVE, false, []);
@@ -112,16 +95,13 @@ export class WebCryptoSealer implements GroupSealer {
 
   async prepareBackedUp(keyId: string, passphrase: string): Promise<string> {
     if (!this.backup) throw new Error('This device keeps no key backup');
-    if (passphrase.trim().length < MIN_PASSPHRASE_LENGTH) throw new Error(`A passphrase has at least ${MIN_PASSPHRASE_LENGTH} characters`);
+    requireLongPassphrase(passphrase);
     const pair = await crypto.subtle.generateKey(CURVE, true, ['deriveBits']);
     const publicKey = toBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
     const pkcs8 = await crypto.subtle.exportKey('pkcs8', pair.privateKey);
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await wrappingKey(passphrase, salt, PBKDF2_ITERATIONS);
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(publicKey) }, key, pkcs8);
+    const wrapped = await wrapSecret(await deriveWrappingKey(passphrase), publicKey, pkcs8);
     const abandoned = await this.store.get<StoredKey>(PREPARED_PREFIX + keyId);
-    await this.backup.saveSealingKey({ pub: publicKey, salt: toBase64Url(salt), iv: toBase64Url(iv), ct: toBase64Url(new Uint8Array(ct)), iterations: PBKDF2_ITERATIONS });
+    await this.backup.saveSealingKey({ pub: publicKey, ...wrapped });
     const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, CURVE, false, ['deriveBits']);
     await this.store.set(PREPARED_PREFIX + keyId, { publicKey, privateKey } satisfies StoredKey);
     if (abandoned) await this.backup.removeSealingKey(abandoned.publicKey);
@@ -140,13 +120,7 @@ export class WebCryptoSealer implements GroupSealer {
   async unlock(keyId: string, publicKey: string, passphrase: string): Promise<void> {
     const saved = this.backup?.readSealingKey(publicKey);
     if (!saved) throw new Error('There is no backup of this key');
-    const key = await wrappingKey(passphrase, fromBase64Url(saved.salt), saved.iterations);
-    let pkcs8: ArrayBuffer;
-    try {
-      pkcs8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64Url(saved.iv), additionalData: new TextEncoder().encode(publicKey) }, key, fromBase64Url(saved.ct));
-    } catch {
-      throw new WrongPassphraseError();
-    }
+    const pkcs8 = await unwrapSecret(await deriveWrappingKey(passphrase, saved), publicKey, saved);
     const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, CURVE, false, ['deriveBits']);
     await this.store.set(KEY_PREFIX + keyId, { publicKey, privateKey } satisfies StoredKey);
   }

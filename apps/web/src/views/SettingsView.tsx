@@ -15,6 +15,7 @@ import { Icon } from './Icon';
 import { AiSettings } from './AiSettings';
 import { clearAi } from '../platform/aiStore';
 import { PathImport } from './PathImport';
+import { SigningKeyLock } from './SigningKeyLock';
 
 interface AppLink {
   readonly label: 'linkGithub' | 'linkWebsite' | 'linkCode' | 'privacy' | 'linkFeedback';
@@ -169,6 +170,7 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
           </p>
         )}
         {status.state !== 'unconfigured' && <p className="muted small">{t.drivePrivacy}</p>}
+        {sync.connected && sync.groups && <SigningKeyLock groups={sync.groups} />}
       </section>
 
       <section className="card">

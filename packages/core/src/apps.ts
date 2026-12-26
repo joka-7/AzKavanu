@@ -1,4 +1,4 @@
-import type { ISODate } from './dates';
+import { isRealDate, type ISODate } from './dates';
 
 /** Where the user's own study apps live. Change here if either moves to another address. */
 export const APP_BASE = {
@@ -197,7 +197,7 @@ export function resolveAppLinks(session: { appRef?: AppRef | undefined }, origin
 export function parseDoneHash(hash: string): LinkOrigin | null {
   const match = /^#done=([^&]{1,100})&day=(\d{4}-\d{2}-\d{2})$/.exec(hash);
   const [, track, date] = match ?? [];
-  if (!track || !date) return null;
+  if (!track || !date || !isRealDate(date)) return null;
   try {
     return { trackId: decodeURIComponent(track), date };
   } catch {

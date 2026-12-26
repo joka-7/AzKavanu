@@ -22,6 +22,7 @@ import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
 import { SealKeyBackup } from './SealKeyBackup';
+import { SigningKeyLock } from './SigningKeyLock';
 import { PendingMembers } from './PendingMembers';
 
 /** What one tab of the two shows; both are kept in the same kind of shared file. */
@@ -891,6 +892,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       {owner && <PendingMembers group={group} busy={busy} run={run} onNotice={setNotice} />}
       {group.errorCode === 'signingKeyMissing' ? (
         <KeyMissingNotice group={group} groups={groups} />
+      ) : group.errorCode === 'keysLocked' ? (
+        <SigningKeyLock groups={groups} />
       ) : (
         group.error && <p className="error" role="alert">{group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>
       )}
