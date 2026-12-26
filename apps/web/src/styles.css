@@ -628,3 +628,9 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .screen-switch small { font-size: 0.78rem; font-weight: 400; line-height: 1.3; text-wrap: balance; }
 .screen-switch button[aria-pressed='true'] { background: var(--surface); border-color: var(--accent); color: var(--accent); }
 .screen-switch button[aria-pressed='true'] small { color: var(--text); }
+
+/* Meetings on the day page and in the month: a square, so they are told from a study's round dot without the colour. */
+.session.meeting { --track: var(--accent); }
+.dot-meeting { width: 7px; height: 7px; border-radius: 1px; background: var(--accent); }
+.chip-group { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; white-space: normal; }
+.chip-group svg { width: 14px; height: 14px; flex: none; }

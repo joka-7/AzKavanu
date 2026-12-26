@@ -261,7 +261,7 @@ export function App() {
         {section && section.screens.length > 1 && <ScreenSwitch label={section.label} screens={section.screens} current={tab} onPick={goTab} />}
         <ViewBoundary key={tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
-        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => goTab('tracks')} />}
+        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => goTab('tracks')} onOpenMeetings={() => goTab('meetings')} />}
         {tab === 'tracks' && <TracksView />}
         {tab === 'progress' && (
           <ProgressView

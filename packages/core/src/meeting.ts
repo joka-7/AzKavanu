@@ -1,4 +1,4 @@
-import { addDays, toISODate, toLocalDate } from './dates';
+import { addDays, toISODate, toLocalDate, type ISODate } from './dates';
 import type { Meeting } from './model';
 
 /** The offset of `timeZone` from UTC, in milliseconds, at the moment `at`. */
@@ -43,6 +43,31 @@ function meets(recurrence: NonNullable<Meeting['recurrence']>, weekday: number, 
   }
 }
 
+/** When and how often a meeting takes place. */
+type MeetingTimes = Pick<Meeting, 'startsAt' | 'timeZone' | 'recurrence' | 'dayStarts'>;
+
+/** The start of the meeting's occurrence on `date`, a date in the meeting's own time zone, or `null` if it does not take place then. */
+function startOnOwnDate(meeting: MeetingTimes, date: ISODate): number | null {
+  const [firstDate = '', usualTime = ''] = meeting.startsAt.split('T');
+  if (!meeting.recurrence) return date === firstDate ? meetingStart(meeting) : null;
+  if (date < firstDate) return null;
+  const local = toLocalDate(date);
+  if (!meets(meeting.recurrence, local.getDay(), local.getDate())) return null;
+  return meetingStart({ startsAt: `${date}T${meeting.dayStarts?.[String(local.getDay())] ?? usualTime}`, timeZone: meeting.timeZone });
+}
+
+/**
+ * The meeting's starts, in milliseconds since the epoch, that fall on `date` on this device's clock.
+ * None while its time is still being voted on, since `startsAt` is then only the earliest candidate.
+ */
+export function meetingStartsOnDay(meeting: MeetingTimes & Pick<Meeting, 'options' | 'chosen'>, date: ISODate): number[] {
+  if (meeting.options && meeting.chosen === undefined) return [];
+  // The same moment can be the day before or after in the meeting's own time zone.
+  return [addDays(date, -1), date, addDays(date, 1)]
+    .map((own) => startOnOwnDate(meeting, own))
+    .filter((start): start is number => start !== null && toISODate(new Date(start)) === date);
+}
+
 /**
  * The start, in milliseconds since the epoch, of the meeting's next occurrence: one that has not
  * ended by `now`, so a meeting that is on right now still counts. A one-off meeting is its own
@@ -54,18 +79,14 @@ export function nextMeetingStart(
   now: number,
 ): number | null {
   const ends = (start: number): number => start + meeting.durationMinutes * 60_000;
-  const { recurrence } = meeting;
-  if (!recurrence) {
+  if (!meeting.recurrence) {
     const start = meetingStart(meeting);
     return ends(start) > now ? start : null;
   }
-  const [firstDate = '', usualTime = ''] = meeting.startsAt.split('T');
+  const [firstDate = ''] = meeting.startsAt.split('T');
   for (let i = 0; i < LOOKAHEAD_DAYS; i++) {
-    const date = addDays(firstDate, i);
-    const local = toLocalDate(date);
-    if (!meets(recurrence, local.getDay(), local.getDate())) continue;
-    const start = meetingStart({ startsAt: `${toISODate(local)}T${meeting.dayStarts?.[String(local.getDay())] ?? usualTime}`, timeZone: meeting.timeZone });
-    if (ends(start) > now) return start;
+    const start = startOnOwnDate(meeting, addDays(firstDate, i));
+    if (start !== null && ends(start) > now) return start;
   }
   return null;
 }

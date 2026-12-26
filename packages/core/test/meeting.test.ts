@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { meetingStart, nextMeetingStart } from '../src';
+import { meetingStart, meetingStartsOnDay, nextMeetingStart, toISODate } from '../src';
 
 describe('meetingStart', () => {
   it.each([
@@ -52,5 +52,32 @@ describe('nextMeetingStart', () => {
     },
   ])('finds the next time of $name', ({ meeting, now, next }) => {
     expect(nextMeetingStart(meeting, at(now))).toBe(next === null ? null : at(next));
+  });
+});
+
+describe('meetingStartsOnDay', () => {
+  // The device's own zone, whatever it is where the tests run, so the expected day is the one written.
+  const base = { timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone };
+  const options = [{ id: 'a', startsAt: '2026-11-17T20:00' }, { id: 'b', startsAt: '2026-11-18T20:00' }];
+  const weekly = { ...base, startsAt: '2026-11-17T20:00', recurrence: { type: 'weekly' as const, daysOfWeek: [2, 4] }, dayStarts: { 4: '09:00' } };
+  it.each([
+    { name: 'a one-off meeting on its day', meeting: { ...base, startsAt: '2026-11-17T20:00' }, date: '2026-11-17', starts: ['2026-11-17T20:00'] },
+    { name: 'a one-off meeting on another day', meeting: { ...base, startsAt: '2026-11-17T20:00' }, date: '2026-11-18', starts: [] },
+    { name: 'a weekly meeting, on a weekday with a time of its own', meeting: weekly, date: '2026-11-19', starts: ['2026-11-19T09:00'] },
+    { name: 'a weekly meeting, before its first date', meeting: weekly, date: '2026-11-12', starts: [] },
+    { name: 'a meeting whose time is still being voted on', meeting: { ...base, startsAt: '2026-11-17T20:00', options }, date: '2026-11-17', starts: [] },
+    { name: 'a meeting whose time was chosen', meeting: { ...base, startsAt: '2026-11-18T20:00', options, chosen: 'b' }, date: '2026-11-18', starts: ['2026-11-18T20:00'] },
+  ])('gives the starts of $name', ({ meeting, date, starts }) => {
+    expect(meetingStartsOnDay(meeting, date)).toEqual(starts.map((startsAt) => meetingStart({ ...base, startsAt })));
+  });
+
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('puts a meeting made in %s on the day it falls on here', (timeZone) => {
+    const meeting = { startsAt: '2026-11-17T12:00', timeZone };
+    const start = meetingStart(meeting);
+    const here = toISODate(new Date(start));
+
+    const found = ['2026-11-16', '2026-11-17', '2026-11-18'].filter((date) => meetingStartsOnDay(meeting, date).length > 0);
+
+    expect(found).toEqual([here]);
   });
 });

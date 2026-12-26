@@ -18,9 +18,10 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useLocale, useRepo } from '../context';
+import { useGroups, useLocale, useRepo } from '../context';
 import { intlFor, type Locale } from '../i18n';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
+import { DayMeetings, meetingsOnDay } from './DayMeetings';
 import { Icon } from './Icon';
 import { startOnDay } from '../when';
 import { useToday } from '../useToday';
@@ -156,7 +157,13 @@ function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthMode
   }
 }
 
-export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => void; initialDate?: ISODate | undefined }) {
+interface CalendarViewProps {
+  onAddTrack: () => void;
+  onOpenMeetings: () => void;
+  initialDate?: ISODate | undefined;
+}
+
+export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: CalendarViewProps) {
   const repo = useRepo();
   const { locale, t } = useLocale();
   const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'remind' | 'note' } | null>(null);
@@ -264,6 +271,10 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
     return ta < tb ? -1 : ta > tb ? 1 : 0;
   });
   const assigned = sessions.filter((s) => !s.optional);
+  const groups = useGroups()?.groups() ?? [];
+  const dayMeetings = meetingsOnDay(groups, selected);
+  const memberships = repo.memberships();
+  const groupNames = new Map(groups.filter((g) => !g.meeting && !g.removed).map((g) => [memberships[g.id]?.trackId, g.name]));
   const doneCount = assigned.filter((s) => repo.isDone(s.trackId, selected)).length;
 
   return (
@@ -290,6 +301,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
         <p className="day-sub">{selectedOther}</p>
         {holidays && <p className="holiday">{holidays}</p>}
       </section>
+        {dayMeetings.length > 0 && <DayMeetings meetings={dayMeetings} onOpenMeetings={onOpenMeetings} />}
         {tracks.length > 0 && (
           <div className="study-head">
             <h3>{t.dayStudy}</h3>
@@ -314,6 +326,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
               const track = trackById.get(s.trackId);
               if (!track) return null;
               const done = repo.isDone(track.id, selected);
+              const groupName = groupNames.get(track.id);
               const url = resolveLink(track, s, locale);
               const extra = resolveExtraLinks(track, s, locale);
               const appLinks = resolveAppLinks(s, { trackId: track.id, date: selected });
@@ -342,6 +355,13 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                   <div className="session-main">
                     <div className="chips">
                       <span className="chip chip-track">{track.title}</span>
+                      {groupName && (
+                        <span className="chip chip-group">
+                          <span className="visually-hidden">{t.navTogether}: </span>
+                          <Icon name="people" />
+                          {groupName}
+                        </span>
+                      )}
                       {run > 1 && <span className="chip chip-streak">{t.streak(run)}</span>}
                       {track.time && (
                         <span className="chip" dir="ltr">
@@ -574,6 +594,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                   .sessions(date)
                   .filter((x) => repo.isDone(x.trackId, date) || (!x.optional && date >= (usedSince.get(x.trackId) ?? date)));
                 const dayDone = daySessions.filter((s) => repo.isDone(s.trackId, date)).length;
+                const meetingCount = meetingsOnDay(groups, date).length;
                 const classes = ['cell'];
                 if (date < month.first || date > month.last) classes.push('other');
                 if (date === today) classes.push('is-today');
@@ -581,8 +602,9 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                 const label = [
                   dayLabel.format(toLocalDate(date)),
                   hebrewDateText(hd, locale),
-                  daySessions.length > 0 ? t.doneOf(dayDone, daySessions.length) : t.dayNothing,
-                ].join(', ');
+                  daySessions.length > 0 ? t.doneOf(dayDone, daySessions.length) : meetingCount === 0 && t.dayNothing,
+                  meetingCount > 0 && t.dayMeetingCount(meetingCount),
+                ].filter(Boolean).join(', ');
                 return (
                   <div
                     key={date}
@@ -613,6 +635,7 @@ export function CalendarView({ onAddTrack, initialDate }: { onAddTrack: () => vo
                           />
                         );
                       })}
+                      {meetingCount > 0 && <span className="dot-meeting" />}
                     </span>
                   </div>
                 );
