@@ -407,6 +407,7 @@ AzKavanu/
 │       │   ├── AppUpdateNotice.tsx
 │       │   ├── BackupNotice.tsx
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
+│       │   ├── ScreenSwitch.tsx
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── SyncStartNotice.tsx
 │       │   ├── TourDialog.tsx
