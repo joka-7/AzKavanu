@@ -380,6 +380,7 @@ AzKavanu/
 │       │   │   ├── AiSettings.tsx
 │       │   │   ├── AiTrackPanel.tsx
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── DayMeetings.tsx
 │       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
@@ -407,6 +408,7 @@ AzKavanu/
 │       │   ├── AppUpdateNotice.tsx
 │       │   ├── BackupNotice.tsx
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
+│       │   ├── ScreenSwitch.tsx
 │       │   ├── StartupError.tsx                  # Shown instead of the app when it cannot start: retry, save a copy, start over
 │       │   ├── SyncStartNotice.tsx
 │       │   ├── TourDialog.tsx

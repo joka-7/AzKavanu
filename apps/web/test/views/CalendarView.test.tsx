@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import type { TrackInput } from '@kavanu/core';
+import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceLocale } from '../../src/deviceLanguage';
+import { SyncController } from '../../src/services';
 import { CalendarView } from '../../src/views/CalendarView';
 import { renderWith, testServices } from '../services';
 
@@ -12,7 +13,7 @@ async function renderCalendar(locale: 'en' | 'he' | 'fr' = 'en') {
   const services = await testServices();
   await setDeviceLocale(services.repo, locale);
   await services.repo.setSetting('calendar', 'gregorian');
-  renderWith(services, <CalendarView onAddTrack={() => {}} />);
+  renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} />);
   return services;
 }
 
@@ -44,7 +45,7 @@ describe('CalendarView', () => {
     await services.repo.setSetting('calendar', 'gregorian');
     await services.repo.saveTrack(daf);
 
-    renderWith(services, <CalendarView onAddTrack={() => {}} initialDate="2026-11-03" />);
+    renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} initialDate="2026-11-03" />);
 
     expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
   });
@@ -60,7 +61,7 @@ describe('CalendarView', () => {
       const services = await testServices();
       await services.repo.setSetting('calendar', 'gregorian');
       const track = await services.repo.saveTrack(daf);
-      renderWith(services, <CalendarView onAddTrack={() => {}} />);
+      renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} />);
 
       await nextMorning();
       await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/, pressed: false })));
@@ -98,7 +99,7 @@ describe('CalendarView', () => {
     await services.repo.setSetting('calendar', 'gregorian');
     if (withTrack) await services.repo.saveTrack(daf);
 
-    renderWith(services, <CalendarView onAddTrack={() => {}} />);
+    renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} />);
 
     expect(within(grid()).getAllByRole('gridcell', { name: expected })).toHaveLength(1);
   });
@@ -222,5 +223,60 @@ describe('CalendarView', () => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Berachot' })));
 
     expect(screen.getByText('You finished Berachot!')).toBeTruthy();
+  });
+
+  describe('what is done with others', () => {
+    async function renderWithGroups() {
+      const store = new MemoryStore();
+      const repo = new Repository(store, 'dev_dana');
+      await repo.load();
+      await repo.setSetting('calendar', 'gregorian');
+      const sync = new SyncController(repo, store, null);
+      const groups = new GroupManager(repo, store, new MemoryGroupFiles(), new WebCryptoSigner(store), () => '2026-11-12');
+      sync.groups = groups;
+      const onOpenMeetings = vi.fn();
+      renderWith(await testServices({ repo, sync }), <CalendarView onAddTrack={() => {}} onOpenMeetings={onOpenMeetings} />);
+      return { repo, groups, onOpenMeetings };
+    }
+    const evening = { name: 'Study evening', displayName: 'Dana', startsAt: '2026-11-17T19:30', timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone, durationMinutes: 90, where: "Dana's place" };
+
+    it('marks the day of a meeting in the month, and lists the meeting on that day only', async () => {
+      const { groups, onOpenMeetings } = await renderWithGroups();
+      await act(async () => {
+        await groups.createMeeting(evening);
+      });
+      expect(screen.queryByText('Study evening')).toBeNull();
+
+      fireEvent.click(cell(/\s17 November 2026, .*5787, 1 meeting$/));
+
+      expect(screen.getByText('Study evening')).toBeTruthy();
+      expect(screen.getByText("Dana's place")).toBeTruthy();
+      expect(screen.getByText(/^(19:30|7:30\sPM)$/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Go to the meeting: Study evening' }));
+      expect(onOpenMeetings).toHaveBeenCalledOnce();
+    });
+
+    it('opens the call of an online meeting from the day', async () => {
+      const { groups } = await renderWithGroups();
+      await act(async () => {
+        await groups.createMeeting({ ...evening, startsAt: '2026-11-12T19:30', where: 'https://meet.example/abc' });
+      });
+
+      expect(screen.getByRole('link', { name: 'Join the meeting' }).getAttribute('href')).toBe('https://meet.example/abc');
+    });
+
+    it('names the group on the study of its track, and on no other', async () => {
+      const { repo, groups } = await renderWithGroups();
+      const track = await repo.saveTrack(daf);
+      await repo.saveTrack({ ...daf, title: 'Alone' });
+      await act(async () => {
+        await groups.createGroup({ name: 'Morning group', displayName: 'Dana', trackId: track.id });
+      });
+
+      const named = screen.getAllByText(/Morning group/).map((chip) => chip.closest('li')?.textContent);
+
+      expect(named).toHaveLength(1);
+      expect(named[0]).toContain('Daf Yomi');
+    });
   });
 });

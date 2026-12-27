@@ -34,6 +34,11 @@ function currentTab(): string | null {
   return tab?.textContent || tab?.getAttribute('aria-label') || null;
 }
 
+/** The screen picked in the switch at the top of a section that has two. */
+function currentScreen(): string | null {
+  return document.querySelector('.screen-switch [aria-pressed="true"] span')?.textContent ?? null;
+}
+
 describe('App', () => {
   // The screens App loads on demand: compiled once up front, so a test does not wait on the first load.
   beforeAll(async () => {
@@ -84,7 +89,7 @@ describe('App', () => {
     expect(currentTab()).toBe(calendarTab);
   });
 
-  it('opens the Groups tab for an invitation link opened in a tab that already shows the app', async () => {
+  it('opens Study groups for an invitation link opened in a tab that already shows the app', async () => {
     renderWith(await testServices(), <App />);
     expect(currentTab()).toBe('Calendar');
 
@@ -93,7 +98,13 @@ describe('App', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
 
-    expect(currentTab()).toBe('Groups');
+    expect(currentTab()).toBe('Together');
+    expect(currentScreen()).toBe('Study groups');
+
+    // Leaving and coming back finds the invitation still waiting, not the meetings.
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Together' }));
+    expect(currentScreen()).toBe('Study groups');
   });
 
   it('stays on the current tab when the language changes while an invitation is pending', async () => {
@@ -113,18 +124,20 @@ describe('App', () => {
     renderWith(await testServices(), <App />);
     expect(history.state).toEqual({ kavanuTab: 'calendar' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tracks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'My study' }));
     await settle(); // the Tracks screen loads on demand
 
     expect(history.state).toEqual({ kavanuTab: 'tracks' });
-    expect(currentTab()).toBe('Tracks');
+    expect(currentTab()).toBe('My study');
+    expect(currentScreen()).toBe('Tracks');
   });
 
   it.each([
-    ['an entry made for the Tracks tab', { kavanuTab: 'tracks' }, 'Tracks'],
-    ['an entry that names no tab', null, 'Calendar'],
-    ['an entry that names a tab there is not', { kavanuTab: 'nowhere' }, 'Calendar'],
-  ])('shows the tab of the history entry Back arrives at: %s', async (_name, state, expected) => {
+    ['an entry made for the Tracks tab', { kavanuTab: 'tracks' }, 'My study', 'Tracks'],
+    ['an entry made for the Progress screen', { kavanuTab: 'progress' }, 'My study', 'Progress'],
+    ['an entry that names no tab', null, 'Calendar', null],
+    ['an entry that names a tab there is not', { kavanuTab: 'nowhere' }, 'Calendar', null],
+  ])('shows the tab of the history entry Back arrives at: %s', async (_name, state, expected, expectedScreen) => {
     renderWith(await testServices(), <App />);
     await settle();
 
@@ -134,30 +147,51 @@ describe('App', () => {
     await settle();
 
     expect(currentTab()).toBe(expected);
+    expect(currentScreen()).toBe(expectedScreen);
   });
 
-  it('shows the five tabs, with no switch above them', async () => {
+  it('shows three tabs, and no switch above the calendar', async () => {
     renderWith(await testServices(), <App />);
 
-    expect(within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendar', 'Tracks', 'Progress', 'Groups', 'Meetings']);
-    expect(screen.queryByRole('button', { name: 'Meet' })).toBeNull();
+    expect(within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendar', 'My study', 'Together']);
+    expect(currentScreen()).toBeNull();
+  });
+
+  it.each([
+    ['My study', ['Tracks', 'Progress']],
+    ['Together', ['Meetings', 'Study groups']],
+  ])('%s opens its first screen and switches to the other, which is a history entry too', async (tab, [first, second]) => {
+    renderWith(await testServices(), <App />);
+    fireEvent.click(screen.getByRole('button', { name: tab }));
+    await settle();
+    expect(currentScreen()).toBe(first);
+
+    fireEvent.click(within(screen.getByRole('group', { name: tab })).getByRole('button', { name: second! }));
+    await settle();
+    expect(currentScreen()).toBe(second);
+    expect(currentTab()).toBe(tab);
+
+    // The section's own tab does not throw the person back to its first screen.
+    fireEvent.click(screen.getByRole('button', { name: tab }));
+    expect(currentScreen()).toBe(second);
   });
 
   describe('a meeting link from LetsTalk', () => {
     const link = '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90';
 
-    it('fills the new-meeting form on the Meetings tab, is cleared from the address, and does not come back once left', async () => {
+    it('fills the new-meeting form on the Meetings screen, is cleared from the address, and does not come back once left', async () => {
       history.replaceState(null, '', link);
       renderWith(await connectedServices(), <App />);
       await settle();
 
-      expect(currentTab()).toBe('Meetings');
+      expect(currentTab()).toBe('Together');
+      expect(currentScreen()).toBe('Meetings');
       expect(location.hash).toBe('');
       expect(screen.getByLabelText<HTMLInputElement>('Meeting name').value).toBe('Study evening');
 
       fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
       await settle();
-      fireEvent.click(screen.getByRole('button', { name: 'Meetings' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Together' }));
       await settle();
 
       expect(screen.queryByLabelText('Meeting name')).toBeNull();

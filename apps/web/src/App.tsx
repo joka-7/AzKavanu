@@ -6,6 +6,7 @@ import { BackupNotice } from './BackupNotice';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { useConfirm } from './confirm';
 import { InstallBanner } from './InstallBanner';
+import { ScreenSwitch, type ScreenChoice } from './ScreenSwitch';
 import { SyncStartNotice } from './SyncStartNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { parseJoinHash } from './joinLink';
@@ -25,10 +26,21 @@ const TEXT_SIZES: Record<string, string> = { small: '90%', normal: '100%', large
 
 const TOUR_SEEN_KEY = 'azk.tourSeen';
 
+/** A screen of the app; the tab bar shows them grouped by section. */
 type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'meetings' | 'settings';
 const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'meetings', 'settings'];
 
-/** The tab a history entry was made for; an entry made by anything else is the calendar. */
+/** One button of the tab bar: what the person learns alone, or what is done with others, may hold two screens. */
+interface Section {
+  id: 'calendar' | 'study' | 'together';
+  label: string;
+  icon: string;
+  /** The screen the button opens. */
+  opens: Tab;
+  screens: readonly ScreenChoice<Tab>[];
+}
+
+/** The screen a history entry was made for; an entry made by anything else is the calendar. */
 function tabFromState(state: unknown): Tab {
   const named: unknown = typeof state === 'object' && state !== null ? Reflect.get(state, 'kavanuTab') : undefined;
   return TABS.find((x) => x === named) ?? 'calendar';
@@ -157,13 +169,31 @@ export function App() {
     }
   })();
 
-  const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: 'calendar', label: t.navCalendar, icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4' },
-    { id: 'tracks', label: t.navTracks, icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
-    { id: 'progress', label: t.navProgress, icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-    { id: 'groups', label: t.navGroups, icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5' },
-    { id: 'meetings', label: t.meetings, icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
+  const sections: Section[] = [
+    { id: 'calendar', label: t.navCalendar, icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', opens: 'calendar', screens: [{ id: 'calendar', label: t.navCalendar }] },
+    {
+      id: 'study',
+      label: t.navStudy,
+      icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5',
+      opens: 'tracks',
+      screens: [
+        { id: 'tracks', label: t.navTracks },
+        { id: 'progress', label: t.navProgress },
+      ],
+    },
+    {
+      id: 'together',
+      label: t.navTogether,
+      icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5',
+      // An invitation still waiting for an answer is on the groups screen.
+      opens: join ? 'groups' : 'meetings',
+      screens: [
+        { id: 'meetings', label: t.meetings, hint: t.meetingsHint },
+        { id: 'groups', label: t.studyGroups, hint: t.studyGroupsHint },
+      ],
+    },
   ];
+  const section = sections.find((s) => s.screens.some((x) => x.id === tab));
 
   return (
     <div className="shell">
@@ -174,12 +204,14 @@ export function App() {
         <img className="app-icon" src="./icon-192.png" alt="" width="32" height="32" />
         <h1 className="brand">{t.appName}</h1>
         <nav className="tabs" aria-label={t.appName}>
-          {tabs.map((x) => (
+          {sections.map((x) => (
             <button
               key={x.id}
               className="tab"
-              aria-current={tab === x.id ? 'page' : undefined}
-              onClick={() => goTab(x.id)}
+              aria-current={section?.id === x.id ? 'page' : undefined}
+              onClick={() => {
+                if (section?.id !== x.id) goTab(x.opens);
+              }}
             >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d={x.icon} />
@@ -226,9 +258,10 @@ export function App() {
         </p>
       )}
       <main id="main" tabIndex={-1} className="main">
+        {section && section.screens.length > 1 && <ScreenSwitch label={section.label} screens={section.screens} current={tab} onPick={goTab} />}
         <ViewBoundary key={tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
-        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => goTab('tracks')} />}
+        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => goTab('tracks')} onOpenMeetings={() => goTab('meetings')} />}
         {tab === 'tracks' && <TracksView />}
         {tab === 'progress' && (
           <ProgressView

@@ -32,7 +32,7 @@ async function savedDone(page: Page) {
 }
 
 async function addTrack(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Tracks', exact: true }).click();
+  await page.getByRole('button', { name: 'My study', exact: true }).click();
   await page.getByRole('button', { name: 'New track' }).click();
   await page.getByRole('button', { name: /Something else/ }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill(title);
@@ -69,7 +69,7 @@ test('an export can be imported into a fresh browser', async ({ page, browser })
   await fresh.getByRole('button', { name: 'Settings', exact: true }).click();
   await fresh.locator('input[type=file]:not([aria-label])').setInputFiles(file);
   await expect(fresh.getByText(/^Imported\./)).toBeVisible();
-  await fresh.getByRole('button', { name: 'Tracks', exact: true }).click();
+  await fresh.getByRole('button', { name: 'My study', exact: true }).click();
   await expect(fresh.getByText('Mishnah review')).toBeVisible();
   await fresh.close();
 });
@@ -92,6 +92,7 @@ test('the progress page of a track does not scroll sideways, in either calendar'
   // The calendar is chosen in the settings, not on this screen.
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Hebrew', exact: true }).click();
+  await page.getByRole('button', { name: 'My study', exact: true }).click();
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await page.getByRole('button', { name: /Psalms/ }).click();
   await expect(page.getByText(/\d{4}$/).first()).toBeVisible();
@@ -171,7 +172,7 @@ test.describe('with the service worker on', () => {
 
       await context.setOffline(true);
       await page.reload();
-      await expect(page.getByRole('button', { name: 'Tracks', exact: true })).toBeAttached();
+      await expect(page.getByRole('button', { name: 'My study', exact: true })).toBeAttached();
       await context.setOffline(false);
 
       // The app starts listening for its return to view once the worker is registered.
@@ -182,7 +183,7 @@ test.describe('with the service worker on', () => {
         await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
         await Promise.race([reloaded, page.waitForTimeout(1000).then(() => Promise.reject(new Error('not reloaded yet')))]);
       }).toPass({ timeout: 20_000 });
-      await expect(page.getByRole('button', { name: 'Tracks', exact: true })).toBeAttached();
+      await expect(page.getByRole('button', { name: 'My study', exact: true })).toBeAttached();
     } finally {
       build.close();
     }
@@ -191,7 +192,7 @@ test.describe('with the service worker on', () => {
 
 test('a track made by a chat app is pasted in, reviewed and saved with a link for its step', async ({ page }) => {
   const plan = { title: 'Python', study: { kind: 'steps', steps: [{ title: 'Variables', url: 'https://docs.python.org/3/' }] }, when: { type: 'daily' } };
-  await page.getByRole('button', { name: 'Tracks', exact: true }).click();
+  await page.getByRole('button', { name: 'My study', exact: true }).click();
   await page.getByRole('button', { name: 'New track' }).click();
   await page.getByRole('button', { name: 'Create a track with AI' }).click();
   await page.getByLabel('Paste the answer here').fill(`Here it is: ${JSON.stringify(plan)}`);

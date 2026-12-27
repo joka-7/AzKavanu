@@ -218,7 +218,7 @@ wall-clock time, `timeZone`, `durationMinutes`, optional `where` and `note`, and
 (`yes`, `no`, `maybe`), signed with the rest of it; the member's own answer is kept in the
 synced `manifest` under `answers:<groupId>` and republished on every sync by any of their devices. A meeting has no `Membership.trackId`
 and joining one creates no track. `meetingStart` turns the wall-clock time into a moment in the
-meeting's own zone, for the calendar event. A repeating meeting (`recurrence`: daily, weekly or monthly on Gregorian dates, never "n times a week") treats `startsAt` as its first date and usual time; `dayStarts` maps a weekday (0 = Sunday) to its own `HH:MM`, and `nextMeetingStart` finds the next occurrence that has not ended. It is written at `RECURRING_MEETING_SCHEMA_VERSION` = 11 and `parseGroupDoc` refuses it below that. A meeting that is still a poll does not repeat. Members' answers (`rsvp`) are one per meeting, not per occurrence.
+meeting's own zone, for the calendar event. A repeating meeting (`recurrence`: daily, weekly or monthly on Gregorian dates, never "n times a week") treats `startsAt` as its first date and usual time; `dayStarts` maps a weekday (0 = Sunday) to its own `HH:MM`, and `nextMeetingStart` finds the next occurrence that has not ended. The day page (`DayMeetings.tsx`) and the month grid show the meetings that `meetingStartsOnDay` puts on a date on this device's clock; one whose time is still being voted on is not shown. It is written at `RECURRING_MEETING_SCHEMA_VERSION` = 11 and `parseGroupDoc` refuses it below that. A meeting that is still a poll does not repeat. Members' answers (`rsvp`) are one per meeting, not per occurrence.
 
 A meeting may instead list 2 to `MAX_MEETING_OPTIONS` candidate times (`createMeeting({ options })`):
 `meeting.options` (`{ id, startsAt }`, ids `o1`…) and the file is written at
@@ -234,7 +234,7 @@ LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&star
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
 `meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
 `MeetingDraft` or null (wrong version, bad date or zone, length outside 1–1440, a link over 2000 characters). `App`
-reads it like `#join=`, clears the fragment at once, opens the Meetings tab and passes the draft to `GroupsView`, which
+reads it like `#join=`, clears the fragment at once, opens the Meetings screen (under Together) and passes the draft to `GroupsView`, which
 opens `CreateMeetingPanel` with `initial`. The panel shows the draft's start on this device's clock (via `meetingStart`),
 because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Meetings, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
 
@@ -428,6 +428,13 @@ A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |
 | native (Capacitor) | true | 90, at most 400 reminders | `@capacitor/local-notifications`; the id is a hash of the whole reminder, so only changed ones are set again |
 
+## The tab bar and its sections (`App.tsx`, `ScreenSwitch.tsx`)
+
+The bar has three sections: Calendar; My study, which holds the Tracks and Progress screens; and Together, which holds
+Meetings and Study groups. A section with two screens shows `ScreenSwitch` above them. The bar opens Tracks and
+Meetings first, or the groups screen while an invitation waits for an answer. History entries name the screen, not the
+section, so Back also returns between two screens of one section.
+
 ## Screens over screens (`backLayers.ts`, `useModal.ts`)
 
 An open sheet, question, tour or track form holds one history entry, so Back closes it before it changes the tab;
@@ -439,7 +446,7 @@ form with changes asks first.
 
 `sectionFinish(track, date, ctx)` gives the tractate or book studied on a day and the day it ends if every session is
 kept: the last day with the same name in a cycle that has tractates, or the sessions left in the curriculum's section.
-It is null for a track with no fixed days or no sections. The day page and the Progress tab show it.
+It is null for a track with no fixed days or no sections. The day page and the Progress screen show it.
 
 ## Web composition (`apps/web/src/services.ts`)
 
