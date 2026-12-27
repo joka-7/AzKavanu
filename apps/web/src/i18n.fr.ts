@@ -15,6 +15,7 @@ export const fr: Strings = {
     'Un nouveau parcours : choisissez un domaine et un parcours prêt à l’emploi, comme le Daf Yomi, la Mishna ou la halakha.',
     'Vos parcours : chacun avec l’unité qu’il a atteinte.',
     'Progression : votre série, ce que vous avez appris et ce que vous pouvez rattraper.',
+    'Ensemble : étudiez avec un partenaire. Un groupe est un fichier dans le Google Drive de la personne qui l’a créé, partagé avec ses membres. Vous pouvez partager seulement le programme, ou aussi la progression. À côté se trouvent les rencontres : un moment fixé à plusieurs, sur tout sujet. Pour créer ou rejoindre l’un ou l’autre, connectez Google Drive dans les réglages.',
   ],
   otherApps: 'Mes autres applications',
   appShasRadar: 'Shas Radar',
