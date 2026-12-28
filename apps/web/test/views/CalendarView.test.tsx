@@ -50,6 +50,16 @@ describe('CalendarView', () => {
     expect(within(grid()).getByRole('gridcell', { selected: true }).textContent).toMatch(/Tuesday, 3 November 2026/);
   });
 
+  it('opens a study app that returns here in the same tab, and other sites in a new one', async () => {
+    const services = await testServices();
+    await services.repo.saveTrack(daf);
+
+    renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} />);
+
+    expect(screen.getByRole('link', { name: 'Open in Shas Radar' }).getAttribute('target')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open in Sefaria' }).getAttribute('target')).toBe('_blank');
+  });
+
   describe('when the day changes while the page stays open', () => {
     const nextMorning = () =>
       act(async () => {
