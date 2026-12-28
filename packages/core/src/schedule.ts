@@ -1,6 +1,6 @@
 import { DailyLearning, HDate, HebrewCalendar, ParshaEvent } from '@hebcal/core';
 import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
-import { mishnahDayRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
+import { amudRef, mishnahDayRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
 import type { FixedCycle, Recurrence, Schedule, StudyTrack } from './model';
@@ -212,7 +212,7 @@ function appRefFor(cycle: FixedCycle, ev: any, date: ISODate): AppRef | null {
       case 'dafWeekly':
         return talmudRef(hebrewTractate(ev.daf.name, ev.daf.blatt), ev.daf.blatt, 'a');
       case 'dirshuAmudYomi':
-        return talmudRef(hebrewTractate(ev.amud.name, ev.amud.amud), ev.amud.amud, ev.amud.side === 'b' ? 'b' : 'a');
+        return amudRef(hebrewTractate(ev.amud.name, ev.amud.amud), ev.amud.amud, ev.amud.side === 'b' ? 'b' : 'a');
       case 'mishnaYomi': {
         // A day can cross into the next tractate, so the tractate is the first mishna's: "נגעים 4:3-3".
         const first = ev.mishnaYomi[0];

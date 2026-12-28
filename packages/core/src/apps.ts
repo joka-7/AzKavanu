@@ -25,6 +25,8 @@ export type AppRef =
       amud: 'a' | 'b';
       /** The last daf of a session that covers several, in the same tractate. */
       toDaf?: number;
+      /** The day is `amud` alone (Amud Yomi), so "done" there must not mark the whole daf. */
+      oneSide?: true;
     }
   | {
       kind: 'mishnah';
@@ -113,6 +115,12 @@ export function mishnahRef(hebrewTractate: string, chapter: number, mishnah?: nu
   return to ? { ...base, mishnah, to } : { ...base, mishnah };
 }
 
+/** One side of a daf, as in Amud Yomi. */
+export function amudRef(hebrewTractate: string, daf: number, amud: 'a' | 'b'): AppRef | null {
+  const ref = talmudRef(hebrewTractate, daf, amud);
+  return ref?.kind === 'talmud' ? { ...ref, oneSide: true } : null;
+}
+
 /** Where the day's mishnayot are in one tractate: "chapter:mishna" of the first and of the last. A day
  * that runs on into the next tractate is marked to the end of this one. */
 export function mishnahDayRef(hebrewTractate: string, firstRef: string, lastRef: string, sameTractate: boolean): AppRef | null {
@@ -181,7 +189,7 @@ export function resolveAppLinks(session: { appRef?: AppRef | undefined }, origin
   const from = origin ? `?kavanu=${encodeURIComponent(origin.trackId)}&day=${origin.date}` : '';
   switch (ref.kind) {
     case 'talmud':
-      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}${ref.toDaf ? `-${ref.toDaf}` : ''}` }];
+      return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}${from && ref.oneSide ? '&side=1' : ''}#/daf/${encodeURIComponent(ref.tractate)}/${ref.daf}/${ref.amud}${ref.toDaf ? `-${ref.toDaf}` : ''}` }];
     case 'mishnah':
       return [{ app: 'shasRadar', url: `${APP_BASE.shasRadar}/${from}#/mishnah/${encodeURIComponent(ref.tractate)}/${ref.chapter}${mishnahSuffix(ref)}` }];
     case 'tanakh':
