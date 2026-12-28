@@ -293,7 +293,8 @@ a track; `parseGroupDoc` requires exactly one of `track`, `meeting` and `siyum`.
 `SIYUM_GROUP_SCHEMA_VERSION` = 13, so older apps refuse it.
 
 - **Parts** are numbered from 1 through the text: chapters of the Mishnah, and the curriculum's own units for
-  the other `SIYUM_TEXTS` (`siyumSections`). `siyum.scope` lists the runs being finished.
+  the other `SIYUM_TEXTS` (`siyumSections`). `siyumOrders` groups the tractates of the Mishnah and both Talmuds. `siyum.scope` lists the
+  runs being finished; Psalms, offered as a text of its own, is a `scope` in Tanakh.
 - **Takes.** A member's section carries `takes`: runs with `at` (the HLC stamp of taking) and `learned`, how many
   parts are learned, counted in order. In an owner-only group `takes` stays outside the sealed part, because
   every member needs it to see what is free; the name is inside it.

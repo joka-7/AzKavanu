@@ -51,18 +51,29 @@ function partsOf(text: SiyumText): readonly SiyumPart[] {
   return parts;
 }
 
-/** The first tractate of each order of the Mishnah, in order. */
-const ORDER_STARTS = ['Berakhot', 'Shabbat', 'Yevamot', 'Bava Kamma', 'Zevachim', 'Kelim'] as const;
+/** Per order of the Mishnah, the first tractate each text has in it, as that text's list spells it; null where it has none. */
+const ORDER_STARTS = {
+  mishnah: ['Berakhot', 'Shabbat', 'Yevamot', 'Bava Kamma', 'Zevachim', 'Kelim'],
+  talmud: ['Berachot', 'Shabbat', 'Yevamot', 'Baba Kamma', 'Zevachim', 'Niddah'],
+  yerushalmi: ['Berakhot', 'Shabbat', 'Yevamot', 'Bava Kamma', null, 'Niddah'],
+} as const satisfies Partial<Record<SiyumText, readonly (string | null)[]>>;
 
-/** The six orders of the Mishnah as runs of its sections (indexes into `siyumSections('mishnah')`, `to` inclusive). */
-export function mishnahOrders(): readonly { from: number; to: number }[] {
-  const names = siyumSections('mishnah').map((s) => s.name);
-  const starts = ORDER_STARTS.map((name) => {
-    const at = names.indexOf(name);
-    if (at < 0) throw new Error(`The Mishnah list has no ${name}`);
-    return at;
+/** A run of a text's sections (indexes into `siyumSections`, `to` inclusive) that make up one of the six orders, numbered from 0. */
+export interface SiyumOrder extends PartRun {
+  readonly order: number;
+}
+
+/** The orders a text's tractates fall into; none for a text that is not divided by them. */
+export function siyumOrders(text: SiyumText): readonly SiyumOrder[] {
+  if (text !== 'mishnah' && text !== 'talmud' && text !== 'yerushalmi') return [];
+  const names = siyumSections(text).map((s) => s.name);
+  const starts = ORDER_STARTS[text].flatMap((name, order) => {
+    if (name === null) return [];
+    const from = names.indexOf(name);
+    if (from < 0) throw new Error(`The ${text} list has no ${name}`);
+    return [{ order, from }];
   });
-  return starts.map((from, i) => ({ from, to: (starts[i + 1] ?? names.length) - 1 }));
+  return starts.map(({ order, from }, i) => ({ order, from, to: (starts[i + 1]?.from ?? names.length) - 1 }));
 }
 
 export function partsIn(runs: readonly PartRun[]): number[] {

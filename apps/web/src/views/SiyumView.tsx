@@ -2,8 +2,8 @@ import {
   DEDICATION_MAX,
   SIYUM_TEXTS,
   addDays,
-  mishnahOrders,
   runsOf,
+  siyumOrders,
   siyumSections,
   toISODate,
   unitsOfRun,
@@ -19,43 +19,65 @@ import {
 import { useState } from 'react';
 import { useConfirm } from '../confirm';
 import { useLocale, useRepo } from '../context';
-import { intlFor } from '../i18n';
+import { intlFor, type strings } from '../i18n';
 import { sectionName, textName } from '../materialSearch';
 import { Icon } from './Icon';
 import { COLORS } from './TracksView';
 
+type Strings = (typeof strings)['en'];
+
+/** Psalms is a book of Tanakh, offered as a text of its own because it is so often divided on its own. */
+const PSALMS = 'Psalms';
+type TextChoice = SiyumText | typeof PSALMS;
+const TEXT_CHOICES: readonly TextChoice[] = [PSALMS, ...SIYUM_TEXTS];
+const curriculumOf = (choice: TextChoice): SiyumText => (choice === PSALMS ? 'tanakh' : choice);
+
+/** From the first part of some runs to the last. */
+export function spanOf(runs: readonly PartRun[]): PartRun {
+  return { from: Math.min(...runs.map((r) => r.from)), to: Math.max(...runs.map((r) => r.to)) };
+}
+
+/** What a group finishes, for its card and its invitation: the text, or the one tractate or book when that is all of it. */
+export function siyumTitle(text: SiyumText, scope: PartRun, locale: string, t: Strings): string {
+  const only = siyumSections(text).find((s) => scope.from >= s.from && scope.to <= s.to);
+  return only ? sectionName(text, only.name, locale) : textName(text, locale, t);
+}
+
 /** What is being filled in for a new group that finishes a text together. */
 export interface SiyumDraft {
-  readonly curriculum: SiyumText;
+  readonly text: TextChoice;
   /** Indexes of the tractates or books chosen; null for the whole text. */
   readonly sections: readonly number[] | null;
   readonly goal: string;
   readonly dedication: string;
 }
-export const NEW_SIYUM: SiyumDraft = { curriculum: 'mishnah', sections: null, goal: '', dedication: '' };
+export const NEW_SIYUM: SiyumDraft = { text: 'mishnah', sections: null, goal: '', dedication: '' };
 
 /** The group's content for a draft, or null while nothing is chosen. */
 export function siyumOfDraft(draft: SiyumDraft): Pick<Siyum, 'curriculum' | 'scope' | 'goal' | 'dedication'> | null {
-  const chosen = siyumSections(draft.curriculum).filter((_, i) => draft.sections === null || draft.sections.includes(i));
+  const curriculum = curriculumOf(draft.text);
+  const chosen = siyumSections(curriculum).filter((s, i) => (draft.text === PSALMS ? s.name === PSALMS : draft.sections === null || draft.sections.includes(i)));
   const dedication = draft.dedication.trim();
   if (chosen.length === 0) return null;
   return {
-    curriculum: draft.curriculum,
+    curriculum,
     scope: runsOf(chosen.flatMap((s) => s.parts.map((p) => p.number))),
     ...(draft.goal ? { goal: draft.goal } : {}),
     ...(dedication ? { dedication } : {}),
   };
 }
 
-/** A text's sections under their headings: the six orders of the Mishnah, and one unnamed group for the others. */
+/** A text's sections under their headings: the orders of the Mishnah and the Talmuds, and one unnamed group for the others. */
 function headed(text: SiyumText, orders: readonly string[]): { name: string; sections: { section: SiyumSection; index: number }[] }[] {
   const all = siyumSections(text).map((section, index) => ({ section, index }));
-  if (text !== 'mishnah') return [{ name: '', sections: all }];
-  return mishnahOrders().map((o, i) => ({ name: orders[i] ?? '', sections: all.slice(o.from, o.to + 1) }));
+  const byOrder = siyumOrders(text);
+  if (byOrder.length === 0) return [{ name: '', sections: all }];
+  return byOrder.map((o) => ({ name: orders[o.order] ?? '', sections: all.slice(o.from, o.to + 1) }));
 }
 
 export function SiyumFields({ draft, onChange }: { draft: SiyumDraft; onChange: (draft: SiyumDraft) => void }) {
   const { locale, t } = useLocale();
+  const curriculum = curriculumOf(draft.text);
   const chosen = new Set(draft.sections);
   const toggle = (indexes: readonly number[], on: boolean) => {
     const next = new Set(chosen);
@@ -67,19 +89,20 @@ export function SiyumFields({ draft, onChange }: { draft: SiyumDraft; onChange: 
       <label className="field">
         <span>{t.siyumText}</span>
         <select
-          value={draft.curriculum}
+          value={draft.text}
           onChange={(e) => {
-            const curriculum = SIYUM_TEXTS.find((x) => x === e.target.value);
-            if (curriculum) onChange({ ...draft, curriculum, sections: draft.sections && [] });
+            const text = TEXT_CHOICES.find((x) => x === e.target.value);
+            if (text) onChange({ ...draft, text, sections: draft.sections && [] });
           }}
         >
-          {SIYUM_TEXTS.map((id) => (
+          {TEXT_CHOICES.map((id) => (
             <option key={id} value={id}>
-              {textName(id, locale, t)}
+              {id === PSALMS ? sectionName('tanakh', PSALMS, locale) : textName(id, locale, t)}
             </option>
           ))}
         </select>
       </label>
+      {draft.text !== PSALMS && (
       <div className="segmented" role="group" aria-label={t.siyumText}>
         <button type="button" aria-pressed={draft.sections === null} onClick={() => onChange({ ...draft, sections: null })}>
           {t.siyumAll}
@@ -88,8 +111,9 @@ export function SiyumFields({ draft, onChange }: { draft: SiyumDraft; onChange: 
           {t.siyumChoose}
         </button>
       </div>
-      {draft.sections !== null &&
-        headed(draft.curriculum, t.siyumOrders).map(({ name, sections }) => {
+      )}
+      {draft.text !== PSALMS && draft.sections !== null &&
+        headed(curriculum, t.siyumOrders).map(({ name, sections }) => {
           const indexes = sections.map((s) => s.index);
           return (
             <fieldset key={name} className="field siyum-scope">
@@ -102,7 +126,7 @@ export function SiyumFields({ draft, onChange }: { draft: SiyumDraft; onChange: 
               )}
               {sections.map(({ section, index }) => (
                 <label key={section.name} className="choice">
-                  <input type="checkbox" checked={chosen.has(index)} onChange={(e) => toggle([index], e.target.checked)} /> {sectionName(draft.curriculum, section.name, locale)}
+                  <input type="checkbox" checked={chosen.has(index)} onChange={(e) => toggle([index], e.target.checked)} /> {sectionName(curriculum, section.name, locale)}
                 </label>
               ))}
             </fieldset>
@@ -156,7 +180,12 @@ export function SiyumBoard({ group, groups, busy, run, onNotice }: { group: Siyu
   const confirm = useConfirm();
   const repo = useRepo();
   const { locale, t } = useLocale();
-  const [open, setOpen] = useState<number | null>(null);
+  // With one tractate or book to finish there is nothing to choose between, so it starts open.
+  const [open, setOpen] = useState<number | null>(() => {
+    const inScope = new Set(group.siyum.parts.map((p) => p.number));
+    const sections = siyumSections(group.siyum.curriculum).flatMap((s, i) => (s.parts.some((p) => inScope.has(p.number)) ? [i] : []));
+    return sections.length === 1 ? (sections[0] ?? null) : null;
+  });
   const [selection, setSelection] = useState<Selection | null>(null);
   const { siyum } = group;
   const text = siyum.curriculum;

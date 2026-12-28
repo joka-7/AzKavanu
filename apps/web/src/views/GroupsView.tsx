@@ -18,14 +18,13 @@ import { Linkified } from './Linkified';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
-import { textName } from '../materialSearch';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
 import { SealKeyBackup } from './SealKeyBackup';
 import { SigningKeyLock } from './SigningKeyLock';
 import { PendingMembers } from './PendingMembers';
-import { NEW_SIYUM, SiyumBoard, SiyumFields, SiyumTarget, siyumOfDraft } from './SiyumView';
+import { NEW_SIYUM, SiyumBoard, SiyumFields, SiyumTarget, siyumOfDraft, siyumTitle, spanOf } from './SiyumView';
 
 /** What one tab of the two shows; both are kept in the same kind of shared file. */
 type Props = { onOpenSettings: () => void } & (
@@ -558,7 +557,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
                 : info.meeting
                   ? `${new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'full', timeStyle: 'short', timeZone: info.meeting.timeZone }).format(new Date(meetingStart(info.meeting)))} · ${info.meeting.timeZone}`
                   : info.siyum
-                    ? [t.siyumKind, textName(info.siyum.curriculum, locale, t), info.siyum.dedication].filter(Boolean).join(' · ')
+                    ? [t.siyumKind, siyumTitle(info.siyum.curriculum, spanOf(info.siyum.scope), locale, t), info.siyum.dedication].filter(Boolean).join(' · ')
                     : ''}
             </span>
             {info.description && (
@@ -845,7 +844,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       <div className="group-head">
         <h2>{group.name}</h2>
         <div className="chips">
-          <span className="chip chip-track">{group.track ? group.track.title : `${t.siyumKind} · ${textName(group.siyum.curriculum, locale, t)}`}</span>
+          <span className="chip chip-track">{group.track ? group.track.title : `${t.siyumKind} · ${siyumTitle(group.siyum.curriculum, spanOf(group.siyum.parts.map((p) => ({ from: p.number, to: p.number }))), locale, t)}`}</span>
           <span className="chip">
             {group.mode === 'schedule' ? (group.siyum ? t.siyumModeSchedule : t.scheduleOnlyChip) : t.groupMembers(group.memberCount, group.maxMembers)}
           </span>

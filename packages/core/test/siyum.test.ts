@@ -9,12 +9,12 @@ import {
   WebCryptoSealer,
   WebCryptoSigner,
   givenWith,
-  mishnahOrders,
   parseGroupDoc,
   partHolders,
   partsLearned,
   runsOf,
   scopeParts,
+  siyumOrders,
   siyumSchedule,
   siyumSections,
   unitsOfRun,
@@ -48,16 +48,14 @@ describe('siyumSections', () => {
     expect(parts.every((p, i) => p.number === i + 1 && p.firstUnit === i + 1 && p.lastUnit === i + 1)).toBe(true);
   });
 
-  it('groups the tractates into the six orders', () => {
-    const sections = siyumSections('mishnah');
-    expect(mishnahOrders().map((o) => [sections[o.from]!.name, sections[o.to]!.name])).toEqual([
-      ['Berakhot', 'Bikkurim'],
-      ['Shabbat', 'Chagigah'],
-      ['Yevamot', 'Kiddushin'],
-      ['Bava Kamma', 'Horayot'],
-      ['Zevachim', 'Kinnim'],
-      ['Kelim', 'Oktzin'],
-    ]);
+  it.each([
+    ['mishnah', ['0 Berakhot-Bikkurim', '1 Shabbat-Chagigah', '2 Yevamot-Kiddushin', '3 Bava Kamma-Horayot', '4 Zevachim-Kinnim', '5 Kelim-Oktzin']],
+    ['talmud', ['0 Berachot-Berachot', '1 Shabbat-Chagigah', '2 Yevamot-Kiddushin', '3 Baba Kamma-Horayot', '4 Zevachim-Midot', '5 Niddah-Niddah']],
+    ['yerushalmi', ['0 Berakhot-Bikkurim', '1 Shabbat-Moed Katan', '2 Yevamot-Kiddushin', '3 Bava Kamma-Horayot', '5 Niddah-Niddah']],
+    ['tanakh', []],
+  ] as const)('groups the tractates of %s into its orders', (text, expected) => {
+    const sections = siyumSections(text);
+    expect(siyumOrders(text).map((o) => `${o.order} ${sections[o.from]!.name}-${sections[o.to]!.name}`)).toEqual(expected);
   });
 });
 

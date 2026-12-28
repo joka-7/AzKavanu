@@ -71,6 +71,36 @@ describe('creating a group that finishes a text together', () => {
   });
 });
 
+describe('choosing what to finish', () => {
+  it('offers Psalms on its own, with its chapters open to take', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana);
+    press('New group');
+    fireEvent.click(screen.getByRole('radio', { name: /Finish together/ }));
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Tehillim' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'What are you finishing?' }), { target: { value: 'Psalms' } });
+    expect(screen.queryByRole('button', { name: 'Only what I choose' })).toBeNull();
+    press('Create');
+
+    expect(await screen.findByText('Finish together · Psalms')).toBeTruthy();
+    expect(dana.groups.groups()[0]!.siyum).toMatchObject({ curriculum: 'tanakh', parts: { length: 150 } });
+    expect(screen.getByRole('button', { name: '150, free' })).toBeTruthy();
+  });
+
+  it('lets a whole order of the Talmud be chosen at once', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    await show(dana);
+    press('New group');
+    fireEvent.click(screen.getByRole('radio', { name: /Finish together/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'What are you finishing?' }), { target: { value: 'talmud' } });
+    press('Only what I choose');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Nezikin' }));
+
+    const checked = screen.getAllByRole<HTMLInputElement>('checkbox').filter((x) => x.checked);
+    expect(checked).toHaveLength(9);
+  });
+});
+
 describe('SiyumBoard', () => {
   it('takes neighbouring chapters together, at the pace chosen', async () => {
     const { eli } = await pair();
