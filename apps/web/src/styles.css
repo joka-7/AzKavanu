@@ -634,3 +634,24 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .dot-meeting { width: 7px; height: 7px; border-radius: 1px; background: var(--accent); }
 .chip-group { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; white-space: normal; }
 .chip-group svg { width: 14px; height: 14px; flex: none; }
+
+/* A group that finishes a text together: what is free, taken and learned. */
+.siyum { display: grid; gap: 10px; margin-top: 12px; }
+.siyum p, .siyum h4 { margin: 0; }
+.siyum progress { width: 100%; height: 10px; accent-color: var(--ok); }
+.siyum-dedication { font-family: var(--font-serif); font-size: 1.05rem; }
+.siyum-order { display: grid; gap: 6px; }
+.siyum-order h4 { color: var(--muted); font-size: 0.85rem; }
+.siyum-section { border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.siyum-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.siyum-body { display: grid; gap: 10px; padding: 0 12px 12px; }
+.siyum-parts { display: flex; flex-wrap: wrap; gap: 6px; }
+.siyum-part { min-width: 44px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.siyum-part:disabled { cursor: default; }
+.siyum-part[data-state='taken'] { background: var(--surface-2); color: var(--muted); border-style: dashed; }
+.siyum-part[data-state='learned'] { background: color-mix(in srgb, var(--ok) 16%, var(--surface)); border-color: var(--ok); }
+.siyum-part[data-state='learned']::after { content: ' ✓'; }
+.siyum-part[data-mine] { border: 2px solid var(--accent); color: var(--text); }
+.siyum-part[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.siyum-scope { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; }
+.siyum-scope legend { grid-column: 1 / -1; }

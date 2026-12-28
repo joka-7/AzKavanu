@@ -205,3 +205,27 @@ test('a track made by a chat app is pasted in, reviewed and saved with a link fo
   await expect(page.getByText('Variables').first()).toBeVisible();
   await expect(page.locator('a[href="https://docs.python.org/3/"]').first()).toBeVisible();
 });
+
+test('a day learned in Shas Radar comes back to the same tab, with its session kept', async ({ page, context }) => {
+  // Stands in for Shas Radar: one button that sends "done" back, as its reader does.
+  await context.route('https://shas-radar.vercel.app/**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const back = `http://localhost:4173/#done=${query.get('kavanu')}&day=${query.get('day')}`;
+    return route.fulfill({ contentType: 'text/html', body: `<button onclick="location.href='${back}'">Back</button>` });
+  });
+  await page.getByRole('button', { name: 'My study', exact: true }).click();
+  await page.getByRole('button', { name: 'New track' }).click();
+  await page.getByRole('combobox').or(page.getByRole('searchbox')).or(page.getByLabel('What do you want to study?')).first().fill('Daf Yomi');
+  await page.getByRole('button', { name: /^Daf Yomi/ }).first().click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.evaluate(() => sessionStorage.setItem('kept', 'yes'));
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+
+  await page.getByRole('link', { name: 'Open in Shas Radar' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Mark as done' }).click();
+
+  await expect(page.getByRole('button', { name: /^Mark as not done.*Daf Yomi|Daf Yomi/ }).and(page.locator('[aria-pressed=true]'))).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('kept'))).toBe('yes');
+  expect(context.pages()).toHaveLength(1);
+});

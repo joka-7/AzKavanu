@@ -286,6 +286,32 @@ note saying who can join. "Share invite link" opens a panel with the device's sh
 the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
 itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
 
+### Finishing a text together (`siyum.ts`, `groups.ts`)
+
+A group whose `meta` has `siyum` (`siyumSchema`) divides a text between its members instead of sharing
+a track; `parseGroupDoc` requires exactly one of `track`, `meeting` and `siyum`. The file is written at
+`SIYUM_GROUP_SCHEMA_VERSION` = 13, so older apps refuse it.
+
+- **Parts** are numbered from 1 through the text: chapters of the Mishnah, and the curriculum's own units for
+  the other `SIYUM_TEXTS` (`siyumSections`). `siyumOrders` groups the tractates of the Mishnah and both Talmuds. `siyum.scope` lists the
+  runs being finished; Psalms, offered as a text of its own, is a `scope` in Tanakh.
+- **Takes.** A member's section carries `takes`: runs with `at` (the HLC stamp of taking) and `learned`, how many
+  parts are learned, counted in order. In an owner-only group `takes` stays outside the sealed part, because
+  every member needs it to see what is free; the name is inside it.
+- **Conflicts.** Drive has no conditional writes, so two people can take the same part. Every app computes the
+  same holder from the file: the earliest `at`, then the member place (`partHolders`). The other person's
+  `MyTake.lost` lists what they lost and `keepHeldParts` keeps the rest. `at` comes from the taker's own clock and
+  is not proven, so a member with an altered app could claim an earlier time; the organizer can release that take.
+- **Release.** `releaseMemberParts` adds a take's `at` to `siyum.released`, which `partHolders` skips. The section
+  a leaving member writes keeps only the parts they learned, so the others are free again. One who loses their key
+  and rejoins gets a new place, and the old one's parts stay taken until the organizer releases them.
+- **My parts** are manifest records `take:<group>:<from>-<to>` with the track made for them (`siyumSchedule`), so
+  they sync between my devices. `noteLearned` saves the learned count from that track before each sync, and a count
+  saved that way outlives the track.
+- **Modes.** `progress` + `owner-only` (the form's default), `progress`, and `schedule`, in which members write
+  nothing: the owner keeps `siyum.given` with `setGiven`, and `takeParts` only adds a given part to the member's
+  own tracks. Taking a part that is not free throws `PartsTakenError`.
+
 ### Owner-only groups (`sealing.ts`, `groups.ts`)
 
 `createGroup` and `createMeeting` take `visibility: 'owner-only'`. The group record then carries
@@ -474,7 +500,7 @@ explains both permissions before connecting.
 
 | Source | Platform | Behaviour |
 |---|---|---|
-| `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, held in memory and in `sessionStorage` (restored after a reload while still valid). A background call (`getAccessToken(false)`) never opens Google's popup: without a valid token it throws `AuthRequiredError` and the app shows its reconnect state. Connecting, a user gesture, asks for `drive.appdata` and `drive.file`. A tab with no valid token asks the app's other open tabs for theirs over a same-origin `BroadcastChannel` (`kavanu:google-token`, 400 ms wait), and answers such requests while it holds a valid one, so an invitation or "done" link that opens the app in a new tab does not ask to sign in again; the token is still never in `localStorage`. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
+| `GoogleAuth` | Browser | Google Identity Services' token model: tokens of about an hour, held in memory and in `sessionStorage` (restored after a reload while still valid). A background call (`getAccessToken(false)`) never opens Google's popup: without a valid token it throws `AuthRequiredError` and the app shows its reconnect state. Connecting, a user gesture, asks for `drive.appdata` and `drive.file`. A tab with no valid token asks the app's other open tabs for theirs over a same-origin `BroadcastChannel` (`kavanu:google-token`, 400 ms wait), and answers such requests while it holds a valid one, so an invitation that opens the app in a new tab does not ask to sign in again. A phone may have frozen that other tab, which then never answers, so on the web links into the author's study apps open in the same tab (`appLinkTarget`, `CalendarView.tsx`), whose `sessionStorage` is still there when "done" comes back; the token is still never in `localStorage`. Google adds earlier grants to each token, so `hasGroupAccess` reads the token's `scope` |
 | `NativeGoogleAuth` | Android | `@joka-07/capacitor-auth` over Credential Manager, asking for `drive.appdata`, `drive.file`, `email` and `profile` at connect (the sign-in plugin keeps one scope list for every renewal). What was granted is read from Google's tokeninfo for each new token. Android renews a granted token without the user, 5 s before expiry; if the grant was removed, even a silent renewal shows Google's consent screen. Network and token-check failures stay ordinary errors |
 
 A browser can renew a token only from a user gesture, and the token does not survive closing the

@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useGroups, useLocale, useRepo } from '../context';
 import { intlFor, type Locale } from '../i18n';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
+import { isNative } from '../platform/notifications';
 import { DayMeetings, meetingsOnDay } from './DayMeetings';
 import { Icon } from './Icon';
 import { startOnDay } from '../when';
@@ -36,6 +37,13 @@ function isSefaria(url: string): boolean {
   }
   return ['sefaria.org', 'sefaria.org.il'].some((site) => host === site || host.endsWith(`.${site}`));
 }
+
+/**
+ * The author's study apps send the person back here, so on the web they open in this same tab: its
+ * `sessionStorage` holds the Google token, and a new tab would have to sign in again. In the Android
+ * app they open in the browser, and the app stays open behind it.
+ */
+const appLinkTarget = isNative ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
 /** The label of a link into one of the user's own apps. */
 function appLinkLabel(t: { openInShasRadar: string; openInOtVaOt: string; openInHelechVaRuach: string }, app: 'shasRadar' | 'otVaOt' | 'helechVaRuach'): string {
@@ -422,7 +430,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                       </a>
                     )}
                     {appLinks.map((l) => (
-                      <a key={l.app} className="session-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                      <a key={l.app} className="session-link" href={l.url} {...appLinkTarget}>
                         {appLinkLabel(t, l.app)}
                       </a>
                     ))}

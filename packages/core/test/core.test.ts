@@ -676,6 +676,17 @@ describe('links to the user\'s own apps', () => {
     expect(parseDoneHash('#done=t_a%20b&day=2026-11-28')).toEqual(origin);
   });
 
+  it('says when the day is one side of the daf, so the other side is not marked learned there', () => {
+    const origin = { trackId: 't1', date: '2026-11-26' };
+    const linkOf = (cycle: 'dirshuAmudYomi' | 'dafYomi') => {
+      const session = sessionOn(track(cycle), '2026-11-26');
+      return new URL(resolveAppLinks(session!, origin)[0]!.url).search;
+    };
+
+    expect(linkOf('dirshuAmudYomi')).toBe('?kavanu=t1&day=2026-11-26&side=1');
+    expect(linkOf('dafYomi')).toBe('?kavanu=t1&day=2026-11-26');
+  });
+
   it.each(['', '#join=abc', '#done=&day=2026-11-28', '#done=t_1&day=28-11-2026', '#done=%E0%A4%A&day=2026-11-28', '#done=t_1&day=2026-11-28&x=1', '#done=t_1&day=2026-02-30', '#done=t_1&day=2026-13-01'])(
     'ignores a hash that is not a well-formed done: %s',
     (hash) => {

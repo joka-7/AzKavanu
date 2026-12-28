@@ -49,6 +49,8 @@ export const APPROVAL_GROUP_SCHEMA_VERSION = 10;
 export const RECURRING_MEETING_SCHEMA_VERSION = 11;
 /** 12 is a study group with a call link (`meta.callLink`); an older app would drop it the next time it rewrote the group record. */
 export const CALL_LINK_GROUP_SCHEMA_VERSION = 12;
+/** 13 is a group that finishes a text together (`meta.siyum` instead of `track`), whose members' sections say which parts they took (`takes`). */
+export const SIYUM_GROUP_SCHEMA_VERSION = 13;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -278,6 +280,47 @@ export const trackTemplateSchema = z.object({
 });
 export type TrackTemplate = z.infer<typeof trackTemplateSchema>;
 
+/** The texts a group can divide between its members. */
+export const SIYUM_TEXTS = ['mishnah', 'talmud', 'yerushalmi', 'tanakh', 'rambam', 'shulchanArukh'] as const satisfies readonly CurriculumId[];
+export type SiyumText = (typeof SIYUM_TEXTS)[number];
+/** More than any of the texts has; it bounds the work a file made up by someone else can ask for. */
+export const MAX_SIYUM_PARTS = 3000;
+const MAX_SIYUM_RUNS = 600;
+export const DEDICATION_MAX = 200;
+
+const partNumber = z.number().int().min(1).max(MAX_SIYUM_PARTS);
+/** Consecutive parts of a text (`siyum.ts` numbers them), both ends included. */
+const partRunShape = { from: partNumber, to: partNumber };
+export interface PartRun {
+  readonly from: number;
+  readonly to: number;
+}
+function boundedRuns<T extends z.ZodType<PartRun>>(run: T) {
+  return z
+    .array(run)
+    .max(MAX_SIYUM_RUNS)
+    .refine((runs) => runs.every((r) => r.from <= r.to) && runs.reduce((n, r) => n + r.to - r.from + 1, 0) <= MAX_SIYUM_PARTS, 'Runs of parts go forward and do not hold more than a text');
+}
+
+export const siyumSchema = z.object({
+  curriculum: z.enum(SIYUM_TEXTS),
+  /** What the group finishes. */
+  scope: boundedRuns(z.object(partRunShape)).refine((runs) => runs.length > 0),
+  goal: isoDate.optional(),
+  /** In whose memory or honour it is studied. */
+  dedication: z.string().min(1).max(DEDICATION_MAX).optional(),
+  /** Schedule-only group: the parts the organizer gave out. Members write nothing, so only the organizer says so. */
+  given: boundedRuns(z.object({ ...partRunShape, learned: z.boolean() })).optional(),
+  /** Shared-progress group: stamps (`Take.at`) of members' parts the organizer freed for others. */
+  released: z.array(hlc).max(5000).optional(),
+});
+export type Siyum = z.infer<typeof siyumSchema>;
+
+/** A run of parts a member took, when, and how many of them, from the first, they have learned. */
+const takeSchema = z.object({ ...partRunShape, at: hlc, learned: z.number().int().min(0).max(MAX_SIYUM_PARTS) });
+export type Take = z.infer<typeof takeSchema>;
+const takes = boundedRuns(takeSchema).optional();
+
 const sealedBlobSchema = z.object({
   epk: z.string().max(100),
   iv: z.string().max(40),
@@ -306,8 +349,9 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     callLink: z.string().max(300).regex(/^https?:\/\/\S+$/).optional(),
     /** Chosen by the owner; clients refuse to join a full group. */
     maxMembers: z.number().int().min(2).max(100).optional(),
-    /** What the group studies; absent in a meeting group, which has `meeting` instead. */
+    /** What the group studies; a meeting group has `meeting` instead, and a group that divides a text has `siyum`. */
     track: trackTemplateSchema.optional(),
+    siyum: siyumSchema.optional(),
     meeting: meetingSchema.optional(),
     /** `owner-only`: members' data is sealed to the organizer's `sealKey`; absent means members' sections are plain. */
     visibility: z.literal('owner-only').optional(),
@@ -339,6 +383,7 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('member'),
     ...memberDataShape,
+    takes,
     left: z.boolean(),
     /** This member accepts the owner's offer of the group made at this stamp (`successor.at`). */
     takeOver: hlc.optional(),
@@ -351,6 +396,8 @@ export const groupRecordSchema = z.discriminatedUnion('kind', [
     kind: z.literal('sealedMember'),
     /** The member's name, progress and answers, readable only with the organizer's sealing key. */
     sealed: sealedBlobSchema,
+    /** Which parts are taken, in the clear: the others must see what is free, not who took it. */
+    takes,
     /** The sealing key (`meta.sealKey`) this blob was sealed to; a section sealed to an earlier owner's key is sealed again. */
     to: publicKey,
     left: z.boolean(),
@@ -374,8 +421,10 @@ const groupDocSchema = z.object({
   records: z.record(z.string().max(80), groupRecordSchema).refine((r) => Object.keys(r).length <= 201),
 }).refine(({ records }) => {
   const meta = records.meta;
-  return meta?.kind !== 'meta' || (meta.track === undefined) !== (meta.meeting === undefined);
-}, 'A group record has a track or a meeting, not both and not neither').refine(({ records }) => {
+  return meta?.kind !== 'meta' || [meta.track, meta.meeting, meta.siyum].filter((x) => x !== undefined).length === 1;
+}, 'A group record has one of a track, a meeting and a text to finish').refine(({ schemaVersion, records }) => {
+  return !Object.values(records).some((r) => (r.kind === 'meta' ? r.siyum : r.takes) !== undefined) || schemaVersion >= SIYUM_GROUP_SCHEMA_VERSION;
+}, 'A group that divides a text is written at the version that allows it').refine(({ records }) => {
   const meta = records.meta;
   const meeting = meta?.kind === 'meta' ? meta.meeting : undefined;
   if (!meeting) return true;
@@ -405,7 +454,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > CALL_LINK_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, CALL_LINK_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > SIYUM_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, SIYUM_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
