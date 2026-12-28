@@ -400,6 +400,7 @@ AzKavanu/
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
 │       │   │   ├── SigningKeyLock.tsx
+│       │   │   ├── SiyumView.tsx
 │       │   │   ├── TimeField.tsx
 │       │   │   ├── TracksView.tsx                # Your tracks: adding one from the catalogue or your own, and editing it
 │       │   │   ├── WeekdayPicker.tsx
@@ -467,6 +468,7 @@ AzKavanu/
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
 │       │   │   ├── SigningKeyLock.test.tsx
+│       │   │   ├── SiyumView.test.tsx
 │       │   │   ├── TimeField.test.tsx
 │       │   │   └── TracksView.test.tsx
 │       │   ├── App.test.tsx
@@ -558,6 +560,7 @@ AzKavanu/
 │       │   ├── sealing.ts
 │       │   ├── sectionFinish.ts
 │       │   ├── signing.ts
+│       │   ├── siyum.ts
 │       │   ├── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
 │       │   ├── trackProposal.ts
 │       │   └── weekly.ts
@@ -578,6 +581,7 @@ AzKavanu/
 │       │   ├── sealing.test.ts
 │       │   ├── sectionFinish.test.ts
 │       │   ├── signing.test.ts
+│       │   ├── siyum.test.ts
 │       │   ├── sync.test.ts
 │       │   ├── trackProposal.test.ts
 │       │   └── weekly.test.ts

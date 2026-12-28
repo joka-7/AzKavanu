@@ -16,6 +16,7 @@ import {
   SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
   SIGNED_GROUP_SCHEMA_VERSION,
+  SIYUM_GROUP_SCHEMA_VERSION,
   TEXT_GROUP_SCHEMA_VERSION,
   followsListedText,
   meetingSchema,
@@ -27,6 +28,9 @@ import {
   type GroupRecord,
   type Meeting,
   type Membership,
+  type PartRun,
+  type Siyum,
+  type Take,
   type LinkConfig,
   type RsvpAnswer,
   type Schedule,
@@ -38,6 +42,7 @@ import type { LocalStorePort } from './ports';
 import type { Repository } from './repository';
 import { occurrence } from './schedule';
 import type { GroupSealer } from './sealing';
+import { givenWith, partHolders, partsIn, partsLearned, partState, runsOf, scopeParts, siyumSchedule, type Holding, type PartState } from './siyum';
 import { canonicalJson, KeysLockedError, type GroupSigner, type KeyLock } from './signing';
 
 /** How many days of completion history a member publishes to a group. */
@@ -58,6 +63,19 @@ const answersSchema = z.object({
   takeOver: z.string().optional().catch(undefined),
 });
 type Answers = z.infer<typeof answersSchema>;
+/**
+ * A run of parts I took in a group that divides a text, kept in my synced documents one record to a run
+ * (`take:<group>:<from>-<to>`), so runs taken on two devices do not replace each other.
+ */
+const myTakeSchema = z.object({
+  at: z.string(),
+  /** The track that studies it; a run whose track was deleted keeps the count below. */
+  trackId: z.string().optional(),
+  learned: z.number().int().min(0),
+  /** I said I learned all of it, whatever the track says. */
+  finished: z.literal(true).optional(),
+});
+type SavedTake = z.infer<typeof myTakeSchema> & PartRun;
 /** What my section of an owner-only group last held, so an unchanged section is not sealed and uploaded again by any of my devices. */
 const sealedNoteSchema = z.object({ digest: z.string(), hlc: z.string() });
 /** A device-local note of the member id, with a backed-up key, that is about to replace one whose key is only on this device. */
@@ -96,6 +114,7 @@ export interface GroupPreview {
   /** A study group's track; a meeting group has `meeting` instead. */
   track?: TrackTemplate | undefined;
   meeting?: Meeting | undefined;
+  siyum?: Siyum | undefined;
   mode: GroupMode;
   visibility: 'members' | 'owner-only';
   /** The owner's public key, for a signed group; an invitation carries it so a joiner can check it. */
@@ -133,6 +152,35 @@ export interface MemberView {
   votes?: Readonly<Record<string, RsvpAnswer>>;
 }
 
+/** A run of parts someone else, or I, hold in a group that divides a text. */
+export interface TakeView extends PartRun {
+  /** Absent when the organizer gave it out. */
+  at?: string;
+  learned: number;
+  isMe: boolean;
+  /** Only where this device may know it: everyone's in an ordinary group, for the organizer in an owner-only one. */
+  displayName?: string;
+}
+
+/** A run I took, with the parts of it I do not hold after all. */
+export interface MyTake extends PartRun {
+  at: string;
+  trackId?: string;
+  learned: number;
+  finished: boolean;
+  /** Parts someone took before me. */
+  lost: readonly number[];
+  /** The organizer freed it for others. */
+  released: boolean;
+}
+
+export interface SiyumView extends Pick<Siyum, 'curriculum' | 'goal' | 'dedication'> {
+  /** Every part the group finishes, in order. */
+  parts: readonly { readonly number: number; readonly state: PartState; readonly mine: boolean }[];
+  takes: readonly TakeView[];
+  mine: readonly MyTake[];
+}
+
 export interface GroupView {
   id: string;
   name: string;
@@ -143,6 +191,8 @@ export interface GroupView {
   /** A study group's track; a meeting group has `meeting` instead. */
   track?: TrackTemplate | undefined;
   meeting?: Meeting | undefined;
+  /** A group that divides a text between its members, instead of `track`. */
+  siyum?: SiyumView | undefined;
   mode: GroupMode;
   /** Set for schedule-only groups created with a choice: `link` opens for anyone, `accounts` only for those listed. */
   access?: GroupMeta['access'];
@@ -332,7 +382,7 @@ function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): b
   if (!a || a.kind !== 'member') return false;
   const { hlc: _hlc, ...rest } = a;
   const norm = (m: Omit<GroupMember, 'hlc'>) =>
-    JSON.stringify([m.displayName, m.contact ?? null, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null, Object.entries(m.votes ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))]);
+    JSON.stringify([m.displayName, m.contact ?? null, m.left, Object.keys(m.recent).sort(), m.takeOver ?? null, m.rsvp ?? null, Object.entries(m.votes ?? {}).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)), canonicalJson(m.takes ?? null)]);
   return norm(rest) === norm(b);
 }
 
@@ -360,6 +410,13 @@ export function memberStats(track: TrackTemplate, member: GroupMember, today: IS
 export class GroupFullError extends Error {
   constructor() {
     super('This group is full');
+  }
+}
+
+/** Some of the parts asked for are not free (any more). */
+export class PartsTakenError extends Error {
+  constructor() {
+    super('Some of these parts are already taken');
   }
 }
 
@@ -542,9 +599,55 @@ export class GroupManager {
               accepted: heir.takeOver === meta.successor.at || this.answers(id).takeOver === meta.successor.at,
             }
           : undefined;
-      out.push({ id, name: meta.name, ...(this.keyLost.has(id) ? { sealKeyLost: true as const } : {}), ...(m.role === 'owner' && isOwnerOnly(meta) && this.sealer?.hasBackup(meta.sealKey) ? { sealKeyBackedUp: true as const } : {}), description: meta.description, callLink: meta.callLink, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
+      out.push({ id, name: meta.name, ...(this.keyLost.has(id) ? { sealKeyLost: true as const } : {}), ...(m.role === 'owner' && isOwnerOnly(meta) && this.sealer?.hasBackup(meta.sealKey) ? { sealKeyBackedUp: true as const } : {}), description: meta.description, callLink: meta.callLink, maxMembers: meta.maxMembers, track: meta.track, meeting: meta.meeting, ...(meta.siyum ? { siyum: this.siyumView(id, m, cached.doc, meta, meta.siyum, shown) } : {}), mode: meta.mode, visibility: meta.visibility ?? 'members', memberCount: countedMembers(meta, cached.doc), signed: isSigned(cached.doc), ...(m.ownerKey ? { ownerKey: m.ownerKey } : {}), ...(meta.access ? { access: meta.access } : {}), role: m.role, driveFileId: m.driveFileId, members, pending, awaitingApproval, removed, planDiffers: this.planDiffers(id, m, meta), ...(successor ? { successor } : {}), error: cached.error, ...(cached.errorCode ? { errorCode: cached.errorCode } : {}), ...(this.failures.has(id) ? { failure: this.failures.get(id) } : {}) });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** The sections whose parts count, with mine from my own documents: the file may not have it yet. */
+  private takesOf(id: string, m: Membership, doc: GroupDoc, meta: GroupMeta): { key: string; takes: readonly Take[] }[] {
+    if (meta.mode === 'schedule') return [];
+    const own = memberKey(m.memberId);
+    return Object.entries(doc.records).flatMap(([key, rec]) =>
+      isSection(rec) && counts(meta, key, rec) ? [{ key, takes: key === own ? this.publishedTakes(id, meta.siyum) : (rec.takes ?? []) }] : [],
+    );
+  }
+
+  private siyumView(id: string, m: Membership, doc: GroupDoc, meta: GroupMeta, siyum: Siyum, shown: { records: Record<string, GroupRecord>; unreadable: Set<string> }): SiyumView {
+    const own = memberKey(m.memberId);
+    const saved = this.savedTakes(id);
+    const holders = partHolders(siyum, this.takesOf(id, m, doc, meta));
+    const shared = meta.mode === 'progress';
+    const isMine = (n: number, h: Holding | undefined) => (shared ? h?.key === own : h !== undefined && saved.some((x) => n >= x.from && n <= x.to));
+    const nameOf = (key: string): string | undefined => {
+      const rec = shown.records[key];
+      return rec?.kind === 'member' && !rec.left && !shown.unreadable.has(key) ? rec.displayName : undefined;
+    };
+    return {
+      curriculum: siyum.curriculum,
+      ...(siyum.goal ? { goal: siyum.goal } : {}),
+      ...(siyum.dedication ? { dedication: siyum.dedication } : {}),
+      parts: scopeParts(siyum).map((number) => {
+        const holder = holders.get(number);
+        return { number, state: partState(holder, number), mine: isMine(number, holder) };
+      }),
+      takes: [...new Set(holders.values())]
+        .map((h): TakeView => {
+          const name = h.key === undefined ? undefined : nameOf(h.key);
+          return { from: h.from, to: h.to, learned: h.learned, isMe: h.key === own, ...(h.at ? { at: h.at } : {}), ...(name !== undefined ? { displayName: name } : {}) };
+        })
+        .sort((a, b) => a.from - b.from),
+      mine: saved.map((x) => ({
+        from: x.from,
+        to: x.to,
+        at: x.at,
+        ...(x.trackId && this.repo.track(x.trackId) ? { trackId: x.trackId } : {}),
+        learned: this.learnedOf(siyum, x),
+        finished: x.finished === true,
+        lost: partsIn([x]).filter((n) => !isMine(n, holders.get(n))),
+        released: siyum.released?.includes(x.at) === true,
+      })),
+    };
   }
 
   /**
@@ -567,7 +670,7 @@ export class GroupManager {
       } else if (m.role === 'owner' && opened) {
         plain = opened.get(key)?.data ?? null;
       } else continue;
-      const base = { kind: 'member' as const, left: rec.left, ...(rec.takeOver ? { takeOver: rec.takeOver } : {}), pub: rec.pub, sig: rec.sig, hlc: rec.hlc };
+      const base = { kind: 'member' as const, left: rec.left, ...(rec.takes ? { takes: rec.takes } : {}), ...(rec.takeOver ? { takeOver: rec.takeOver } : {}), pub: rec.pub, sig: rec.sig, hlc: rec.hlc };
       if (plain) records[key] = { ...base, ...plain };
       else {
         records[key] = { ...base, displayName: '', recent: {} };
@@ -744,6 +847,162 @@ export class GroupManager {
     if (Object.values(this.answers(groupId)).some((v) => v !== undefined)) await this.repo.setManifestValue(`answers:${groupId}`, {});
   }
 
+  private savedTakes(groupId: string): SavedTake[] {
+    return this.repo
+      .manifestValues(`take:${groupId}:`)
+      .flatMap(([key, value]) => {
+        const run = /^(\d{1,4})-(\d{1,4})$/.exec(key);
+        const parsed = myTakeSchema.safeParse(value);
+        return run && parsed.success ? [{ ...parsed.data, from: Number(run[1]), to: Number(run[2]) }] : [];
+      })
+      .sort((a, b) => a.from - b.from);
+  }
+
+  private async saveTake(groupId: string, run: PartRun, value: z.infer<typeof myTakeSchema> | null): Promise<void> {
+    await this.repo.setManifestValue(`take:${groupId}:${run.from}-${run.to}`, value);
+  }
+
+  private async forgetTakes(groupId: string): Promise<void> {
+    for (const x of this.savedTakes(groupId)) await this.saveTake(groupId, x, null);
+  }
+
+  private learnedOf(siyum: Siyum, x: SavedTake): number {
+    if (x.finished) return x.to - x.from + 1;
+    const track = x.trackId ? this.repo.track(x.trackId) : undefined;
+    return track ? partsLearned(siyum.curriculum, x, track.schedule, this.repo.doneDates(track.id).length) : Math.min(x.learned, x.to - x.from + 1);
+  }
+
+  private publishedTakes(groupId: string, siyum: Siyum | undefined): Take[] {
+    return siyum ? this.savedTakes(groupId).map((x) => ({ from: x.from, to: x.to, at: x.at, learned: this.learnedOf(siyum, x) })) : [];
+  }
+
+  /** Keep how far each track got, so deleting the track later does not take it back from the group. */
+  private async noteLearned(groupId: string, siyum: Siyum): Promise<void> {
+    for (const { from, to, ...x } of this.savedTakes(groupId)) {
+      const learned = this.learnedOf(siyum, { from, to, ...x });
+      if (learned !== x.learned) await this.saveTake(groupId, { from, to }, { ...x, learned });
+    }
+  }
+
+  private siyumOf(groupId: string): { m: Membership; meta: GroupMeta; siyum: Siyum; view: SiyumView; full: GroupView } {
+    const m = this.repo.memberships()[groupId];
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    const full = this.groups().find((g) => g.id === groupId);
+    if (!m || m.left || meta?.kind !== 'meta' || !full) throw new Error('Not a member of this group');
+    if (!meta.siyum || !full.siyum) throw new Error('This group does not divide a text');
+    return { m, meta, siyum: meta.siyum, view: full.siyum, full };
+  }
+
+  /**
+   * Take a run of parts, and make the track that studies it. Where members write nothing (a
+   * schedule-only group) the organizer gave the parts out, and this only adds mine to my tracks.
+   */
+  async takeParts(groupId: string, run: PartRun, plan: { title: string; color: string; unitsPerSession: number }): Promise<void> {
+    const member = this.siyumOf(groupId).m;
+    // The file first: someone may have taken a part since this device last looked.
+    await this.syncGroup(groupId, member);
+    const { m, meta, siyum, view, full } = this.siyumOf(groupId);
+    if (full.awaitingApproval || full.removed) throw new Error('Only a member of the group can take a part');
+    const wanted = partsIn([run]).map((n) => view.parts.find((p) => p.number === n));
+    const available: PartState = meta.mode === 'schedule' ? 'taken' : 'free';
+    if (wanted.length === 0 || wanted.some((p) => p?.state !== available || p.mine)) throw new PartsTakenError();
+    await this.startTake(groupId, siyum, run, this.clock.tick(), plan);
+    if (meta.mode === 'progress') await this.syncGroup(groupId, m);
+    this.emit();
+  }
+
+  private async startTake(groupId: string, siyum: Siyum, run: PartRun, at: string, plan: { title: string; color: string; unitsPerSession: number }): Promise<void> {
+    const today = this.today();
+    const track = await this.repo.saveTrack({
+      title: plan.title.slice(0, 120),
+      color: plan.color,
+      schedule: siyumSchedule(siyum.curriculum, run, plan.unitsPerSession, today),
+      link: { provider: 'builtin' },
+      ...(siyum.goal && siyum.goal >= today ? { goal: { date: siyum.goal, kind: 'finish' as const } } : {}),
+      reminders: [],
+      archived: false,
+    });
+    await this.saveTake(groupId, run, { at, trackId: track.id, learned: 0 });
+  }
+
+  private async dropTake(groupId: string, x: SavedTake): Promise<void> {
+    await this.saveTake(groupId, x, null);
+    if (!x.trackId || !this.repo.track(x.trackId)) return;
+    // Days already learned are mine whoever holds the part, so such a track is only put away.
+    if (this.repo.doneDates(x.trackId).length > 0) await this.repo.setArchived(x.trackId, true);
+    else await this.repo.deleteTrack(x.trackId);
+  }
+
+  private takeAt(groupId: string, run: PartRun): SavedTake {
+    const x = this.savedTakes(groupId).find((y) => y.from === run.from && y.to === run.to);
+    if (!x) throw new Error('You did not take these parts');
+    return x;
+  }
+
+  /** Give back a run I took. */
+  async returnParts(groupId: string, run: PartRun): Promise<void> {
+    const { m, meta } = this.siyumOf(groupId);
+    await this.dropTake(groupId, this.takeAt(groupId, run));
+    if (meta.mode === 'progress') await this.syncGroup(groupId, m);
+    this.emit();
+  }
+
+  /** Keep only what I hold of a run when someone took parts of it before me. `titleOf` names the track of each run left. */
+  async keepHeldParts(groupId: string, run: PartRun, plan: { titleOf: (run: PartRun) => string; color: string; unitsPerSession: number }): Promise<void> {
+    const { m, siyum, view } = this.siyumOf(groupId);
+    const x = this.takeAt(groupId, run);
+    const lost = new Set(view.mine.find((y) => y.from === run.from && y.to === run.to)?.lost);
+    const held = partsIn([run]).filter((n) => !lost.has(n));
+    const firstUnlearned = run.from + this.learnedOf(siyum, x);
+    await this.dropTake(groupId, x);
+    // What I already learned needs no new track.
+    for (const done of runsOf(held.filter((n) => n < firstUnlearned))) await this.saveTake(groupId, done, { at: x.at, learned: done.to - done.from + 1, finished: true });
+    for (const left of runsOf(held.filter((n) => n >= firstUnlearned))) await this.startTake(groupId, siyum, left, x.at, { ...plan, title: plan.titleOf(left) });
+    await this.syncGroup(groupId, m);
+    this.emit();
+  }
+
+  /** Say that I learned all of a run I took, or take that back and follow its track again. */
+  async setPartsFinished(groupId: string, run: PartRun, finished: boolean): Promise<void> {
+    const { m, meta, siyum } = this.siyumOf(groupId);
+    const { from, to, finished: _was, ...rest } = this.takeAt(groupId, run);
+    const next = { ...rest, ...(finished ? { finished: true as const } : {}) };
+    await this.saveTake(groupId, run, { ...next, learned: finished || rest.trackId ? this.learnedOf(siyum, { from, to, ...next }) : 0 });
+    if (meta.mode === 'progress') await this.syncGroup(groupId, m);
+    this.emit();
+  }
+
+  /** Organizer of a schedule-only group: say that a run was given to someone, that it was learned, or that it is free again. */
+  async setGiven(groupId: string, run: PartRun, state: PartState): Promise<void> {
+    const m = this.owner(groupId, 'parts');
+    await this.changeMeta(groupId, m, (meta) => {
+      if (!meta.siyum || meta.mode !== 'schedule') throw new Error('Members of this group take parts themselves');
+      return { ...meta, siyum: { ...meta.siyum, given: givenWith(meta.siyum.given, run, state) } };
+    });
+  }
+
+  /** Organizer: free a run a member took and will not learn, by the stamp it was taken at. */
+  async releaseMemberParts(groupId: string, at: string): Promise<void> {
+    const m = this.owner(groupId, 'parts');
+    await this.changeMeta(groupId, m, (meta) => {
+      if (!meta.siyum || meta.mode !== 'progress') throw new Error('Members of this group do not take parts themselves');
+      // Only stamps still in the file need remembering.
+      const present = new Set(Object.values(this.cache.get(groupId)?.doc.records ?? {}).flatMap((r) => (isSection(r) ? (r.takes ?? []).map((x) => x.at) : [])));
+      return { ...meta, siyum: { ...meta.siyum, released: [...new Set([...(meta.siyum.released ?? []), at])].filter((x) => present.has(x)) } };
+    });
+  }
+
+  /** Organizer: change the target date or the dedication; empty clears it. */
+  async updateSiyum(groupId: string, patch: { goal: string; dedication: string }): Promise<void> {
+    const m = this.owner(groupId, 'target');
+    await this.changeMeta(groupId, m, (meta) => {
+      if (!meta.siyum) throw new Error('This group does not divide a text');
+      const { goal: _goal, dedication: _dedication, ...rest } = meta.siyum;
+      const dedication = patch.dedication.trim();
+      return { ...meta, siyum: { ...rest, ...(patch.goal ? { goal: patch.goal } : {}), ...(dedication ? { dedication } : {}) } };
+    });
+  }
+
   /** Answers an earlier version kept on this device alone move to the synced documents. */
   private async moveLocalAnswers(): Promise<void> {
     for (const key of await this.store.keys()) {
@@ -767,7 +1026,9 @@ export class GroupManager {
   async createGroup(input: {
     name: string;
     displayName: string;
-    trackId: string;
+    /** What the group studies: one of my tracks, or a text its members divide between them. */
+    trackId?: string;
+    siyum?: Pick<Siyum, 'curriculum' | 'scope' | 'goal' | 'dedication'>;
     description?: string;
     /** Where the group meets online; a web address. */
     callLink?: string;
@@ -783,8 +1044,8 @@ export class GroupManager {
     /** Every member waits for the owner's approval, with or without a size limit. Shared-progress groups only. */
     approval?: boolean;
   }): Promise<string> {
-    const track = this.repo.track(input.trackId);
-    if (!track) throw new Error('Track not found');
+    const track = input.trackId ? this.repo.track(input.trackId) : undefined;
+    if (!track && !input.siyum) throw new Error('Track not found');
     const mode = input.mode ?? 'progress';
     if (input.visibility === 'owner-only' && mode !== 'progress') throw new Error('Only shared-progress groups can keep members\' data to the organizer');
     if (input.approval && mode !== 'progress') throw new Error('Only shared-progress groups have members to approve');
@@ -800,7 +1061,7 @@ export class GroupManager {
       ...(callLink ? { callLink } : {}),
       // Nobody joins a schedule-only group in a way the file can count, so a size limit means nothing there.
       ...(mode === 'progress' && input.maxMembers ? { maxMembers: input.maxMembers } : {}),
-      track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link },
+      ...(input.siyum ? { siyum: input.siyum } : track ? { track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link } } : {}),
       mode,
       ...(input.access ? { access: input.access.kind } : {}),
       hlc: this.clock.tick(),
@@ -814,17 +1075,17 @@ export class GroupManager {
       // A limited group admits its members one by one, starting with the owner.
       const admitted = meta.maxMembers !== undefined || input.approval ? { admitted: { [memberKey(memberId)]: pub } } : {};
       records.meta = await this.signRecord(id, 'meta', memberId, { ...meta, ...admitted, ...(sealKey ? { visibility: 'owner-only' as const, sealKey } : {}), pub });
-      const own = this.ownSection(input.displayName, input.trackId, id, undefined);
+      const own = this.ownSection(input.displayName, input.siyum ? undefined : input.trackId, id, undefined);
       records[memberKey(memberId)] = sealKey
         ? await this.sealedSection(id, memberKey(memberId), memberId, sealKey, own, pub)
         : await this.signRecord(id, memberKey(memberId), memberId, { ...own, hlc: this.clock.tick(), pub });
     }
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
-    const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base;
+    const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : track && followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base;
     const calling = callLink ? CALL_LINK_GROUP_SCHEMA_VERSION : 0;
-    const doc = parseGroupDoc({ schemaVersion: Math.max(written, calling, input.approval ? APPROVAL_GROUP_SCHEMA_VERSION : 0), records });
+    const doc = parseGroupDoc({ schemaVersion: Math.max(written, calling, input.approval ? APPROVAL_GROUP_SCHEMA_VERSION : 0, input.siyum ? SIYUM_GROUP_SCHEMA_VERSION : 0), records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
-    await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', trackId: track.id, left: false, ...(ownerKey ? { ownerKey } : {}) });
+    await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', ...(track && !input.siyum ? { trackId: track.id } : {}), left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
     // The group exists from here on, so a failure while sharing leaves it in place for the owner to retry.
     if (input.access) await this.applyAccess(file.id, input.access, mode === 'schedule' ? 'reader' : 'writer', input.inviteMessage?.(file.id, ownerKey) ?? '');
@@ -973,6 +1234,7 @@ export class GroupManager {
       maxMembers: meta.maxMembers,
       track: meta.track,
       meeting: meta.meeting,
+      siyum: meta.siyum,
       mode: meta.mode,
       visibility: meta.visibility ?? 'members',
       ...(meta.pub ? { ownerKey: meta.pub } : {}),
@@ -1055,6 +1317,7 @@ export class GroupManager {
     await this.store.delete(CACHE_PREFIX + groupId);
     await this.forgetSealed(groupId);
     await this.forgetAnswers(groupId);
+    await this.forgetTakes(groupId);
     await this.store.delete(REKEY_PREFIX + groupId);
     this.emit();
     return { withdrawn };
@@ -1064,8 +1327,10 @@ export class GroupManager {
   private async leftSection(groupId: string, m: Membership, doc: GroupDoc, mine: Section): Promise<Section> {
     const key = memberKey(m.memberId);
     const meta = doc.records.meta;
-    const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true };
-    // A sealed section keeps nothing of mine: it is sealed again with only the fact that I left.
+    // Parts I learned stay learned for the group; the rest of what I took is free again.
+    const learned = this.publishedTakes(groupId, meta?.kind === 'meta' ? meta.siyum : undefined).flatMap((x) => (x.learned > 0 ? [{ ...x, to: x.from + x.learned - 1 }] : []));
+    const gone = { kind: 'member' as const, displayName: 'Member', recent: {}, left: true, ...(learned.length ? { takes: learned } : {}) };
+    // A sealed section keeps nothing else of mine: it is sealed again with only the fact that I left.
     if (isOwnerOnly(meta)) return this.sealedSection(groupId, key, m.memberId, meta.sealKey, gone, await this.existingKey(m.memberId));
     const left: GroupMember = { ...gone, ...(mine.kind === 'member' ? { displayName: mine.displayName } : {}), ...(mine.pub ? { pub: mine.pub } : {}), hlc: this.clock.tick() };
     return isSigned(doc) ? this.signRecord(groupId, key, m.memberId, left) : left;
@@ -1079,6 +1344,7 @@ export class GroupManager {
     await this.store.delete(CACHE_PREFIX + groupId);
     await this.forgetSealed(groupId);
     await this.forgetAnswers(groupId);
+    await this.forgetTakes(groupId);
     this.emit();
   }
 
@@ -1128,6 +1394,8 @@ export class GroupManager {
   private async syncGroup(id: string, membership: Membership): Promise<void> {
     let m = membership;
     const cached = this.cache.get(id);
+    const divided = cached?.doc.records.meta;
+    if (divided?.kind === 'meta' && divided.siyum) await this.noteLearned(id, divided.siyum);
     const version = await this.files.version(m.driveFileId);
     // A schedule-only group is read, never written: members keep their progress to themselves.
     if (cached && isSchedule(cached.doc) && cached.version === version) {
@@ -1554,6 +1822,8 @@ export class GroupManager {
     // Votes for times that are no longer options are dead weight in a shared file.
     const { rsvp, contact, votes: given, takeOver } = this.answers(groupId);
     const votes = votesForOptions(given, meeting);
+    const meta = this.cache.get(groupId)?.doc.records.meta;
+    const taken = this.publishedTakes(groupId, meta?.kind === 'meta' ? meta.siyum : undefined);
     for (let i = GROUP_WINDOW_DAYS - 1; i >= 0; i--) {
       const date = addDays(today, -i);
       if (trackId && this.repo.isDone(trackId, date)) recent[date] = true;
@@ -1567,6 +1837,7 @@ export class GroupManager {
       ...(rsvp ? { rsvp } : {}),
       ...(Object.keys(votes).length ? { votes } : {}),
       ...(takeOver ? { takeOver } : {}),
+      ...(taken.length ? { takes: taken } : {}),
     };
   }
 
@@ -1593,12 +1864,13 @@ export class GroupManager {
       kind: 'sealedMember',
       sealed,
       to: sealKey,
+      ...(plain.takes ? { takes: plain.takes } : {}),
       left: plain.left,
       ...(plain.takeOver ? { takeOver: plain.takeOver } : {}),
       pub,
       hlc: this.clock.tick(),
     });
-    const note = { digest: await digestOf([payload, plain.left, plain.takeOver ?? null]), hlc: section.hlc };
+    const note = { digest: await digestOf([payload, plain.left, plain.takeOver ?? null, ...(plain.takes ? [plain.takes] : [])]), hlc: section.hlc };
     await this.repo.setManifestValue(`sealed:${groupId}`, note);
     return section;
   }
@@ -1610,7 +1882,7 @@ export class GroupManager {
     if (!isOwnerOnly(meta)) return sameContent(existing, mine);
     const saved = sealedNoteSchema.safeParse(this.repo.manifestValue(`sealed:${id}`));
     const note = saved.success ? saved.data : undefined;
-    const digest = await digestOf([canonicalJson(sealedPayloadOf(mine)), mine.left, mine.takeOver ?? null]);
+    const digest = await digestOf([canonicalJson(sealedPayloadOf(mine)), mine.left, mine.takeOver ?? null, ...(mine.takes ? [mine.takes] : [])]);
     return (
       existing?.kind === 'sealedMember' &&
       existing.to === meta.sealKey &&

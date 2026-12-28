@@ -286,6 +286,31 @@ note saying who can join. "Share invite link" opens a panel with the device's sh
 the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
 itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
 
+### Finishing a text together (`siyum.ts`, `groups.ts`)
+
+A group whose `meta` has `siyum` (`siyumSchema`) divides a text between its members instead of sharing
+a track; `parseGroupDoc` requires exactly one of `track`, `meeting` and `siyum`. The file is written at
+`SIYUM_GROUP_SCHEMA_VERSION` = 13, so older apps refuse it.
+
+- **Parts** are numbered from 1 through the text: chapters of the Mishnah, and the curriculum's own units for
+  the other `SIYUM_TEXTS` (`siyumSections`). `siyum.scope` lists the runs being finished.
+- **Takes.** A member's section carries `takes`: runs with `at` (the HLC stamp of taking) and `learned`, how many
+  parts are learned, counted in order. In an owner-only group `takes` stays outside the sealed part, because
+  every member needs it to see what is free; the name is inside it.
+- **Conflicts.** Drive has no conditional writes, so two people can take the same part. Every app computes the
+  same holder from the file: the earliest `at`, then the member place (`partHolders`). The other person's
+  `MyTake.lost` lists what they lost and `keepHeldParts` keeps the rest. `at` comes from the taker's own clock and
+  is not proven, so a member with an altered app could claim an earlier time; the organizer can release that take.
+- **Release.** `releaseMemberParts` adds a take's `at` to `siyum.released`, which `partHolders` skips. The section
+  a leaving member writes keeps only the parts they learned, so the others are free again. One who loses their key
+  and rejoins gets a new place, and the old one's parts stay taken until the organizer releases them.
+- **My parts** are manifest records `take:<group>:<from>-<to>` with the track made for them (`siyumSchedule`), so
+  they sync between my devices. `noteLearned` saves the learned count from that track before each sync, and a count
+  saved that way outlives the track.
+- **Modes.** `progress` + `owner-only` (the form's default), `progress`, and `schedule`, in which members write
+  nothing: the owner keeps `siyum.given` with `setGiven`, and `takeParts` only adds a given part to the member's
+  own tracks. Taking a part that is not free throws `PartsTakenError`.
+
 ### Owner-only groups (`sealing.ts`, `groups.ts`)
 
 `createGroup` and `createMeeting` take `visibility: 'owner-only'`. The group record then carries

@@ -195,6 +195,13 @@ export class Repository {
     return (this.docs.get('manifest')?.records[key] as { value: unknown } | undefined)?.value;
   }
 
+  /** The manifest values whose key starts with `prefix`, by the rest of the key. */
+  manifestValues(prefix: string): [string, unknown][] {
+    return Object.entries(this.docs.get('manifest')?.records ?? {})
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key]) => [key.slice(prefix.length), this.manifestValue(key)]);
+  }
+
   /** Group memberships keyed by group id, including ones the user has left. */
   memberships(): Record<string, Membership> {
     return (this.docs.get('groups')?.records ?? {}) as Record<string, Membership>;

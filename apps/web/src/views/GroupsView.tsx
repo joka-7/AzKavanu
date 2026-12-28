@@ -1,4 +1,4 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
+import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SiyumView, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
@@ -18,12 +18,14 @@ import { Linkified } from './Linkified';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
+import { textName } from '../materialSearch';
 import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
 import { SealKeyBackup } from './SealKeyBackup';
 import { SigningKeyLock } from './SigningKeyLock';
 import { PendingMembers } from './PendingMembers';
+import { NEW_SIYUM, SiyumBoard, SiyumFields, SiyumTarget, siyumOfDraft } from './SiyumView';
 
 /** What one tab of the two shows; both are kept in the same kind of shared file. */
 type Props = { onOpenSettings: () => void } & (
@@ -44,9 +46,9 @@ type Props = { onOpenSettings: () => void } & (
     }
 );
 
-/** A group that studies a track, as opposed to a meeting. */
-type StudyGroup = GroupView & { track: TrackTemplate };
-const isStudy = (g: GroupView): g is StudyGroup => g.track !== undefined;
+/** A group that studies a track, or that divides a text to finish it together, as opposed to a meeting. */
+type StudyGroup = GroupView & ({ track: TrackTemplate; siyum?: undefined } | { track?: undefined; siyum: SiyumView });
+const isStudy = (g: GroupView): g is StudyGroup => (g.track !== undefined) !== (g.siyum !== undefined);
 
 /** The card for a group of either kind. */
 function GroupOrMeetingCard({ group, onLeft }: { group: GroupView; onLeft: (withdrawn: boolean) => void }) {
@@ -231,6 +233,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [callLink, setCallLink] = useState('');
   const [maxMembers, setMaxMembers] = useState('');
   const [approval, setApproval] = useState(false);
+  /** Set while the group divides a text between its members instead of sharing a track. */
+  const [siyum, setSiyum] = useState<typeof NEW_SIYUM | null>(null);
   const [mode, setMode] = useState<GroupMode>('schedule');
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
   // Shared progress is edited by everyone who can open it, so it starts closed to the link.
@@ -262,10 +266,37 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
     </Sheet>
   );
 
-  if (tracks.length === 0) {
+  const kindChoice = (
+    <fieldset className="field">
+      <legend>{t.siyumKindTitle}</legend>
+      <div className="choice-rows">
+        {([false, true] as const).map((together) => (
+          <label key={String(together)} className="choice-row">
+            <input
+              type="radio"
+              name="group-kind"
+              checked={(siyum !== null) === together}
+              onChange={() => {
+                setSiyum(together ? NEW_SIYUM : null);
+                chooseMode(together ? 'private' : 'schedule');
+              }}
+            />
+            <span>
+              <strong>{together ? t.siyumKind : t.siyumKindTrack}</strong>
+              <br />
+              <span className="muted small">{together ? t.siyumKindHelp : t.siyumKindTrackHelp}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+
+  if (tracks.length === 0 && !siyum) {
     return (
       <>
       <section className="card">
+        {kindChoice}
         <p>{t.groupNeedsTrack}</p>
         <button className="btn primary" onClick={() => setMakingTrack(true)}>
           <Icon name="plus" />
@@ -289,6 +320,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       if (emails.length === 0) return setError(t.emailsNeeded);
       if (invalid.length > 0) return setError(t.emailsInvalid(invalid.join(', ')));
     }
+    const divided = siyum ? siyumOfDraft(siyum) : undefined;
+    if (divided === null) return setError(t.siyumPickSome);
     setBusy(true);
     try {
       await sync.renewed();
@@ -297,7 +330,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       const id = await groups.createGroup({
         name,
         displayName,
-        trackId,
+        ...(divided ? { siyum: divided } : { trackId }),
         description,
         ...(callLink.trim() ? { callLink: callLink.trim() } : {}),
         mode,
@@ -329,16 +362,18 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
         <span>{t.groupName}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      {kindChoice}
+      {siyum && <SiyumFields draft={siyum} onChange={setSiyum} />}
       <fieldset className="field">
-        <legend>{t.groupModeTitle}</legend>
+        <legend>{siyum ? t.siyumModeTitle : t.groupModeTitle}</legend>
         <div className="choice-rows">
-          {(['schedule', 'progress', 'private'] as const).map((m) => (
+          {(siyum ? (['private', 'progress', 'schedule'] as const) : (['schedule', 'progress', 'private'] as const)).map((m) => (
             <label key={m} className="choice-row">
               <input type="radio" name="group-mode" checked={choice === m} onChange={() => chooseMode(m)} />
               <span>
-                <strong>{m === 'schedule' ? t.modeSchedule : m === 'progress' ? t.modeProgress : t.modePrivate}</strong>
+                <strong>{(siyum ? { schedule: t.siyumModeSchedule, progress: t.siyumModeProgress, private: t.siyumModePrivate } : { schedule: t.modeSchedule, progress: t.modeProgress, private: t.modePrivate })[m]}</strong>
                 <br />
-                <span className="muted small">{m === 'schedule' ? t.modeScheduleHelp : m === 'progress' ? t.modeProgressHelp : t.modePrivateHelp}</span>
+                <span className="muted small">{(siyum ? { schedule: t.siyumModeScheduleHelp, progress: t.siyumModeProgressHelp, private: t.siyumModePrivateHelp } : { schedule: t.modeScheduleHelp, progress: t.modeProgressHelp, private: t.modePrivateHelp })[m]}</span>
               </span>
             </label>
           ))}
@@ -350,6 +385,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
       )}
+      {!siyum && (
       <label className="field">
         <span>{t.groupTrack}</span>
         <select value={trackId} onChange={(e) => (e.target.value === NEW_TRACK ? setMakingTrack(true) : setTrackId(e.target.value))}>
@@ -361,7 +397,8 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           <option value={NEW_TRACK}>{t.groupNewTrack}</option>
         </select>
       </label>
-      {mode === 'progress' && <p className="muted small">{ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>}
+      )}
+      {mode === 'progress' && <p className="muted small">{siyum ? (ownerOnly ? t.siyumPrivateAccess : t.siyumOpenJoin) : ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>}
       <details className="form-more">
         <summary>{t.moreOptions}</summary>
       <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
@@ -520,7 +557,9 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
                 ? `${info.track.title} · ${describeSchedule(info.track.schedule, t, cycles, locale)}`
                 : info.meeting
                   ? `${new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'full', timeStyle: 'short', timeZone: info.meeting.timeZone }).format(new Date(meetingStart(info.meeting)))} · ${info.meeting.timeZone}`
-                  : ''}
+                  : info.siyum
+                    ? [t.siyumKind, textName(info.siyum.curriculum, locale, t), info.siyum.dedication].filter(Boolean).join(' · ')
+                    : ''}
             </span>
             {info.description && (
               <>
@@ -557,7 +596,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
               </select>
             </label>
           )}
-          <p className="muted small">{info.visibility === 'owner-only' ? t.privateJoinNote : info.meeting ? t.meetingPrivacy : info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
+          <p className="muted small">{info.siyum ? (info.mode === 'schedule' ? t.siyumScheduleJoin : info.visibility === 'owner-only' ? t.siyumPrivateJoin : t.siyumOpenJoin) : info.visibility === 'owner-only' ? t.privateJoinNote : info.meeting ? t.meetingPrivacy : info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -634,6 +673,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   /** The period the progress summary covers, and whether the ways to share it are showing. */
   const [weekPeriod, setWeekPeriod] = useState<SummaryPeriod>(7);
   const [weekShareOpen, setWeekShareOpen] = useState(false);
+  const [targetDraft, setTargetDraft] = useState({ goal: '', dedication: '' });
   // A member whose data cannot be read here has no name to hand the group to, remove or share a summary of.
   const readableMembers = group.members.filter((x) => !x.unreadable);
   const others = readableMembers.filter((x) => !x.isMe);
@@ -756,6 +796,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       await groups.updateGroup(group.id, { name: nameDraft, ...(group.mode === 'progress' ? { maxMembers: max } : {}) });
       if (callDraft.trim() !== (group.callLink ?? '')) await groups.updateCallLink(group.id, callDraft);
       if (noteDraft !== (group.description ?? '')) await groups.updateNote(group.id, noteDraft);
+      if (group.siyum && (targetDraft.goal !== (group.siyum.goal ?? '') || targetDraft.dedication.trim() !== (group.siyum.dedication ?? ''))) await groups.updateSiyum(group.id, targetDraft);
       setSettingsOpen(false);
       setNotice(t.groupSettingsSaved);
     });
@@ -800,24 +841,25 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const days = group.members[0]?.lastDays ?? [];
 
   return (
-    <section className="card group" style={{ '--track': group.track.color }}>
+    <section className="card group" style={{ '--track': group.track?.color ?? 'var(--accent)' }}>
       <div className="group-head">
         <h2>{group.name}</h2>
         <div className="chips">
-          <span className="chip chip-track">{group.track.title}</span>
+          <span className="chip chip-track">{group.track ? group.track.title : `${t.siyumKind} · ${textName(group.siyum.curriculum, locale, t)}`}</span>
           <span className="chip">
-            {group.mode === 'schedule' ? t.scheduleOnlyChip : t.groupMembers(group.memberCount, group.maxMembers)}
+            {group.mode === 'schedule' ? (group.siyum ? t.siyumModeSchedule : t.scheduleOnlyChip) : t.groupMembers(group.memberCount, group.maxMembers)}
           </span>
         </div>
-        <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>
+        {group.track && <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>}
+        {group.siyum?.goal && <p className="muted small">{t.siyumBy(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'long' }).format(new Date(`${group.siyum.goal}T12:00:00`)))}</p>}
         <SealKeyBackup group={group} groups={groups} />
         {owner && !group.sealKeyLost && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}
         <details className="about">
           <summary>{t.groupAbout}</summary>
-          {group.mode === 'schedule' && <p className="muted small">{t.scheduleOnlyNote}</p>}
+          {group.mode === 'schedule' && <p className="muted small">{group.siyum ? t.siyumScheduleJoin : t.scheduleOnlyNote}</p>}
           {group.mode === 'progress' && <p className="muted small">{group.signed ? t.signedNote : t.unsignedNote}</p>}
-          {group.visibility === 'owner-only' && <p className="muted small">{owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
+          {group.visibility === 'owner-only' && <p className="muted small">{group.siyum && !owner ? t.siyumPrivateJoin : owner ? t.privateOwnerNote : t.privateMemberNote}</p>}
           {group.access && <p className="muted small">{group.access === 'link' ? t.groupAccessLink : t.groupAccessAdded}</p>}
         </details>
         {(noteText || chatLink) && (
@@ -898,7 +940,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
         group.error && <p className="error" role="alert">{group.failure !== undefined ? describeError(group.failure, t) : t.groupError(group.error)}</p>
       )}
 
-      {group.mode === 'progress' && (
+      {group.siyum && <SiyumBoard group={{ ...group, siyum: group.siyum }} groups={groups} busy={busy} run={run} onNotice={setNotice} />}
+      {group.track && group.mode === 'progress' && (
       <div className="members" role="table" aria-label={group.name}>
         <div className="member head" role="row">
           <span role="columnheader">
@@ -948,7 +991,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       </div>
       )}
 
-      {group.mode === 'progress' && group.members.length > 0 && (group.visibility !== 'owner-only' || owner) && (
+      {group.track && group.mode === 'progress' && group.members.length > 0 && (group.visibility !== 'owner-only' || owner) && (
         <details className="invite-panel week-panel">
           <summary>{t.weekSummaryTitle}</summary>
           <h3 className="section-label">{t.weekTitle(weekPeriod)}</h3>
@@ -1138,6 +1181,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
               setNameDraft(group.name);
               setCallDraft(group.callLink ?? '');
               setNoteDraft(group.description ?? '');
+              setTargetDraft({ goal: group.siyum?.goal ?? '', dedication: group.siyum?.dedication ?? '' });
               setMaxDraft(group.maxMembers === undefined ? '' : String(group.maxMembers));
             }}
           >
@@ -1229,6 +1273,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             <span>{t.groupName}</span>
             <input required maxLength={80} value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} />
           </label>
+          {group.siyum && <SiyumTarget {...targetDraft} onChange={(patch) => setTargetDraft({ ...targetDraft, ...patch })} />}
           <NoteWithChat initial={noteDraft} noteLabel={t.groupNote} max={GROUP_NOTE_MAX} onChange={setNoteDraft} />
           <label className="field">
             <span>{t.callLinkLabel}</span>

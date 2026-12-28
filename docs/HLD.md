@@ -21,7 +21,7 @@ to open, see [`STRUCTURE.md`](STRUCTURE.md); for per-module contracts, see [`LLD
 - Creating a track from a description with an AI model, reached with the user's own key or by copying a
   request to a chat app.
 - Study groups: one shared Drive file per group, invitations by email, a seven-day view of
-  each member's progress.
+  each member's progress. A group can also divide a text between its members to finish it together.
 - English and Hebrew (right-to-left), and French (`i18n.fr.ts`, written but not yet reviewed by a native speaker; on a French device it is the default, and its dates and months follow French formats, while the Hebrew calendar's month and holiday names stay in English).
 
 **Non-functional**
