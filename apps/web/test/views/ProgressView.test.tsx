@@ -33,6 +33,34 @@ describe('ProgressView', () => {
     expect(screen.queryByRole('group', { name: /in the last year/ })).toBeNull();
   });
 
+  it('explains the squares, and mentions missed days only when there are some', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack(daf);
+    await services.repo.setDone(track.id, '2026-11-12', true);
+
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
+    expect(screen.getByText('Each square is a day, green = done')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Daf Yomi: 1 day done, 0 missed, in the last 30 days' }).textContent).toBe('Today');
+
+    await act(async () => {
+      await services.repo.setDone(track.id, '2026-11-10', true);
+    });
+    expect(screen.getByText('Each square is a day, green = done, red outline = missed')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Daf Yomi: 2 days done, 1 missed, in the last 30 days' })).toBeTruthy();
+  });
+
+  it('marks the card of a track with its colour, in the overview and when opened', async () => {
+    const services = await testServices();
+    await services.repo.saveTrack(daf);
+
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
+    const row = screen.getByRole('button', { name: /Daf Yomi/ });
+    expect(row.style.getPropertyValue('--track')).toBe(daf.color);
+
+    fireEvent.click(row);
+    expect(screen.getByRole('heading', { name: 'Daf Yomi' }).closest('section')?.style.getPropertyValue('--track')).toBe(daf.color);
+  });
+
   it('opens a track to show its year and lets a missed day be marked done from the list', async () => {
     const services = await testServices();
     const track = await services.repo.saveTrack(daf);
@@ -71,7 +99,7 @@ describe('ProgressView', () => {
     const onOpenDay = vi.fn();
     await openDaf(onOpenDay);
 
-    fireEvent.click(within(screen.getByRole('group', { name: /in the last year/ })).getByRole('button', { name: 'Tue 10 Nov' }));
+    fireEvent.click(within(screen.getByRole('group', { name: /in the last year/ })).getByRole('button', { name: 'Tue 10 Nov: Missed' }));
 
     const info = screen.getByRole('status');
     expect(info.textContent).toContain('Tue 10 Nov');

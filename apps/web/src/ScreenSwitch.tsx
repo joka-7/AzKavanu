@@ -4,6 +4,8 @@ import { useId } from 'react';
 export interface ScreenChoice<Id extends string> {
   id: Id;
   label: string;
+  /** The path of a 24 by 24 line icon. */
+  icon: string;
   hint?: string;
 }
 
@@ -15,12 +17,12 @@ interface ScreenSwitchProps<Id extends string> {
   onPick: (id: Id) => void;
 }
 
-/** Side-by-side buttons at the top of a section that holds more than one screen. */
+/** One switch at the top of a section that holds more than one screen; the page under it takes the chosen side's colour. */
 export function ScreenSwitch<Id extends string>({ label, screens, current, onPick }: ScreenSwitchProps<Id>) {
   const baseId = useId();
   return (
     <div className="screen-switch" role="group" aria-label={label}>
-      {screens.map(({ id, label: name, hint }) => (
+      {screens.map(({ id, label: name, icon, hint }) => (
         <button
           key={id}
           aria-pressed={current === id}
@@ -28,7 +30,12 @@ export function ScreenSwitch<Id extends string>({ label, screens, current, onPic
           aria-describedby={hint ? `${baseId}-${id}-hint` : undefined}
           onClick={() => onPick(id)}
         >
-          <span id={`${baseId}-${id}`}>{name}</span>
+          <span className="screen-name">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={icon} />
+            </svg>
+            <span id={`${baseId}-${id}`}>{name}</span>
+          </span>
           {hint && <small id={`${baseId}-${id}-hint`}>{hint}</small>}
         </button>
       ))}

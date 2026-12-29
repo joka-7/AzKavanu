@@ -150,7 +150,8 @@ screen offers it as Undo right after a delete, for as long as the person stays o
 still open) or `off`; the streak (consecutive done days, counting only expected days, with today left
 open; a flexible track counts calendar days in a row); the count done in the last 30 days; and the
 expected days missed in the last `catchUpDays` (14). `ProgressView` draws it as a heat map and a
-catch-up list whose rows mark a day done with `Repository.setDone`.
+catch-up list whose rows mark a day done with `Repository.setDone`. A done day is green in every track; the
+track's own colour is the stripe on its card's edge. A square's label says its state in words.
 
 ## Sync cycle (`sync.ts`)
 
@@ -475,6 +476,10 @@ The bar has three sections: Calendar; My study, which holds the Tracks and Progr
 Meetings and Study groups. A section with two screens shows `ScreenSwitch` above them. The bar opens Tracks and
 Meetings first, or the groups screen while an invitation waits for an answer. History entries name the screen, not the
 section, so Back also returns between two screens of one section.
+
+Each side of the switch has a colour of its own, and the page under it takes a light tint of it: `App` marks `main` as
+`sided`, and as `second-side` for the second screen, where `--accent` becomes the green `--ok`, so buttons, links and
+headings on that side turn green with it.
 
 ## Screens over screens (`backLayers.ts`, `useModal.ts`)
 

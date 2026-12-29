@@ -27,4 +27,12 @@ describe('strings', () => {
     ]);
     expect([strings.fr.streak(3), strings.fr.alarmMin(15), strings.fr.weekDays(2)]).toEqual(['Série de 3 jours', '15 minutes avant', '2 jours']);
   });
+
+  it('uses the Hebrew singular on the progress screen', () => {
+    expect([strings.he.streak(1), strings.he.streak(3), strings.he.summaryDone(1)]).toEqual([
+      'רצף של יום אחד',
+      'רצף של 3 ימים',
+      'יחידה אחת הושלמה ב־30 הימים האחרונים',
+    ]);
+  });
 });

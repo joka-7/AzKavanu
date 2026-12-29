@@ -83,7 +83,7 @@ export function GroupsView(props: Props) {
   if (!sync.connected) {
     const saved = groups.groups().filter(shown);
     return (
-      <div className="stack wide">
+      <div className="stack">
       <section className="card">
         <h2>{title}</h2>
         <p>{t.groupsNeedDrive}</p>
@@ -121,7 +121,7 @@ export function GroupsView(props: Props) {
   const list = groups.groups().filter(shown);
   const joinedName = groups.groups().find((g) => g.id === joinedId)?.name;
   return (
-    <div className="stack wide">
+    <div className="stack">
       {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
       {props.kind === 'study' && props.join && (
         <JoinPanel
