@@ -1,19 +1,12 @@
 name: Build
-
 on:
   push:
-  pull_request:
-
+    branches: [shots/tour]
 permissions:
-  contents: read
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
+  contents: write
 jobs:
-  web:
-    name: Test and build web
+  shots:
+    name: Tour pictures (temporary)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,63 +15,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
       - run: npm run build
-        env:
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
-          VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
-          VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
-      - run: node scripts/check-privacy-page.mjs
-      - name: End-to-end tests (critical paths, desktop and phone)
-        run: |
-          npx playwright install --with-deps chromium
-          npm run e2e
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kavanu-web
-          # Throwaway build output: short-lived so runs do not fill the account's Actions storage.
-          retention-days: 3
-          path: apps/web/dist
-
-  android:
-    name: Build Android APK
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - run: npm ci
-      - run: npm run build
-      - name: Copy web build into the Android project
-        run: npx cap sync android
-        working-directory: apps/web
-      - name: Assemble debug APK
-        run: ./gradlew assembleDebug --no-daemon
-        working-directory: apps/web/android
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kavanu-debug-apk
-          # Throwaway build output: short-lived so runs do not fill the account's Actions storage.
-          retention-days: 3
-          path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
-
-  docs:
-    name: Docs (repo map is current)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      # Fails with a diff when docs/STRUCTURE.md or the README tree no longer match the files.
-      - run: python .ai/skills/repo-tree/gen_tree.py --project . --check
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tour.spec.ts --project phone --trace off
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f shots
+          git commit -qm "chore: pictures of the tour, not for merging"
+          git push origin HEAD:shots/tour
