@@ -79,6 +79,9 @@ button, input, select { font: inherit; color: inherit; }
 .error { color: var(--danger); }
 .empty { color: var(--muted); padding: 16px 0; }
 .empty .btn { margin-top: 8px; }
+.card.empty, .card > .empty { padding-block: 0; }
+.empty > p:first-child { margin-top: 0; }
+.form > p.small { margin: 0; }
 .day-note { white-space: pre-line; overflow-wrap: anywhere; }
 
 .btn {
@@ -260,7 +263,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .app-icon { border-radius: 8px; flex: none; }
 .icon-btn { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; }
 .icon-btn[aria-current='page'] { color: var(--accent); border-color: var(--accent); }
-.settings-credit { margin: 0 0 6px; font-size: 0.75rem; color: var(--muted); text-align: center; }
+.settings-credit { margin: 16px 0 6px; font-size: 0.75rem; color: var(--muted); text-align: center; }
 .settings-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
 .settings-links a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.65rem; }
 .settings-links a:hover { background: var(--bg); color: var(--text); }
@@ -397,6 +400,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .actions.tight:has(> .btn[aria-pressed]) > .btn:not([aria-pressed]) { flex-basis: 100%; }
 .actions.tight:has(> .btn[aria-pressed]) > .btn[aria-pressed='false'] { background: var(--surface-2); box-shadow: none; }
 .form .field > span, .form .field > legend { font-weight: 500; }
+.field > legend { margin-bottom: 6px; }
 textarea, input:not([type='checkbox']):not([type='radio']), select { transition: border-color 0.12s, background 0.12s; }
 textarea:focus, input:focus, select:focus { border-color: var(--accent); background: var(--surface); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .choice-row { border-radius: var(--radius-sm); line-height: 1.4; }
