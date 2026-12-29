@@ -191,7 +191,7 @@ describe('App', () => {
     expect(currentScreen()).toBe(second);
   });
 
-  describe('a meeting link from LetsTalk', () => {
+  describe('a link that fills in a meeting', () => {
     const link = '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90';
 
     it('fills the new-meeting form on the Meetings screen, is cleared from the address, and does not come back once left', async () => {

@@ -928,7 +928,7 @@ describe('GroupsView meeting with several times', () => {
   });
 });
 
-describe('GroupsView meeting link from LetsTalk', () => {
+describe('GroupsView meeting link', () => {
   const zone = process.env.TZ;
   beforeAll(() => {
     process.env.TZ = 'Asia/Jerusalem';
