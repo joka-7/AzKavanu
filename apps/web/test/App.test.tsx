@@ -166,6 +166,7 @@ describe('App', () => {
 
     expect(within(screen.getByRole('navigation')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendar', 'My study', 'Together']);
     expect(currentScreen()).toBeNull();
+    expect(screen.getByRole('main').className).toBe('main');
   });
 
   it.each([
@@ -176,11 +177,14 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: tab }));
     await settle();
     expect(currentScreen()).toBe(first);
+    expect(screen.getByRole('main').className).toBe('main sided');
 
     fireEvent.click(within(screen.getByRole('group', { name: tab })).getByRole('button', { name: second! }));
     await settle();
     expect(currentScreen()).toBe(second);
     expect(currentTab()).toBe(tab);
+    // The page takes the second side's colour with it.
+    expect(screen.getByRole('main').className).toBe('main sided second-side');
 
     // The section's own tab does not throw the person back to its first screen.
     fireEvent.click(screen.getByRole('button', { name: tab }));

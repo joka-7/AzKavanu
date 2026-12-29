@@ -26,6 +26,14 @@ const TEXT_SIZES: Record<string, string> = { small: '90%', normal: '100%', large
 
 const TOUR_SEEN_KEY = 'azk.tourSeen';
 
+const ICONS = {
+  calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  people: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+} as const;
+
 /** A screen of the app; the tab bar shows them grouped by section. */
 type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'meetings' | 'settings';
 const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'meetings', 'settings'];
@@ -176,30 +184,33 @@ export function App() {
   })();
 
   const sections: Section[] = [
-    { id: 'calendar', label: t.navCalendar, icon: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', opens: 'calendar', screens: [{ id: 'calendar', label: t.navCalendar }] },
+    { id: 'calendar', label: t.navCalendar, icon: ICONS.calendar, opens: 'calendar', screens: [{ id: 'calendar', label: t.navCalendar, icon: ICONS.calendar }] },
     {
       id: 'study',
       label: t.navStudy,
-      icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5',
+      icon: ICONS.book,
       opens: 'tracks',
       screens: [
-        { id: 'tracks', label: t.navTracks },
-        { id: 'progress', label: t.navProgress },
+        { id: 'tracks', label: t.navTracks, icon: ICONS.book },
+        { id: 'progress', label: t.navProgress, icon: ICONS.chart },
       ],
     },
     {
       id: 'together',
       label: t.navTogether,
-      icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5',
+      icon: ICONS.people,
       // An invitation still waiting for an answer is on the groups screen.
       opens: join ? 'groups' : 'meetings',
       screens: [
-        { id: 'meetings', label: t.meetings, hint: t.meetingsHint },
-        { id: 'groups', label: t.studyGroups, hint: t.studyGroupsHint },
+        { id: 'meetings', label: t.meetings, icon: ICONS.clock, hint: t.meetingsHint },
+        { id: 'groups', label: t.studyGroups, icon: ICONS.people, hint: t.studyGroupsHint },
       ],
     },
   ];
   const section = sections.find((s) => s.screens.some((x) => x.id === tab));
+  const switched = section !== undefined && section.screens.length > 1;
+  // Each side of a switch has a colour of its own, which the page under it takes too.
+  const mainClass = !switched ? 'main' : section.screens[0]?.id === tab ? 'main sided' : 'main sided second-side';
 
   return (
     <div className="shell">
@@ -263,8 +274,8 @@ export function App() {
           {doneNote} <button className="btn" onClick={() => setDoneNote(null)}>{t.dismiss}</button>
         </p>
       )}
-      <main id="main" tabIndex={-1} className="main">
-        {section && section.screens.length > 1 && <ScreenSwitch label={section.label} screens={section.screens} current={tab} onPick={goTab} />}
+      <main id="main" tabIndex={-1} className={mainClass}>
+        {switched && <ScreenSwitch label={section.label} screens={section.screens} current={tab} onPick={goTab} />}
         <ViewBoundary key={tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
         {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => {

@@ -476,6 +476,10 @@ Meetings and Study groups. A section with two screens shows `ScreenSwitch` above
 Meetings first, or the groups screen while an invitation waits for an answer. History entries name the screen, not the
 section, so Back also returns between two screens of one section.
 
+Each side of the switch has a colour of its own, and the page under it takes a light tint of it: `App` marks `main` as
+`sided`, and as `second-side` for the second screen, where `--accent` becomes the green `--ok`, so buttons, links and
+headings on that side turn green with it.
+
 ## Screens over screens (`backLayers.ts`, `useModal.ts`)
 
 An open sheet, question, tour or track form holds one history entry, so Back closes it before it changes the tab;
