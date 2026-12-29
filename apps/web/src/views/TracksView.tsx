@@ -1064,7 +1064,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                   {tr.sessionMinutes && <span className="chip">{t.minutesChip(tr.sessionMinutes)}</span>}
                   {tr.goal && <span className="chip">{t.goalCountdown(tr.goal.kind, diffDays(tr.goal.date, todayIso))}</span>}
                   {tr.notes && <span className="muted small">{tr.notes}</span>}
-                  <button type="button" className="btn" onClick={() => setCalendarFor(tr)}>
+                  <button type="button" className="session-link" onClick={() => setCalendarFor(tr)}>
                     <Icon name="bell" />
                     {t.remindersAndCalendar}
                   </button>

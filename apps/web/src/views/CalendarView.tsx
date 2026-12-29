@@ -395,35 +395,16 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                     {note && <span className="session-notes day-note">{note}</span>}
                   </div>
 
-                  <div className="session-side">
-                    <button
-                      className="done-toggle"
-                      aria-pressed={done}
-                      aria-label={`${done ? t.doneUndo : t.markDoneBtn}: ${track.title}`}
-                      onClick={() => void repo.setDone(track.id, selected, !done)}
-                    >
-                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M5 12.5l4.5 4.5L19 7.5" />
-                      </svg>
-                    </button>
-                    <button
-                      className="more-btn"
-                      aria-label={`${t.moreActions}: ${track.title}`}
-                      aria-expanded={moreFor === track.id}
-                      aria-controls={`more-${track.id}`}
-                      onClick={() => {
-                        setMessage(null);
-                        if (moreFor === track.id) setPanel(null);
-                        setMoreFor(moreFor === track.id ? null : track.id);
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-                        <circle cx="5" cy="12" r="1.8" />
-                        <circle cx="12" cy="12" r="1.8" />
-                        <circle cx="19" cy="12" r="1.8" />
-                      </svg>
-                    </button>
-                  </div>
+                  <button
+                    className="done-toggle"
+                    aria-pressed={done}
+                    aria-label={`${done ? t.doneUndo : t.markDoneBtn}: ${track.title}`}
+                    onClick={() => void repo.setDone(track.id, selected, !done)}
+                  >
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                  </button>
 
                   <div className="session-links">
                     {url && (
@@ -448,6 +429,23 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                       </button>
                     )}
                     {completedText && <span className="session-meta">{t.completedAt(completedText)}</span>}
+                    <button
+                      className="more-btn"
+                      aria-label={`${t.moreActions}: ${track.title}`}
+                      aria-expanded={moreFor === track.id}
+                      aria-controls={`more-${track.id}`}
+                      onClick={() => {
+                        setMessage(null);
+                        if (moreFor === track.id) setPanel(null);
+                        setMoreFor(moreFor === track.id ? null : track.id);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="1.8" />
+                        <circle cx="12" cy="12" r="1.8" />
+                        <circle cx="19" cy="12" r="1.8" />
+                      </svg>
+                    </button>
                   </div>
 
                   {moreFor === track.id && (
