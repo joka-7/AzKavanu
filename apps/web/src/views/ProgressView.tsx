@@ -187,7 +187,7 @@ function TrackDetail({ track, today, calendar, onOpenDay }: { track: StudyTrack;
   const pickedDay = progress.days.find((d) => d.date === picked);
 
   return (
-    <section className="card progress-card">
+    <section className="card progress-card" style={{ '--track': track.color }}>
       <h2>{track.title}</h2>
       <p className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
@@ -212,7 +212,7 @@ function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate;
   const recent = progress.days.slice(-RECENT_DAYS);
   const missed = recent.filter((d) => d.state === 'missed').length;
   return (
-    <button className="card track-row" onClick={onOpen}>
+    <button className="card track-row" style={{ '--track': track.color }} onClick={onOpen}>
       <strong>{track.title}</strong>
       <span className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}

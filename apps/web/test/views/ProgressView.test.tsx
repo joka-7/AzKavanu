@@ -49,6 +49,18 @@ describe('ProgressView', () => {
     expect(screen.getByRole('img', { name: 'Daf Yomi: 2 days done, 1 missed, in the last 30 days' })).toBeTruthy();
   });
 
+  it('marks the card of a track with its colour, in the overview and when opened', async () => {
+    const services = await testServices();
+    await services.repo.saveTrack(daf);
+
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
+    const row = screen.getByRole('button', { name: /Daf Yomi/ });
+    expect(row.style.getPropertyValue('--track')).toBe(daf.color);
+
+    fireEvent.click(row);
+    expect(screen.getByRole('heading', { name: 'Daf Yomi' }).closest('section')?.style.getPropertyValue('--track')).toBe(daf.color);
+  });
+
   it('opens a track to show its year and lets a missed day be marked done from the list', async () => {
     const services = await testServices();
     const track = await services.repo.saveTrack(daf);

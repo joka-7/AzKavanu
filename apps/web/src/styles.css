@@ -442,6 +442,11 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); backgro
 .session, .track-list li, .group { border-radius: var(--radius); }
 .session, .track-list li { border-inline-start: 6px solid var(--track); padding: 16px; box-shadow: none; }
 .group { border-top: 1px solid var(--line); border-inline-start: 6px solid var(--track); }
+.track-row, .progress-card { border-inline-start: 6px solid var(--track); }
+@media (prefers-color-scheme: dark) {
+  /* Track colours are picked for white cards; on dark ones the edge is lightened so that it still shows. */
+  .session, .track-list li, .group, .track-row, .progress-card { border-inline-start-color: color-mix(in srgb, var(--track) 75%, #fff); }
+}
 .done-toggle { width: min(2.75rem, 56px); height: min(2.75rem, 56px); flex: none; border: 2px solid var(--line); background: transparent; }
 .done-toggle:hover { border-color: var(--track); }
 .done-toggle[aria-pressed='true'] { background: var(--track); border-color: var(--track); }

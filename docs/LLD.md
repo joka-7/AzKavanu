@@ -150,8 +150,8 @@ screen offers it as Undo right after a delete, for as long as the person stays o
 still open) or `off`; the streak (consecutive done days, counting only expected days, with today left
 open; a flexible track counts calendar days in a row); the count done in the last 30 days; and the
 expected days missed in the last `catchUpDays` (14). `ProgressView` draws it as a heat map and a
-catch-up list whose rows mark a day done with `Repository.setDone`. A done day is green in every track, not the
-track's own colour, and a square's label says its state in words.
+catch-up list whose rows mark a day done with `Repository.setDone`. A done day is green in every track; the
+track's own colour is the stripe on its card's edge. A square's label says its state in words.
 
 ## Sync cycle (`sync.ts`)
 
