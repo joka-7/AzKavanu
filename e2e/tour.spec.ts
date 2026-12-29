@@ -34,7 +34,7 @@ for (const code of ['en', 'he', 'fr'] as const) {
       await page.evaluate(() => localStorage.removeItem('azk.tourSeen'));
       await page.reload();
     }
-    await expect(page.locator('[role=dialog] img').first()).toBeVisible();
+    await expect(page.locator('dialog img, .tour img').first()).toBeVisible();
     await page.waitForTimeout(700);
     await page.screenshot({ path: `shots/${code}/dialog.png` });
   });
