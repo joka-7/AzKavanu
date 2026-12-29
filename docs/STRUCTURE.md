@@ -470,7 +470,8 @@ AzKavanu/
 │       │   │   ├── SigningKeyLock.test.tsx
 │       │   │   ├── SiyumView.test.tsx
 │       │   │   ├── TimeField.test.tsx
-│       │   │   └── TracksView.test.tsx
+│       │   │   ├── TracksView.test.tsx
+│       │   │   └── TracksViewEdit.test.tsx
 │       │   ├── App.test.tsx
 │       │   ├── AppUpdateNotice.test.tsx
 │       │   ├── BackupNotice.test.tsx
@@ -524,6 +525,8 @@ AzKavanu/
 │   └── STRUCTURE.md                              # Repository structure
 ├── e2e/                                          # Playwright end-to-end tests of the critical paths, desktop and phone
 │   ├── critical-paths.spec.ts
+│   ├── fake-drive.ts
+│   ├── screens.spec.ts
 │   └── tsconfig.json
 ├── packages/
 │   └── core/                                     # Platform-free TypeScript: model, schedules, merge, sync, groups, reminders
@@ -553,6 +556,7 @@ AzKavanu/
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
+│       │   ├── replan.ts
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
 │       │   ├── restDays.ts
 │       │   ├── safeText.ts
@@ -576,6 +580,7 @@ AzKavanu/
 │       │   ├── meetings.test.ts
 │       │   ├── pathImport.test.ts
 │       │   ├── progress.test.ts
+│       │   ├── replan.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── restDays.test.ts
 │       │   ├── sealing.test.ts

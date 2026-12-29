@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { hasFutureStamp, mergeDocs } from './crdt';
+import { hasFutureStamp, mergeDocs, type RecordDoc } from './crdt';
 import { SchemaTooNewError, docKind, parseDoc } from './model';
 import type { DrivePort, LocalStorePort, RemoteFile } from './ports';
 import type { Repository } from './repository';
@@ -13,7 +13,14 @@ export interface SyncReport {
   pulled: string[];
   pushed: string[];
   /** Documents left untouched because they could not be read safely. */
-  errors: { name: string; message: string; needsClientUpdate: boolean }[];
+  errors: { name: string; message: string; needsClientUpdate: boolean; clockAhead: boolean }[];
+}
+
+/** A copy of a document was saved by a device whose clock is ahead, so its records would win over every later edit. */
+export class ClockAheadError extends Error {
+  constructor(name: string) {
+    super(`A copy of ${name} has a timestamp in the future`);
+  }
 }
 
 /**
@@ -39,6 +46,29 @@ export class SyncEngine {
       this.inFlight = null;
     });
     return this.inFlight;
+  }
+
+  /**
+   * Dates what a device with a wrong clock saved as of now, here and on Drive, so that syncing goes on.
+   * For the person to ask for, on a device whose clock is right.
+   */
+  async fixDates(): Promise<void> {
+    await this.inFlight?.catch(() => undefined);
+    await this.repo.refresh();
+    const remotes = (await this.drive.list()).filter((f) => docKind(f.name) && !this.repo.unreadable(f.name));
+    const byName = new Map<string, RecordDoc | undefined>(this.repo.docNames().map((name) => [name, undefined]));
+    for (const file of remotes) {
+      const doc = parseDoc(file.name, await this.drive.download(file.id));
+      const other = byName.get(file.name);
+      byName.set(file.name, other ? mergeDocs(other, doc).merged : doc);
+    }
+    for (const [name, remote] of byName) {
+      if (!hasFutureStamp(this.repo.getDoc(name), this.now()) && !(remote && hasFutureStamp(remote, this.now()))) continue;
+      await this.repo.applyRestamped(name, remote);
+      const [primary, ...duplicates] = remotes.filter((f) => f.name === name).sort((a, b) => (a.id < b.id ? -1 : 1));
+      if (primary) await this.drive.update(primary.id, this.repo.getDoc(name));
+      for (const file of duplicates) await this.drive.remove(file.id);
+    }
   }
 
   /** Deletes everything the app keeps in the hidden Drive folder. This device's copy stays, and is uploaded again if the person reconnects. */
@@ -75,6 +105,7 @@ export class SyncEngine {
           name,
           message: err instanceof Error ? err.message : String(err),
           needsClientUpdate: err instanceof SchemaTooNewError,
+          clockAhead: err instanceof ClockAheadError,
         });
       }
     }
@@ -92,6 +123,8 @@ export class SyncEngine {
     // A local document that could not be read is not this device's to replace, and its Drive copy is not to be replaced by an empty one.
     const unreadable = this.repo.unreadable(name);
     if (unreadable) throw unreadable;
+    // Saved here while this device's own clock was ahead: uploading it would stop every other device.
+    if (hasFutureStamp(this.repo.getDoc(name), this.now())) throw new ClockAheadError(name);
     const primary = remotes[0];
     const known = state[name];
     const unchanged =
@@ -105,7 +138,7 @@ export class SyncEngine {
       for (const file of remotes) {
         // A document that fails validation aborts here, before anything is overwritten.
         const remote = parseDoc(name, await this.drive.download(file.id));
-        if (hasFutureStamp(remote, this.now())) throw new Error(`The copy of ${name} on Drive has a timestamp in the future`);
+        if (hasFutureStamp(remote, this.now())) throw new ClockAheadError(name);
         const result = mergeDocs(local, remote);
         local = result.merged;
         localChanged ||= result.localChanged;

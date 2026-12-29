@@ -57,6 +57,9 @@ export function App() {
   // A day picked on the Progress tab; the day page starts there once, and the next visit to it starts on today again.
   const [openDay, setOpenDay] = useState<ISODate | undefined>(undefined);
 
+  // "Add your first track" opens the chooser itself, not the empty list of tracks.
+  const [addingFirst, setAddingFirst] = useState(false);
+
   // Each tab the visitor opens is a history entry, so Back returns to the tab before it instead of
   // leaving the app (and the phone's Back button does the same); only Back from the first tab leaves.
   const goTab = (next: Tab) => {
@@ -66,6 +69,7 @@ export function App() {
       setJoinedMeeting(null);
     }
     if (next !== 'calendar') setOpenDay(undefined);
+    if (next !== 'tracks') setAddingFirst(false);
     if (next === tab) return;
     pushScreen({ kavanuTab: next });
     setTab(next);
@@ -74,7 +78,9 @@ export function App() {
   useLayoutEffect(() => history.replaceState({ kavanuTab: firstTab.current }, ''), []);
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
-      if (!backClosedLayer(event.state)) setTab(tabFromState(event.state));
+      if (backClosedLayer(event.state)) return;
+      setAddingFirst(false);
+      setTab(tabFromState(event.state));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -261,8 +267,11 @@ export function App() {
         {section && section.screens.length > 1 && <ScreenSwitch label={section.label} screens={section.screens} current={tab} onPick={goTab} />}
         <ViewBoundary key={tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
-        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => goTab('tracks')} onOpenMeetings={() => goTab('meetings')} />}
-        {tab === 'tracks' && <TracksView />}
+        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => {
+              setAddingFirst(true);
+              goTab('tracks');
+            }} onOpenMeetings={() => goTab('meetings')} />}
+        {tab === 'tracks' && <TracksView startNew={addingFirst} />}
         {tab === 'progress' && (
           <ProgressView
             onOpenDay={(date) => {

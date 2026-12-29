@@ -101,6 +101,23 @@ describe('SettingsView', () => {
     expect(screen.getByRole('alert').textContent).toContain('could not be read, so it was left untouched');
   });
 
+  it('explains data saved with a wrong clock, and dates it anew only once the person confirms the time', async () => {
+    const services = await testServices();
+    const errors = [{ name: 'tracks', message: '', needsClientUpdate: false, clockAhead: true }];
+    const status = { state: 'synced' as const, at: 0, report: { pulled: [], pushed: [], errors } };
+    services.sync.getStatus = () => status;
+    const fixDates = vi.spyOn(services.sync, 'fixDates').mockResolvedValue(undefined);
+    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    expect(screen.getByRole('alert').textContent).toContain('while its clock was ahead');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fix the dates' }));
+    await answerConfirm(false);
+    expect(fixDates).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Fix the dates' }));
+    await answerConfirm(true);
+    expect(fixDates).toHaveBeenCalledOnce();
+  });
+
   it('offers the tour of the app', async () => {
     const onOpenTour = vi.fn();
     renderWith(await testServices(), <SettingsView onOpenTour={onOpenTour} />);

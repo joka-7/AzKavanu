@@ -91,6 +91,8 @@ AzKavanu/
 │   └── STRUCTURE.md               # Repository structure
 ├── e2e/                           # Playwright end-to-end tests of the critical paths, desktop and phone
 │   ├── critical-paths.spec.ts
+│   ├── fake-drive.ts
+│   ├── screens.spec.ts
 │   └── tsconfig.json
 ├── packages/
 │   └── core/                      # Platform-free TypeScript: model, schedules, merge, sync, groups, reminders

@@ -62,7 +62,20 @@ export function emptyDoc<T extends Stamped>(schemaVersion: number): RecordDoc<T>
   return { schemaVersion, records: {} };
 }
 
+function isFuture(hlc: Hlc, now: number): boolean {
+  return !(parseHlc(hlc).ms <= now + MAX_CLOCK_SKEW_MS);
+}
+
 /** Whether any record is stamped further ahead of `now` than devices' clocks plausibly differ. */
 export function hasFutureStamp(doc: RecordDoc, now: number): boolean {
-  return Object.values(doc.records).some((rec) => !(parseHlc(rec.hlc).ms <= now + MAX_CLOCK_SKEW_MS));
+  return Object.values(doc.records).some((rec) => isFuture(rec.hlc, now));
+}
+
+/** The document with every record stamped too far ahead of `now` stamped again by `tick`, in the order they had. */
+export function withoutFutureStamps(doc: RecordDoc, now: number, tick: () => Hlc): RecordDoc {
+  const ahead = Object.entries(doc.records)
+    .filter(([, rec]) => isFuture(rec.hlc, now))
+    .sort(([, a], [, b]) => compareHlc(a.hlc, b.hlc))
+    .map(([key, rec]) => [key, { ...rec, hlc: tick() }] as const);
+  return { ...doc, records: { ...doc.records, ...Object.fromEntries(ahead) } };
 }

@@ -350,11 +350,11 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .times-column { display: grid; gap: 10px; }
 .time-row input { flex: 1; min-width: 0; }
 
-.heatmap { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; direction: ltr; }
+.heatmap { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; }
 .hm-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 14px); grid-auto-columns: 14px; gap: 3px; }
 .hm-month { display: grid; gap: 4px; align-content: start; }
 .hm-month-name { font-size: .75rem; color: var(--muted); white-space: nowrap; position: sticky; inset-inline-start: 0; }
-.hm-strip { display: grid; grid-template-columns: repeat(14, 14px); grid-auto-rows: 14px; gap: 3px; direction: ltr; width: max-content; }
+.hm-strip { display: grid; grid-template-columns: repeat(14, 14px); grid-auto-rows: 14px; gap: 3px; width: max-content; }
 .track-row { display: grid; gap: 6px; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
 .badge-missed { color: var(--danger); }
 .missed-week { margin-top: 6px; }
@@ -393,8 +393,8 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 @media (max-width: 599px) { .member-stats { padding-inline-start: 46px; margin-top: -6px; } }
 
 /* Yes / No / Maybe rows read as one segmented choice; a follow-up action sits on its own row below. */
-.actions.tight:has(> .btn[aria-pressed]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.actions.tight:has(> .btn[aria-pressed]) > .btn:not([aria-pressed]) { grid-column: 1 / -1; }
+.actions.tight:has(> .btn[aria-pressed]) > .btn { flex: 1 1 0; min-width: min-content; }
+.actions.tight:has(> .btn[aria-pressed]) > .btn:not([aria-pressed]) { flex-basis: 100%; }
 .actions.tight:has(> .btn[aria-pressed]) > .btn[aria-pressed='false'] { background: var(--surface-2); box-shadow: none; }
 .form .field > span, .form .field > legend { font-weight: 500; }
 textarea, input:not([type='checkbox']):not([type='radio']), select { transition: border-color 0.12s, background 0.12s; }
@@ -604,9 +604,14 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .tab[aria-current='page'] { background: none; color: var(--accent); }
 .tab[aria-current='page']::before { content: ''; position: absolute; top: -7px; inset-inline: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
 /* At the largest text size on a narrow phone, long labels and rows of choices go to a second line instead of widening the page. */
-.actions > .btn { white-space: normal; max-width: 100%; }
+.btn { white-space: normal; max-width: 100%; }
 .segmented.wide { flex-wrap: wrap; }
 .segmented.wide button { min-width: min-content; }
+.list-head, .done-note, .invite { flex-wrap: wrap; }
+.subtabs .tab { flex: 1 1 auto; min-width: min-content; padding-inline: 10px; }
+.chip { max-width: 100%; white-space: normal; }
+/* A grid's column is as wide as its longest word unless told otherwise, and would stretch the page. */
+.stack, .day-col, .sessions, .track-list, .form, .form-section, .form-more, .access-list, .choice-rows, .row-list, .sheet-body, .more-body, .invite-panel, .session-panel { grid-template-columns: minmax(0, 1fr); }
 
 /* The shared AI settings (modeldispatcher-react-ui) in this app's colours; two classes, to win over its own sheet. */
 .stack .md-picker {

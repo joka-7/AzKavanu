@@ -1,7 +1,7 @@
 import { getCurriculum } from './curricula';
 import { addDays, type ISODate } from './dates';
 import type { FixedCycle, StudyTrack } from './model';
-import { occurrence, sessionOn, type ScheduleContext, type Session } from './schedule';
+import { occurrence, sessionOn, walkOn, type ScheduleContext, type Session } from './schedule';
 
 /** When the tractate or book a day belongs to is finished at the track's pace. */
 export interface SectionFinish {
@@ -38,12 +38,13 @@ export function sectionFinish(track: StudyTrack, date: ISODate, ctx: ScheduleCon
   if (!session || session.optional) return null;
   const s = track.schedule;
   if (s.kind === 'fixedCycle') return SECTIONED_CYCLES.has(s.cycle) ? cycleFinish(track, session, ctx) : null;
-  if (s.kind !== 'sequential' || session.firstUnit === undefined) return null;
+  const plan = s.kind === 'sequential' ? walkOn(s, date) : null;
+  if (!plan || session.firstUnit === undefined) return null;
   const { firstUnit } = session;
-  const section = getCurriculum(s.curriculum)?.sections.find((x) => firstUnit >= x.start && firstUnit < x.start + x.count);
+  const section = getCurriculum(plan.curriculum)?.sections.find((x) => firstUnit >= x.start && firstUnit < x.start + x.count);
   if (!section) return null;
-  const end = Math.min(section.start + section.count - 1, s.totalUnits ?? Infinity);
-  let sessionsLeft = Math.floor((end - firstUnit) / s.unitsPerSession);
+  const end = Math.min(section.start + section.count - 1, plan.totalUnits ?? Infinity);
+  let sessionsLeft = Math.floor((end - firstUnit) / plan.unitsPerSession);
   let last = date;
   for (let i = 1; sessionsLeft > 0; i++) {
     if (i > LOOKAHEAD_DAYS) return null;

@@ -12,6 +12,7 @@ import {
   sectionFinish,
   toISODate,
   toLocalDate,
+  firstDay,
   trackingSince,
   type ISODate,
   type Repository,
@@ -64,7 +65,8 @@ function streak(repo: Repository, track: StudyTrack, today: ISODate): number {
   let n = 0;
   for (let i = 0; i < 730; i++) {
     const date = addDays(today, -i);
-    if (track.schedule.kind !== 'fixedCycle' && date < track.schedule.startDate) break;
+    const start = firstDay(track.schedule);
+    if (start !== undefined && date < start) break;
     if (occurrence(track.schedule, date) !== 'fixed') continue;
     if (repo.isDone(track.id, date)) n++;
     else if (i > 0) break;
@@ -220,7 +222,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
   const tracks = repo.tracks().filter((x) => !x.archived);
   const trackById = new Map(tracks.map((x) => [x.id, x]));
   // A day before a track was in use was never owed, so the month shows no open dot on it.
-  const usedSince = new Map(tracks.map((x) => [x.id, trackingSince(x.schedule, repo.doneDates(x.id), today)]));
+  const usedSince = new Map(tracks.map((x) => [x.id, trackingSince(x.schedule, repo.doneDates(x.id), today, repo.adoptedOn(x.id))]));
   const month = useMemo(() => monthModel(anchor, hebrew, locale), [anchor, hebrew, locale]);
   const intlLocale = intlFor(locale);
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>

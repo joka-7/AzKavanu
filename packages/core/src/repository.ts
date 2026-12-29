@@ -1,12 +1,13 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion -- the documents hold Stamped records. parseDoc fixes each
    document's record shape when it is loaded or merged and every write goes through a typed put(), so the typed
    views below (tracks, progress, settings, memberships) only name what the schema already guaranteed. */
-import { emptyDoc, hasFutureStamp, mergeDocs, type RecordDoc, type Stamped } from './crdt';
+import { emptyDoc, hasFutureStamp, mergeDocs, withoutFutureStamps, type RecordDoc, type Stamped } from './crdt';
 import { yearOf, type ISODate } from './dates';
 import { HlcClock, formatHlc } from './hlc';
 import {
   LOCKED_KEYS_SCHEMA_VERSION,
   SCHEMA_VERSION,
+  TRACK_EARLIER_SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
   TRACK_STEPS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
@@ -29,6 +30,7 @@ import { sessionOn, type ScheduleContext, type Session } from './schedule';
 
 const DOC_PREFIX = 'doc:';
 const DIRTY_KEY = 'meta:dirty';
+const ADOPTED_PREFIX = 'adopted:';
 
 /** An export file that cannot be imported; nothing was changed. */
 export class ImportError extends Error {}
@@ -58,9 +60,9 @@ export class Repository {
   constructor(
     private readonly store: LocalStorePort,
     readonly deviceId: string,
-    now: () => number = Date.now,
+    private readonly wall: () => number = Date.now,
   ) {
-    this.clock = new HlcClock(deviceId, now);
+    this.clock = new HlcClock(deviceId, wall);
   }
 
   async load(): Promise<void> {
@@ -202,6 +204,16 @@ export class Repository {
       .map(([key]) => [key.slice(prefix.length), this.manifestValue(key)]);
   }
 
+  /** The day I took this track from a group, which may have begun before; undefined for a track of my own. */
+  adoptedOn(trackId: string): ISODate | undefined {
+    const date = this.manifestValue(ADOPTED_PREFIX + trackId);
+    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
+  }
+
+  async setAdopted(trackId: string, date: ISODate): Promise<void> {
+    await this.setManifestValue(ADOPTED_PREFIX + trackId, date);
+  }
+
   /** Group memberships keyed by group id, including ones the user has left. */
   memberships(): Record<string, Membership> {
     return (this.docs.get('groups')?.records ?? {}) as Record<string, Membership>;
@@ -214,7 +226,8 @@ export class Repository {
     const track = trackSchema.parse({ ...input, id, deleted: false, hlc: this.clock.tick() });
     const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
     const needsTextVersion = followsListedText(track.schedule);
-    const version = track.steps !== undefined ? TRACK_STEPS_SCHEMA_VERSION : needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
+    const replanned = track.schedule.kind === 'sequential' && (track.schedule.earlier !== undefined || track.schedule.continues !== undefined);
+    const version = replanned ? TRACK_EARLIER_SCHEMA_VERSION : track.steps !== undefined ? TRACK_STEPS_SCHEMA_VERSION : needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
     await this.put('tracks', id, track, version);
     return track;
   }
@@ -419,6 +432,16 @@ export class Repository {
   /** Replace a document with the result of merging in remote state. */
   async applyMerged(name: string, doc: RecordDoc): Promise<void> {
     await this.persist(name, (stored) => mergeDocs(stored, doc).merged);
+  }
+
+  /**
+   * Merge remote state in and stamp anew, as of now, whatever a device with a wrong clock stamped ahead.
+   * Only when the person says this device's clock is right: with a slow one it would date good records back.
+   */
+  async applyRestamped(name: string, remote: RecordDoc | undefined): Promise<void> {
+    this.clock.settle();
+    await this.persist(name, (stored) => withoutFutureStamps(remote ? mergeDocs(stored, remote).merged : stored, this.wall(), () => this.clock.tick()));
+    await this.setDirty(name, true);
   }
 
   /** Everything but the group keys, for user-initiated export: the file is not encrypted and gets sent around. */

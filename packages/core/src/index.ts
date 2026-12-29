@@ -7,6 +7,7 @@ export * from './model';
 export * from './curricula';
 export * from './materials';
 export * from './schedule';
+export * from './replan';
 export * from './links';
 export * from './reminders';
 export * from './restDays';

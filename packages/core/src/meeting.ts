@@ -71,8 +71,8 @@ export function meetingStartsOnDay(meeting: MeetingTimes & Pick<Meeting, 'option
 /**
  * The start, in milliseconds since the epoch, of the meeting's next occurrence: one that has not
  * ended by `now`, so a meeting that is on right now still counts. A one-off meeting is its own
- * start, or `null` once it has ended. A repeating one is looked for from its first date on,
- * `null` if none lies within `LOOKAHEAD_DAYS`.
+ * start, or `null` once it has ended. A repeating one is looked for from its first date, or
+ * from just before now when that is later; `null` if none lies within `LOOKAHEAD_DAYS`.
  */
 export function nextMeetingStart(
   meeting: Pick<Meeting, 'startsAt' | 'timeZone' | 'durationMinutes' | 'recurrence' | 'dayStarts'>,
@@ -84,8 +84,11 @@ export function nextMeetingStart(
     return ends(start) > now ? start : null;
   }
   const [firstDate = ''] = meeting.startsAt.split('T');
+  // Two days back: the date can be a day ahead or behind in the meeting's own time zone.
+  const recent = addDays(toISODate(new Date(now - meeting.durationMinutes * 60_000)), -2);
+  const from = firstDate > recent ? firstDate : recent;
   for (let i = 0; i < LOOKAHEAD_DAYS; i++) {
-    const start = startOnOwnDate(meeting, addDays(firstDate, i));
+    const start = startOnOwnDate(meeting, addDays(from, i));
     if (start !== null && ends(start) > now) return start;
   }
   return null;

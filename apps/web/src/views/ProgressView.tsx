@@ -47,7 +47,8 @@ function Cell({ day, calendar, locale, style, picked, onPick }: CellProps) {
 function Heatmap({ days, calendar, locale, label, picked, onPick }: { days: readonly Day[]; calendar: Calendar; locale: string; label: string; picked: ISODate | null; onPick: (date: ISODate) => void }) {
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (grid.current) grid.current.scrollLeft = grid.current.scrollWidth;
+    const el = grid.current;
+    if (el) el.scrollLeft = getComputedStyle(el).direction === 'rtl' ? -el.scrollWidth : el.scrollWidth;
   }, []);
   // The grid fills a column at a time, so a run's first day is pushed down to its weekday's row.
   const weekdayRow = (date: ISODate) => ({ gridRow: at(date).getDay() + 1 });
@@ -77,7 +78,7 @@ function Heatmap({ days, calendar, locale, label, picked, onPick }: { days: read
 
 function useProgress(track: StudyTrack, today: ISODate): TrackProgress {
   const repo = useRepo();
-  return trackProgress(track.schedule, repo.doneDates(track.id), today, { hasSession: (date) => repo.session(track, date) !== null });
+  return trackProgress(track.schedule, repo.doneDates(track.id), today, { adopted: repo.adoptedOn(track.id), hasSession: (date) => repo.session(track, date) !== null });
 }
 
 /** What a track studies on a day, in the interface language; empty when it studies nothing then. */
@@ -200,7 +201,7 @@ function TrackDetail({ track, today, calendar, onOpenDay }: { track: StudyTrack;
 
 const RECENT_DAYS = 30;
 
-/** One track in the overview: its streak, the last four weeks and how many days wait to be caught up. */
+/** One track in the overview: its streak, the last 30 days and how many days wait to be caught up. */
 function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate; onOpen: () => void }) {
   const { locale, t } = useLocale();
   const progress = useProgress(track, today);
@@ -225,7 +226,7 @@ function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate;
 function Summary({ tracks, today }: { tracks: readonly StudyTrack[]; today: ISODate }) {
   const repo = useRepo();
   const { t } = useLocale();
-  const all = tracks.map((track) => trackProgress(track.schedule, repo.doneDates(track.id), today, { hasSession: (date) => repo.session(track, date) !== null }));
+  const all = tracks.map((track) => trackProgress(track.schedule, repo.doneDates(track.id), today, { adopted: repo.adoptedOn(track.id), hasSession: (date) => repo.session(track, date) !== null }));
   const bestStreak = Math.max(0, ...all.map((x) => x.streak));
   const doneTotal = all.reduce((sum, x) => sum + x.doneLast30, 0);
   return (
