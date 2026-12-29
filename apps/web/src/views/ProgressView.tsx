@@ -37,8 +37,12 @@ interface CellProps {
   picked?: boolean;
 }
 
+/** What a day's square says in words, so that it is not told by its colour alone. */
+const stateLabel = (state: Day['state'], t: ReturnType<typeof useLocale>['t']) => ({ done: t.dayDone, missed: t.dayMissed, due: t.dayDue, off: t.dayOff })[state];
+
 function Cell({ day, calendar, locale, style, picked, onPick }: CellProps) {
-  const label = dayLabel(day.date, locale, calendar);
+  const { t } = useLocale();
+  const label = `${dayLabel(day.date, locale, calendar)}: ${stateLabel(day.state, t)}`;
   if (!onPick) return <span className={`hm hm-${day.state}`} title={label} style={style} />;
   return <button type="button" className={`hm hm-${day.state}`} title={label} aria-label={label} aria-pressed={picked ?? false} style={style} onClick={() => onPick(day.date)} />;
 }
@@ -90,7 +94,7 @@ function unitOf(session: { label: string; labelHe?: string | undefined } | null,
 function DayInfo({ track, day, calendar, onOpenDay }: { track: StudyTrack; day: Day; calendar: Calendar; onOpenDay: (date: ISODate) => void }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
-  const state = { done: t.dayDone, missed: t.dayMissed, due: t.dayDue, off: t.dayOff }[day.state];
+  const state = stateLabel(day.state, t);
   const unit = unitOf(repo.session(track, day.date), locale);
   return (
     <div className="day-info" role="status">
@@ -183,7 +187,7 @@ function TrackDetail({ track, today, calendar, onOpenDay }: { track: StudyTrack;
   const pickedDay = progress.days.find((d) => d.date === picked);
 
   return (
-    <section className="card progress-card" style={{ '--track': track.color }}>
+    <section className="card progress-card">
       <h2>{track.title}</h2>
       <p className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
@@ -205,17 +209,23 @@ const RECENT_DAYS = 30;
 function TrackRow({ track, today, onOpen }: { track: StudyTrack; today: ISODate; onOpen: () => void }) {
   const { locale, t } = useLocale();
   const progress = useProgress(track, today);
+  const recent = progress.days.slice(-RECENT_DAYS);
+  const missed = recent.filter((d) => d.state === 'missed').length;
   return (
-    <button className="card track-row" style={{ '--track': track.color }} onClick={onOpen}>
+    <button className="card track-row" onClick={onOpen}>
       <strong>{track.title}</strong>
       <span className="muted small">
         {t.streak(progress.streak)} · {t.last30(progress.doneLast30)}
       </span>
       <Goal track={track} today={today} />
-      <span className="hm-strip" role="img" aria-label={t.recentDaysLabel(track.title)}>
-        {progress.days.slice(-RECENT_DAYS).map((d) => (
+      <span className="muted small" aria-hidden="true">
+        {t.recentDaysLegend(missed > 0)}
+      </span>
+      <span className="hm-strip" role="img" aria-label={t.recentDaysLabel(track.title, progress.doneLast30, missed)}>
+        {recent.map((d) => (
           <Cell key={d.date} day={d} calendar="gregorian" locale={locale} />
         ))}
+        <span className="hm-today muted small">{t.today}</span>
       </span>
       {progress.missed.length > 0 && <span className="badge-missed small">{t.missedBadge(progress.missed.length)}</span>}
     </button>

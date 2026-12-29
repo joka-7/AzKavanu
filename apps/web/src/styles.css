@@ -364,9 +364,9 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .missed-week summary { cursor: pointer; padding: 6px 0; }
 .missed-week .access-list { margin-bottom: 8px; }
 .hm { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 4px; background: var(--surface-2); cursor: pointer; }
-.hm-done { background: var(--track, var(--accent)); }
+.hm-done { background: var(--ok); }
 .hm-missed { background: transparent; border: 1px solid var(--danger); }
-.hm-due { background: transparent; border: 1px solid var(--track, var(--accent)); }
+.hm-due { background: transparent; border: 2px solid var(--ok); }
 
 .skip-link { position: absolute; inset-inline-start: 8px; top: -6rem; z-index: 10; padding: 10px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-text); }
 .skip-link:focus { top: 8px; }
@@ -472,6 +472,8 @@ a.session-link[target='_blank']::after { content: ''; width: 1em; height: 1em; f
 
 .hm-strip { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: auto; width: 100%; gap: 6px; }
 .hm-strip .hm { width: auto; height: auto; aspect-ratio: 1; border-radius: 4px; }
+/* Today is the last square, at the end of the last row. */
+.hm-today { grid-column: 1 / -1; justify-self: end; line-height: 1.2; }
 
 /* Invite sheet: one full-width row per way to send, each with its own icon. */
 .share-list { display: grid; gap: 8px; margin-top: 4px; }
