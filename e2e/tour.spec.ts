@@ -26,14 +26,8 @@ for (const code of ['en', 'he', 'fr'] as const) {
   test(`tour ${code}`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('dialog').waitFor();
-    if (code !== 'en') {
-      await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-      await page.locator('.topbar .icon-btn').click();
-      await page.getByRole('button', { name: NAMES[code] }).click();
-      await page.reload();
-      await page.evaluate(() => localStorage.removeItem('azk.tourSeen'));
-      await page.reload();
-    }
+    await page.locator('dialog').getByRole('button', { name: NAMES[code] }).click();
+    if (code === 'he') for (let k = 0; k < 3; k++) await page.locator('dialog .btn').last().click();
     await expect(page.locator('dialog img, .tour img').first()).toBeVisible();
     await page.waitForTimeout(700);
     await page.screenshot({ path: `shots/${code}/dialog.png` });
