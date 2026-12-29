@@ -50,6 +50,14 @@ export class HlcClock {
     return formatHlc(this.ms, this.counter, this.deviceId);
   }
 
+  /** Come back from a time further ahead than clocks plausibly differ: this device's own clock was wrong when it stamped it. */
+  settle(): void {
+    const wall = this.now();
+    if (this.ms <= wall + MAX_CLOCK_SKEW_MS) return;
+    this.ms = wall;
+    this.counter = 0;
+  }
+
   /** Advance past a stamp seen from another replica, so later local events sort after it. */
   observe(remote: Hlc): void {
     const r = parseHlc(remote);

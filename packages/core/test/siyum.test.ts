@@ -8,16 +8,21 @@ import {
   SIYUM_GROUP_SCHEMA_VERSION,
   WebCryptoSealer,
   WebCryptoSigner,
+  addDays,
   givenWith,
   parseGroupDoc,
   partHolders,
+  partState,
   partsLearned,
+  planToEdit,
+  replan,
   runsOf,
   scopeParts,
   siyumOrders,
   siyumSchedule,
   siyumSections,
   unitsOfRun,
+  type SequentialSchedule,
   type Siyum,
 } from '../src';
 
@@ -93,6 +98,17 @@ describe('partHolders', () => {
     expect(who(berakhot)).toEqual(['b', 'b', 'b', 'a', 'a']);
     expect(who({ ...berakhot, released: [at(2)] })).toEqual(['b', 'b', 'b', undefined, 'b']);
   });
+
+  it('keeps what was learned of a released run, unless someone else has it by now', () => {
+    const early = { key: 'a', takes: [{ from: 1, to: 9, at: at(1), learned: 6 }] };
+    const states = (takes: { key: string; takes: { from: number; to: number; at: string; learned: number }[] }[]) => {
+      const holders = partHolders({ ...berakhot, released: [at(1)] }, takes);
+      return [1, 6, 7].map((n) => [partState(holders.get(n), n), holders.get(n)?.key]);
+    };
+
+    expect(states([early])).toEqual([['learned', 'a'], ['learned', 'a'], ['free', undefined]]);
+    expect(states([early, { key: 'b', takes: [{ from: 6, to: 7, at: at(2), learned: 0 }] }])).toEqual([['learned', 'a'], ['taken', 'b'], ['taken', 'b']]);
+  });
 });
 
 describe('partsLearned', () => {
@@ -105,7 +121,7 @@ describe('partsLearned', () => {
     [100, 3],
   ])('after %i days of five mishnayot, %i chapters are learned', (days, learned) => {
     const run = { from: 1, to: 3 };
-    expect(partsLearned('mishnah', run, siyumSchedule('mishnah', run, 5, TODAY), days)).toBe(learned);
+    expect(partsLearned('mishnah', run, siyumSchedule('mishnah', run, 5, TODAY), Array.from({ length: days }, (_, i) => addDays(TODAY, i)))).toBe(learned);
   });
 });
 
@@ -231,6 +247,58 @@ describe('a group that finishes a text together', () => {
     await eli.groups.leaveGroup(id);
     await dana.groups.sync();
     expect(states(dana)[2]).toBe('free');
+  });
+
+  it('keeps the chapters already learned when the rest is given back or released', async () => {
+    const { dana, eli, id } = await pair();
+    const learnOne = async (run: { from: number; to: number }) => {
+      await eli.groups.takeParts(id, run, PLAN);
+      const track = eli.repo.tracks().find((x) => !x.archived)!;
+      await eli.repo.setDone(track.id, TODAY, true);
+      await eli.groups.sync();
+      await dana.groups.sync();
+    };
+    // The first chapter has five mishnayot, a day at this pace.
+    await learnOne({ from: 1, to: 3 });
+    await eli.groups.returnParts(id, { from: 1, to: 3 });
+    await dana.groups.sync();
+    expect(states(eli).slice(0, 3)).toEqual(['LEARNED', 'free', 'free']);
+    expect(states(dana).slice(0, 3)).toEqual(['learned', 'free', 'free']);
+
+    // The fourth chapter has seven, so two days at this pace.
+    await eli.groups.takeParts(id, { from: 4, to: 6 }, PLAN);
+    const track = eli.repo.tracks().find((x) => !x.archived)!;
+    for (const date of [TODAY, addDays(TODAY, 1)]) await eli.repo.setDone(track.id, date, true);
+    await eli.groups.sync();
+    await dana.groups.sync();
+    await dana.groups.releaseMemberParts(id, dana.siyum().takes.find((x) => x.from === 4)!.at!);
+    await eli.groups.sync();
+    expect(states(dana).slice(0, 6)).toEqual(['learned', 'free', 'free', 'learned', 'free', 'free']);
+    await eli.groups.returnParts(id, { from: 4, to: 6 });
+    await dana.groups.sync();
+    expect(states(dana).slice(0, 6)).toEqual(['learned', 'free', 'free', 'learned', 'free', 'free']);
+    expect(eli.siyum().mine).toMatchObject([{ from: 1, to: 1, released: false }, { from: 4, to: 4, released: false }]);
+  });
+
+  it('does not call chapters learned because the pace of their track went up', async () => {
+    const { dana, eli, id } = await pair();
+    await eli.groups.takeParts(id, { from: 1, to: 3 }, { ...PLAN, unitsPerSession: 1 });
+    const track = eli.repo.tracks()[0]!;
+    const done = Array.from({ length: 4 }, (_, i) => addDays(TODAY, i));
+    for (const date of done) await eli.repo.setDone(track.id, date, true);
+    const schedule = track.schedule as SequentialSchedule;
+    const opened = planToEdit(schedule, done, addDays(TODAY, 4));
+    await eli.repo.saveTrack({ ...track, schedule: replan(schedule, opened, { ...opened, unitsPerSession: 5 }, done, addDays(TODAY, 4)) });
+    await eli.groups.sync();
+    await dana.groups.sync();
+    expect(states(dana).slice(0, 3)).toEqual(['taken', 'taken', 'taken']);
+  });
+
+  it('names the group of a track that studies a part taken there', async () => {
+    const { eli, id } = await pair();
+    await eli.groups.takeParts(id, { from: 1, to: 1 }, PLAN);
+    expect(eli.groups.groupsDividedBy(eli.repo.tracks()[0]!.id)).toEqual(['For Grandpa']);
+    expect(eli.groups.groupsDividedBy('other')).toEqual([]);
   });
 
   it('counts parts as learned when their holder says so, and takes it back', async () => {

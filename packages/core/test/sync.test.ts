@@ -15,7 +15,7 @@ async function device(id: string, drive: DrivePort, now = () => Date.now()) {
   const store = new MemoryStore();
   const repo = new Repository(store, id, now);
   await repo.load();
-  return { repo, store, engine: new SyncEngine(repo, drive, store) };
+  return { repo, store, engine: new SyncEngine(repo, drive, store, now) };
 }
 
 
@@ -32,6 +32,49 @@ describe('SyncEngine.deleteRemote', () => {
 
     await phone.engine.sync();
     expect([...drive.files.values()].map((f) => f.name)).toContain('tracks');
+  });
+});
+
+describe('SyncEngine.fixDates', () => {
+  it('lets every device sync again after one saved with its clock two weeks ahead', async () => {
+    const drive = new MemoryDrive();
+    const DAY = 86_400_000;
+    let ahead = 14 * DAY;
+    const phone = await device('phone', drive, () => Date.now() + ahead);
+    await phone.repo.saveTrack(trackInput);
+    await phone.repo.saveTrack({ ...trackInput, title: 'Renamed' });
+    await phone.engine.sync();
+    const laptop = await device('laptop', drive);
+    expect((await laptop.engine.sync()).errors).toMatchObject([{ name: 'tracks', clockAhead: true }]);
+    expect(laptop.repo.tracks()).toEqual([]);
+
+    // The phone's clock is put right; its own copy still holds the wrong dates.
+    ahead = 0;
+    expect((await phone.engine.sync()).errors).toMatchObject([{ clockAhead: true }]);
+    await phone.engine.fixDates();
+
+    expect((await phone.engine.sync()).errors).toEqual([]);
+    expect((await laptop.engine.sync()).errors).toEqual([]);
+    expect(laptop.repo.tracks()).toMatchObject([{ title: 'Renamed' }]);
+    await laptop.repo.saveTrack({ ...laptop.repo.track('t1')!, title: 'Edited later' });
+    await laptop.engine.sync();
+    await phone.engine.sync();
+    expect(phone.repo.track('t1')!.title).toBe('Edited later');
+  });
+
+  it('works from another device when the one with the wrong clock is gone, and keeps its data', async () => {
+    const drive = new MemoryDrive();
+    const lost = await device('lost', drive, () => Date.now() + 14 * 86_400_000);
+    await lost.repo.saveTrack(trackInput);
+    await lost.engine.sync();
+    const laptop = await device('laptop', drive);
+    await laptop.repo.saveTrack({ ...trackInput, id: 't2', title: 'Mine' });
+    await laptop.engine.sync();
+
+    await laptop.engine.fixDates();
+
+    expect((await laptop.engine.sync()).errors).toEqual([]);
+    expect(laptop.repo.tracks().map((x) => x.title)).toEqual(['Daf Yomi', 'Mine']);
   });
 });
 

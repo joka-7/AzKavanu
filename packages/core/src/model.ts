@@ -21,6 +21,12 @@ export const TRACK_TEXT_SCHEMA_VERSION = 3;
  */
 export const TRACK_STEPS_SCHEMA_VERSION = 4;
 /**
+ * 5 is a tracks document that holds a track whose pace or place was changed on the way (`schedule.earlier`).
+ * An older app would count the days studied before the change at the new pace, so it must refuse the document
+ * instead; written only once such a track is saved.
+ */
+export const TRACK_EARLIER_SCHEMA_VERSION = 5;
+/**
  * Group files have their own version so that an app which predates a kind of group refuses it
  * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
  * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
@@ -120,8 +126,28 @@ export const LISTED_TEXTS: readonly CurriculumId[] = CURRICULA.filter((c) => c !
 
 /** Whether a plan walks a text that only apps from the version of `TRACK_TEXT_SCHEMA_VERSION` can read. */
 export function followsListedText(schedule: Schedule): boolean {
-  return schedule.kind === 'sequential' && LISTED_TEXTS.includes(schedule.curriculum);
+  return schedule.kind === 'sequential' && [schedule, ...(schedule.earlier ?? [])].some((walk) => LISTED_TEXTS.includes(walk.curriculum));
 }
+
+const walkShape = {
+  startDate: isoDate,
+  curriculum: z.enum(CURRICULA).default('custom'),
+  unitLabel: z.string().max(40),
+  startUnit: z.number().int().min(1),
+  unitsPerSession: z.number().int().min(1).max(100),
+  /** Number of the last unit to study (inclusive). */
+  totalUnits: z.number().int().min(1).optional(),
+  recurrence: recurrenceSchema,
+  /** `calendar`: a missed day is skipped. `completion`: the next session continues where the last finished. */
+  advance: z.enum(['calendar', 'completion']).default('calendar'),
+  /**
+   * Only on a plan that took over from an earlier one: `true` goes on from wherever that one got to (`startUnit`
+   * is then where that was when the plan changed), `false` starts at a `startUnit` the person chose.
+   */
+  continues: z.boolean().optional(),
+};
+/** How many plans a track remembers; past that the oldest is forgotten. */
+export const MAX_EARLIER_WALKS = 100;
 
 export const scheduleSchema = z.discriminatedUnion('kind', [
   /** The unit for a date is a pure function of the date; recurrence only chooses which days to show it. */
@@ -129,21 +155,15 @@ export const scheduleSchema = z.discriminatedUnion('kind', [
   /** Walks an ordered curriculum from a start point at N units per session. */
   z.object({
     kind: z.literal('sequential'),
-    startDate: isoDate,
-    curriculum: z.enum(CURRICULA).default('custom'),
-    unitLabel: z.string().max(40),
-    startUnit: z.number().int().min(1),
-    unitsPerSession: z.number().int().min(1).max(100),
-    /** Number of the last unit to study (inclusive). */
-    totalUnits: z.number().int().min(1).optional(),
-    recurrence: recurrenceSchema,
-    /** `calendar`: a missed day is skipped. `completion`: the next session continues where the last finished. */
-    advance: z.enum(['calendar', 'completion']).default('calendar'),
+    ...walkShape,
+    /** The plans the track followed before this one, oldest first, each until the day (not included) it was replaced or paused. */
+    earlier: z.array(z.object({ ...walkShape, until: isoDate })).min(1).max(MAX_EARLIER_WALKS).optional(),
   }),
   /** Recurrence only; sessions are simply numbered. */
   z.object({ kind: z.literal('freeform'), startDate: isoDate, recurrence: recurrenceSchema }),
 ]);
 export type Schedule = z.infer<typeof scheduleSchema>;
+export type SequentialSchedule = Extract<Schedule, { kind: 'sequential' }>;
 
 export const linkSchema = z.discriminatedUnion('provider', [
   z.object({ provider: z.literal('none') }),
@@ -526,7 +546,7 @@ export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = schemaVersionOf(raw);
-  const supported = kind === 'tracks' ? TRACK_STEPS_SCHEMA_VERSION : kind === 'keys' ? LOCKED_KEYS_SCHEMA_VERSION : SCHEMA_VERSION;
+  const supported = kind === 'tracks' ? TRACK_EARLIER_SCHEMA_VERSION : kind === 'keys' ? LOCKED_KEYS_SCHEMA_VERSION : SCHEMA_VERSION;
   if (typeof version === 'number' && version > supported) throw new SchemaTooNewError(name, version, supported);
   return schemas[kind].parse(raw);
 }

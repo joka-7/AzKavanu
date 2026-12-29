@@ -21,6 +21,11 @@ import {
   CALL_LINK_GROUP_SCHEMA_VERSION,
   SIYUM_GROUP_SCHEMA_VERSION,
   recordMessage,
+  addDays,
+  planToEdit,
+  replan,
+  trackProgress,
+  type SequentialSchedule,
   type TrackInput,
 } from '../src';
 
@@ -1210,6 +1215,38 @@ describe('updating the group\'s plan', () => {
     expect(eliTrack().schedule).toMatchObject({ recurrence: threeTimes, advance: 'completion' });
     expect(eliTrack().title).toBe('My reading');
     expect(eli.groups.groups()[0]!.planDiffers).toBe(false);
+  });
+
+  it('keeps a member at their own place when the owner changes the pace, and does not offer the same plan again', async () => {
+    const { dana, eli, groupId, eliTrack } = await groupOf('progress');
+    // The owner is at chapter 2 by now and moves on to three a day; Eli studies at their own pace and has done one day.
+    const [danas] = dana.repo.tracks();
+    const opened = planToEdit(danas!.schedule as SequentialSchedule, [], TODAY);
+    const schedule = replan(danas!.schedule as SequentialSchedule, opened, { ...opened, unitsPerSession: 3 }, [], TODAY);
+    await dana.repo.saveTrack({ ...danas!, schedule });
+    await dana.groups.updatePlan(groupId);
+    expect(dana.groups.groups()[0]!.planDiffers).toBe(false);
+    // Other people's apps read the plan as an ordinary one, without the owner's earlier plans.
+    expect(dana.groups.groups()[0]!.track!.schedule).toMatchObject({ startDate: TODAY, unitsPerSession: 3 });
+    expect(dana.groups.groups()[0]!.track!.schedule).not.toHaveProperty('earlier');
+
+    await eli.repo.saveTrack({ ...eliTrack(), schedule: { ...(eliTrack().schedule as any), advance: 'completion' } });
+    await eli.repo.setDone(eliTrack().id, addDays(TODAY, -1), true);
+    await eli.groups.sync();
+    expect(eli.groups.groups()[0]!.planDiffers).toBe(true);
+    await eli.groups.applyPlan(groupId);
+
+    const next = Array.from({ length: 7 }, (_, i) => eli.repo.session(eliTrack(), addDays(TODAY, i))).find((x) => x)!;
+    expect(next).toMatchObject({ firstUnit: 2, lastUnit: 4 });
+    expect(eli.groups.groups()[0]!.planDiffers).toBe(false);
+  });
+
+  it('does not call the days before someone joined missed', async () => {
+    const { eli, eliTrack } = await groupOf('progress');
+    const missed = (adopted?: string) => trackProgress(eliTrack().schedule, [], TODAY, { adopted }).missed.length;
+    expect(missed()).toBeGreaterThan(0);
+    expect(missed(eli.repo.adoptedOn(eliTrack().id))).toBe(0);
+    expect(eli.repo.adoptedOn('t_other')).toBeUndefined();
   });
 
   it('does not count a different pacing as a different plan', async () => {

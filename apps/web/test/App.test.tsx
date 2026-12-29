@@ -89,6 +89,17 @@ describe('App', () => {
     expect(currentTab()).toBe(calendarTab);
   });
 
+  it('opens the chooser of a new track from the first screen, and the list itself on a later visit', async () => {
+    renderWith(await testServices(), <App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your first track' }));
+    expect(await screen.findByRole('searchbox')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'My study' }));
+    expect(await screen.findByRole('button', { name: 'New track' })).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
   it('opens Study groups for an invitation link opened in a tab that already shows the app', async () => {
     renderWith(await testServices(), <App />);
     expect(currentTab()).toBe('Calendar');

@@ -266,7 +266,8 @@ export function SiyumBoard({ group, groups, busy, run, onNotice }: { group: Siyu
                           {x.finished ? t.siyumNotFinished : t.siyumFinished}
                         </button>
                       )}
-                      <button
+                      {/* What is learned stays learned, so with all of it learned there is nothing to give back. */}
+                      {(handsOut || x.learned < size) && <button
                         className="btn"
                         disabled={busy}
                         aria-label={`${t.siyumReturn}: ${label(x)}`}
@@ -277,7 +278,7 @@ export function SiyumBoard({ group, groups, busy, run, onNotice }: { group: Siyu
                         }
                       >
                         {t.siyumReturn}
-                      </button>
+                      </button>}
                     </span>
                   )}
                 </li>
@@ -400,7 +401,7 @@ export function SiyumBoard({ group, groups, busy, run, onNotice }: { group: Siyu
                   <br />
                   <span className="muted small">{t.siyumMineProgress(x.learned, x.to - x.from + 1)}</span>
                 </span>
-                {owner && !x.isMe && (
+                {owner && !x.isMe && x.learned < x.to - x.from + 1 && (
                   <button
                     className="btn"
                     disabled={busy}

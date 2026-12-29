@@ -14,6 +14,17 @@ describe('meetingStart', () => {
   });
 });
 
+describe('nextMeetingStart of a meeting that began years ago', () => {
+  it.each([
+    ['weekly', { type: 'weekly' as const, daysOfWeek: [2] }, '2029-06-05T17:00:00.000Z'],
+    ['daily', { type: 'daily' as const }, '2029-06-01T17:00:00.000Z'],
+    ['monthly', { type: 'monthly' as const, daysOfMonth: [31], calendar: 'gregorian' as const }, '2029-07-31T17:00:00.000Z'],
+  ])('still finds the next one (%s)', (_name, recurrence, next) => {
+    const meeting: Parameters<typeof nextMeetingStart>[0] = { startsAt: '2026-12-29T17:00', timeZone: 'UTC', durationMinutes: 60, recurrence };
+    expect(new Date(nextMeetingStart(meeting, Date.parse('2029-06-01T12:00:00Z'))!).toISOString()).toBe(next);
+  });
+});
+
 describe('nextMeetingStart', () => {
   const base = { timeZone: 'UTC', durationMinutes: 60 };
   const at = (iso: string) => Date.parse(iso);

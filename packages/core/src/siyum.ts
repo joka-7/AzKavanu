@@ -1,6 +1,7 @@
 import { getCurriculum } from './curricula';
 import type { ISODate } from './dates';
 import type { PartRun, Schedule, Siyum, SiyumText, Take } from './model';
+import { learnedThrough } from './schedule';
 
 /** The smallest share of a text a person can take: a chapter, or a daf in the Bavli. Numbered from 1 through the whole text. */
 export interface SiyumPart {
@@ -99,10 +100,10 @@ export function unitsOfRun(text: SiyumText, run: PartRun): { first: number; last
 }
 
 /** How many parts of a taken run a track has got through: its sessions follow one another from the run's start, so they are the first ones. */
-export function partsLearned(text: SiyumText, run: PartRun, schedule: Schedule, doneDays: number): number {
+export function partsLearned(text: SiyumText, run: PartRun, schedule: Schedule, doneDates: readonly ISODate[]): number {
   if (schedule.kind !== 'sequential' || schedule.curriculum !== text) return 0;
-  const through = Math.min(schedule.startUnit - 1 + doneDays * schedule.unitsPerSession, schedule.totalUnits ?? Infinity);
-  return doneDays === 0 ? 0 : partsOf(text).slice(run.from - 1, run.to).filter((p) => p.lastUnit <= through).length;
+  const through = learnedThrough(schedule, doneDates);
+  return partsOf(text).slice(run.from - 1, run.to).filter((p) => p.lastUnit <= through).length;
 }
 
 /** A run taken by a member, or given out by the organizer (then without `key` and `at`). */
@@ -115,15 +116,18 @@ export interface Holding extends PartRun {
 
 /**
  * Who holds each part. Two people can take a part before either sees the other's file, so the earlier
- * stamp holds it (then the lower place in the file), which every device works out alike.
+ * stamp holds it (then the lower place in the file), which every device works out alike. Of a run the
+ * organizer freed, the parts already learned stay so, unless someone else has them by now.
  */
 export function partHolders(siyum: Siyum, takes: readonly { key: string; takes: readonly Take[] }[]): ReadonlyMap<number, Holding> {
   const released = new Set(siyum.released);
+  const taken = takes
+    .flatMap((m) => m.takes.map((x) => ({ ...x, key: m.key })))
+    .sort((a, b) => (a.at === b.at ? (a.key < b.key ? -1 : 1) : a.at < b.at ? -1 : 1));
   const holdings: Holding[] = [
     ...(siyum.given ?? []).map((g) => ({ from: g.from, to: g.to, learned: g.learned ? g.to - g.from + 1 : 0 })),
-    ...takes
-      .flatMap((m) => m.takes.filter((x) => !released.has(x.at)).map((x) => ({ ...x, key: m.key })))
-      .sort((a, b) => (a.at === b.at ? (a.key < b.key ? -1 : 1) : a.at < b.at ? -1 : 1)),
+    ...taken.filter((x) => !released.has(x.at)),
+    ...taken.filter((x) => released.has(x.at) && x.learned > 0).map((x) => ({ ...x, to: Math.min(x.to, x.from + x.learned - 1) })),
   ];
   const holders = new Map<number, Holding>();
   for (const h of holdings) for (const n of partsIn([h])) if (!holders.has(n)) holders.set(n, h);

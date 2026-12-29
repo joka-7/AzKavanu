@@ -5,6 +5,10 @@ import {
   findDuplicateTracks,
   getCurriculum,
   mergeDuplicateTracks,
+  changesFrom,
+  planToEdit,
+  replan,
+  scheduleSchema,
   MAX_LINK_LENGTH,
   safe,
   recurrenceOf,
@@ -63,7 +67,11 @@ interface Draft extends WhenValue {
   /** Where in the section the person is up to, counting from 1 (a daf, a chapter, a siman). */
   unitInSection: string;
   onlySection: boolean;
+  /** The last unit to study, where that is not the end of `section`: a part taken in a group can stop anywhere. */
+  until: string;
   startDate: string;
+  /** Form only: the day a change to a track already under way takes effect, from which its pace is worked out. */
+  changesFrom: string;
   unitLabel: string;
   startUnit: string;
   unitsPerSession: string;
@@ -95,7 +103,9 @@ function blankDraft(count: number): Draft {
     section: '',
     unitInSection: '1',
     onlySection: false,
+    until: '',
     startDate: toISODate(new Date()),
+    changesFrom: '',
     unitLabel: '',
     startUnit: '1',
     unitsPerSession: '1',
@@ -128,7 +138,8 @@ function isJudaism(d: Draft): boolean {
   return (d.material !== 'units' && d.material !== 'none') || d.urlTemplate.includes('sefaria.org');
 }
 
-function toDraft(t: UnsavedTrack & { id?: string }): Draft {
+/** `doneDates` are those of a saved track: its form shows the unit it is up to now, not the one it began with. */
+function toDraft(t: UnsavedTrack & { id?: string }, doneDates: readonly string[] = []): Draft {
   const d = blankDraft(0);
   if (t.id) d.id = t.id;
   d.title = t.title;
@@ -160,24 +171,31 @@ function toDraft(t: UnsavedTrack & { id?: string }): Draft {
     d.cycle = s.cycle;
     return d;
   }
-  d.startDate = s.startDate;
   if (s.kind === 'freeform') {
+    d.startDate = s.startDate;
     d.material = 'none';
     return d;
   }
+  const today = toISODate(new Date());
+  const plan = t.id ? planToEdit(s, doneDates, today) : s;
+  d.startDate = plan.startDate;
+  if (t.id) d.changesFrom = changesFrom(doneDates, today);
   d.advance = s.advance;
   d.unitsPerSession = String(s.unitsPerSession);
   const curriculum = getCurriculum(s.curriculum);
   if (curriculum && s.curriculum !== 'custom') {
     d.material = s.curriculum;
-    const section = curriculum.sections.find((x) => s.startUnit >= x.start && s.startUnit < x.start + x.count);
+    // A finished track is one past its end; the form stays on the last unit.
+    const unit = Math.min(plan.startUnit, s.totalUnits ?? Infinity, curriculum.units.length);
+    const section = curriculum.sections.find((x) => unit >= x.start && unit < x.start + x.count);
     d.section = section?.name ?? '';
-    d.unitInSection = section ? String(s.startUnit - section.start + 1) : '1';
+    d.unitInSection = section ? String(unit - section.start + 1) : '1';
     d.onlySection = !!section && s.totalUnits === section.start + section.count - 1;
+    d.until = s.totalUnits !== undefined && !d.onlySection ? String(s.totalUnits) : '';
   } else {
     d.material = 'units';
     d.unitLabel = s.unitLabel;
-    d.startUnit = String(s.startUnit);
+    d.startUnit = String(Math.min(plan.startUnit, s.totalUnits ?? Infinity));
     d.totalUnits = s.totalUnits ? String(s.totalUnits) : '';
   }
   return d;
@@ -191,6 +209,9 @@ const withJudaism = (d: Draft): Draft => ({ ...d, judaism: isJudaism(d) });
 
 const toRecurrence = recurrenceFromWhen;
 
+/** The first day a pace is counted from: the start of a track, or the day a change to it takes effect. */
+const paceFrom = (d: Draft): string => (d.changesFrom > d.startDate ? d.changesFrom : d.startDate);
+
 /**
  * Units per session that finish the material by the chosen date: undefined when the form has no such
  * goal (it needs numbered units, a total and a date), null when no session falls before that date.
@@ -198,7 +219,7 @@ const toRecurrence = recurrenceFromWhen;
 function finishPace(d: Draft): number | null | undefined {
   if (d.material !== 'units' || !d.finishBy || !d.totalUnits.trim()) return undefined;
   const remaining = int(d.totalUnits, 1) - int(d.startUnit, 1) + 1;
-  return remaining < 1 ? undefined : unitsPerSessionToFinish(remaining, toRecurrence(d), d.startDate, d.finishBy);
+  return remaining < 1 ? undefined : unitsPerSessionToFinish(remaining, toRecurrence(d), paceFrom(d), d.finishBy);
 }
 
 /** One reminder at the usual start, and one per weekday that starts at its own time, so that day is reminded at its own time. */
@@ -231,17 +252,21 @@ function toInput(d: Draft): TrackInput {
   } else {
     const curriculum = getCurriculum(curriculumOf(d.material));
     const section = curriculum?.sections.find((x) => x.name === d.section) ?? curriculum?.sections[0];
+    const startUnit = section ? section.start + int(d.unitInSection, 1, section.count) - 1 : int(d.startUnit, 1);
+    const until = d.until ? int(d.until, 1) : 0;
     schedule = {
       kind: 'sequential',
       startDate: d.startDate,
       curriculum: curriculumOf(d.material),
       unitLabel: curriculum ? '' : d.unitLabel.trim(),
-      startUnit: section ? section.start + int(d.unitInSection, 1, section.count) - 1 : int(d.startUnit, 1),
+      startUnit,
       unitsPerSession: int(String(finishPace(d) ?? d.unitsPerSession), 1, 100),
       ...(section
         ? d.onlySection
           ? { totalUnits: section.start + section.count - 1 }
-          : {}
+          : until >= startUnit
+            ? { totalUnits: until }
+            : {}
         : d.totalUnits.trim()
           ? { totalUnits: int(d.totalUnits, 1) }
           : {}),
@@ -276,9 +301,18 @@ function toInput(d: Draft): TrackInput {
   };
 }
 
+/** What a saved track studies after its form was edited: what was studied so far stays as it was. */
+function editedSchedule(track: StudyTrack, opened: Draft, edited: TrackInput['schedule'], doneDates: readonly string[]): TrackInput['schedule'] {
+  const before = scheduleSchema.parse(toInput(opened).schedule);
+  const after = scheduleSchema.parse(edited);
+  if (track.schedule.kind !== 'sequential' || before.kind !== 'sequential' || after.kind !== 'sequential') return edited;
+  return replan(track.schedule, before, after, doneDates, toISODate(new Date()));
+}
+
 interface TracksViewProps {
-  /** Opened from a group form to make one track: start at the chooser, and hand the new track back instead of staying here. */
+  /** Start at the chooser of a new track, as when it is opened from a group form or for the first track. */
   startNew?: boolean;
+  /** Hand the new track back instead of staying here. */
   onSaved?: (trackId: string) => void;
   onCancel?: () => void;
 }
@@ -369,6 +403,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       const { curriculum, section } = pick.ref;
       d.material = curriculum;
       d.section = section ?? getCurriculum(curriculum)?.sections[0]?.name ?? '';
+      // Someone who looked for one tractate or book means to study that one.
+      d.onlySection = section !== undefined;
       d.defaultTitle = section === undefined ? textName(curriculum, locale, t) : sectionName(curriculum, section, locale);
     }
     openDraft(d);
@@ -402,7 +438,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       if (!input.title) return setError(t.errTitleRequired);
       // Asked while the tap still counts as the person's own action; the track is saved whatever they answer.
       if (input.reminders.length) void ensurePermission(notifier).then(replanReminders);
-      const saved = await repo.saveTrack(input);
+      const track = draft.id ? repo.track(draft.id) : undefined;
+      const saved = await repo.saveTrack(track && opened ? { ...input, schedule: editedSchedule(track, opened, input.schedule, repo.doneDates(track.id)) } : input);
       setDraft(null);
       setError(null);
       onSaved?.(saved.id);
@@ -423,7 +460,9 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     // A group follows a track of each member's; deleting it leaves the group running without new days.
     const id = draft.id;
     const groupNames = (groups?.groups() ?? []).filter((g) => repo.memberships()[g.id]?.trackId === id).map((g) => g.name);
-    if (!(await confirm(groupNames.length ? t.confirmDeleteGrouped(groupNames.join(', ')) : t.confirmDelete, { confirmLabel: t.delete }))) return;
+    const taken = groups?.groupsDividedBy(id) ?? [];
+    const question = groupNames.length ? t.confirmDeleteGrouped(groupNames.join(', ')) : taken.length ? t.confirmDeleteTaken(taken.join(', ')) : t.confirmDelete;
+    if (!(await confirm(question, { confirmLabel: t.delete }))) return;
     await repo.deleteTrack(draft.id);
     setUndoable({ id, title: draft.title });
     setDraft(null);
@@ -542,6 +581,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     const chosenSection = curriculum?.sections.find((x) => x.name === draft.section) ?? curriculum?.sections[0];
     const sectionStart = chosenSection?.start ?? 1;
     const sectionCount = chosenSection?.count ?? 0;
+    const untilUnit = draft.until ? curriculum?.units[Number(draft.until) - 1] : undefined;
+    const lastUnit = untilUnit && (locale === 'he' ? `${untilUnit.sectionHe} ${untilUnit.refHe}` : `${sectionName(curriculumOf(draft.material), untilUnit.section, locale)} ${untilUnit.ref}`);
     // The Talmud, the Mishnah and the cycles are Jewish study; anything else is numbered units or just counted.
     const materials: [Material, string][] = draft.judaism
       ? [
@@ -610,7 +651,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are the keys of `materials`
               const material = e.target.value as Material;
               const c = getCurriculum(curriculumOf(material));
-              set({ material, section: c?.sections[0]?.name ?? '', unitInSection: '1', onlySection: false });
+              set({ material, section: c?.sections[0]?.name ?? '', unitInSection: '1', onlySection: false, until: '' });
             }}
           >
             {materials.map(([k, label]) => (
@@ -642,8 +683,14 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         {curriculum && (
           <div className="row">
             <label className="field">
-              <span>{t.startAt}</span>
-              <select value={draft.section} onChange={(e) => set({ section: e.target.value, unitInSection: '1' })}>
+              <span>{draft.id ? t.nowIn : t.startAt}</span>
+              <select
+                value={draft.section}
+                onChange={(e) => {
+                  const start = curriculum.sections.find((x) => x.name === e.target.value)?.start ?? 1;
+                  set({ section: e.target.value, unitInSection: '1', until: Number(draft.until) >= start ? draft.until : '' });
+                }}
+              >
                 {curriculum.sections.map((x) => (
                   <option key={x.name} value={x.name}>
                     {sectionName(curriculumOf(draft.material), x.name, locale)}
@@ -675,7 +722,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             </label>
           </div>
         )}
-        {curriculum && (
+        {curriculum && lastUnit && (
+          <label className="choice">
+            <input type="checkbox" checked onChange={() => set({ until: '' })} /> {t.onlyUntil(lastUnit)}
+          </label>
+        )}
+        {curriculum && !lastUnit && (
           <label className="choice">
             <input type="checkbox" checked={draft.onlySection} onChange={(e) => set({ onlySection: e.target.checked })} />{' '}
             {draft.material === 'tanakh' ? t.onlyBook : draft.material === 'rambam' || draft.material === 'shulchanArukh' ? t.onlyPart : t.onlySection}
@@ -745,7 +797,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
               />
             </label>
             <label className="field">
-              <span>{t.startUnit}</span>
+              <span>{draft.id ? t.whereUpTo : t.startUnit}</span>
               <input type="number" min={1} value={draft.startUnit} onChange={(e) => set({ startUnit: e.target.value })} />
             </label>
             <label className="field">
@@ -768,7 +820,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         {draft.material === 'units' && (draft.totalUnits.trim() || draft.goal === 'exam' || draft.finishBy) && (
           <label className="field narrow">
             <span>{draft.goal === 'exam' ? t.examDate : t.finishBy}</span>
-            <input type="date" min={draft.startDate} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
+            <input type="date" min={paceFrom(draft)} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
             {typeof finishPace(draft) === 'number' && <small className="muted">{t.paceHint(finishPace(draft) ?? 0)}</small>}
           </label>
         )}
@@ -1017,7 +1069,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                     {t.remindersAndCalendar}
                   </button>
                 </div>
-                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => openDraft(withJudaism(toDraft(tr)))}>
+                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => openDraft(withJudaism(toDraft(tr, repo.doneDates(tr.id))))}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
                   </svg>

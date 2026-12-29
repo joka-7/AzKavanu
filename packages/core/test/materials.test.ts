@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CURRICULA,
   MATERIAL_TEXTS,
-  TRACK_STEPS_SCHEMA_VERSION,
+  TRACK_EARLIER_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   getCurriculum,
   materialEntries,
@@ -117,6 +117,6 @@ describe('tracks document version for the new texts', () => {
   it('is newer than the goal version, so an older app refuses it', () => {
     expect(TRACK_TEXT_SCHEMA_VERSION).toBe(3);
     expect(() => parseDoc('tracks', doc(TRACK_TEXT_SCHEMA_VERSION))).not.toThrow();
-    expect(() => parseDoc('tracks', doc(TRACK_STEPS_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseDoc('tracks', doc(TRACK_EARLIER_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 });

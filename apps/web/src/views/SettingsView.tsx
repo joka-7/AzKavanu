@@ -79,6 +79,18 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
     }
   })();
   const docErrors = status.state === 'synced' ? status.report.errors : [];
+  const clockAhead = docErrors.some((e) => e.clockAhead);
+  const [datesError, setDatesError] = useState<string | null>(null);
+  const fixDates = async () => {
+    const now = new Date().toLocaleString(intlFor(locale), { dateStyle: 'full', timeStyle: 'short' });
+    if (!(await confirm(t.driveConfirmFixDates(now), { confirmLabel: t.driveFixDates }))) return;
+    setDatesError(null);
+    try {
+      await sync.fixDates();
+    } catch (err) {
+      setDatesError(describeError(err, t));
+    }
+  };
 
   const importInput = useRef<HTMLInputElement>(null);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -134,9 +146,15 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
         )}
         {docErrors.length > 0 && (
           <p className="error" role="alert">
-            {docErrors.some((e) => e.needsClientUpdate) ? (isNative ? t.driveNeedsUpdateNative : t.driveNeedsUpdate) : t.driveDocErrors(docErrors.length)}
+            {docErrors.some((e) => e.needsClientUpdate) ? (isNative ? t.driveNeedsUpdateNative : t.driveNeedsUpdate) : clockAhead ? t.driveClockAhead : t.driveDocErrors(docErrors.length)}
           </p>
         )}
+        {clockAhead && (
+          <button className="btn" onClick={() => void fixDates()}>
+            {t.driveFixDates}
+          </button>
+        )}
+        {datesError && <p className="error" role="alert">{datesError}</p>}
         {status.state === 'needsReconnect' && status.reason === POPUP_BLOCKED && <p className="error" role="alert">{t.popupBlocked}</p>}
         {status.state === 'needsReconnect' && status.reason && status.reason !== POPUP_BLOCKED && <p className="muted small">{t.driveReason(status.reason)}</p>}
         {(status.state === 'disconnected' || status.state === 'needsReconnect') && (

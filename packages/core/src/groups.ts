@@ -42,6 +42,7 @@ import type { LocalStorePort } from './ports';
 import type { Repository } from './repository';
 import { occurrence } from './schedule';
 import type { GroupSealer } from './sealing';
+import { adoptPlan, planInForce } from './replan';
 import { givenWith, partHolders, partsIn, partsLearned, partState, runsOf, scopeParts, siyumSchedule, type Holding, type PartState } from './siyum';
 import { canonicalJson, KeysLockedError, type GroupSigner, type KeyLock } from './signing';
 
@@ -50,6 +51,8 @@ export const GROUP_WINDOW_DAYS = 60;
 const CACHE_PREFIX = 'group:';
 /** A device-local note of a group plan I chose to keep my own track over, so it is not offered again. */
 const PLAN_KEPT_PREFIX = 'plan-kept:';
+/** The synced note of the group plan my track last took on: at my own pace I am elsewhere in it, which is no difference. */
+const APPLIED_PLAN_PREFIX = 'plan-applied:';
 /** Where a device kept its answers before they were synced; read once, to move them. */
 const LOCAL_ANSWER_PREFIXES = { rsvp: 'rsvp:', contact: 'contact:', votes: 'votes:', takeOver: 'takeover:' } as const;
 
@@ -358,8 +361,18 @@ function countedMembers(meta: GroupMeta, doc: GroupDoc): number {
  * session"), title and colour stay each member's own, so they never make plans differ.
  */
 function planKey(schedule: Schedule, link: LinkConfig): string {
-  const { advance: _advance, ...shared } = schedule.kind === 'sequential' ? schedule : { ...schedule, advance: undefined };
+  const { advance: _advance, ...shared } = schedule.kind === 'sequential' ? planInForce(schedule) : { ...schedule, advance: undefined };
   return canonicalJson({ schedule: shared, link });
+}
+
+/** `planKey` without where the plan starts, which a member who studies at their own pace has of their own. */
+function paceKey(schedule: Schedule, link: LinkConfig): string {
+  return planKey(schedule.kind === 'sequential' ? { ...schedule, startDate: '', startUnit: 1 } : schedule, link);
+}
+
+/** A track's schedule as a group shares it: what is studied from now on, without the plans it had before. */
+function sharedSchedule(schedule: Schedule): Schedule {
+  return schedule.kind === 'sequential' ? planInForce(schedule) : schedule;
 }
 
 /** What an owner signs to make the holder of `pub` the group's owner number `index` (the first owner is 0). */
@@ -387,12 +400,16 @@ function sameContent(a: GroupRecord | undefined, b: Omit<GroupMember, 'hlc'>): b
 }
 
 export function memberStats(track: TrackTemplate, member: GroupMember, today: ISODate, days = 7) {
+  const plan = sharedSchedule(track.schedule);
+  // The plan starts anew when the owner changes it, and what members studied before that still counts.
+  const occurs = (date: ISODate) => occurrence(plan.kind !== 'fixedCycle' && date < plan.startDate ? { ...plan, startDate: date } : plan, date);
+  const started = (date: ISODate): boolean => plan.kind === 'fixedCycle' || date >= plan.startDate;
   const lastDays: MemberView['lastDays'] = [];
   for (let i = days - 1; i >= 0; i--) {
     const date = addDays(today, -i);
     const done = member.recent[date] === true;
     // On a flexible track no particular day is expected, so only completed days are marked.
-    lastDays.push({ date, done: occurrence(track.schedule, date) === 'fixed' ? done : done ? true : null });
+    lastDays.push({ date, done: started(date) && occurs(date) === 'fixed' ? done : done ? true : null });
   }
   let doneLast30 = 0;
   for (let i = 0; i < 30; i++) if (member.recent[addDays(today, -i)]) doneLast30++;
@@ -400,7 +417,7 @@ export function memberStats(track: TrackTemplate, member: GroupMember, today: IS
   for (let i = 0; i < GROUP_WINDOW_DAYS; i++) {
     const date = addDays(today, -i);
     // A flexible track has no fixed days, so its streak is the run of consecutive days with a session done.
-    if (occurrence(track.schedule, date) === null) continue;
+    if (occurs(date) === null) continue;
     if (member.recent[date]) streak++;
     else if (i > 0) break;
   }
@@ -685,6 +702,8 @@ export class GroupManager {
     if (!mine || !meta.track) return false;
     const groupPlan = planKey(meta.track.schedule, meta.track.link);
     if (groupPlan === planKey(mine.schedule, mine.link)) return false;
+    const applied = this.repo.manifestValue(APPLIED_PLAN_PREFIX + groupId) === groupPlan;
+    if (m.role !== 'owner' && applied && paceKey(mine.schedule, mine.link) === paceKey(meta.track.schedule, meta.track.link)) return false;
     return m.role === 'owner' || this.keptPlans.get(groupId) !== groupPlan;
   }
 
@@ -702,7 +721,7 @@ export class GroupManager {
     if (!track) throw new Error('Track not found');
     await this.changeMeta(groupId, m, (meta) => {
       if (!meta.track) throw new Error('A meeting has no plan to update');
-      return { ...meta, track: { ...meta.track, schedule: track.schedule, link: track.link } };
+      return { ...meta, track: { ...meta.track, schedule: sharedSchedule(track.schedule), link: track.link } };
     });
   }
 
@@ -803,15 +822,16 @@ export class GroupManager {
     await this.setCache(groupId, { doc: updated, version });
   }
 
-  /** Member: take the group's plan into my track, keeping my own title, colour and pacing. */
+  /** Member: take the group's plan into my track, keeping my own title, colour and pacing, and what I studied so far. */
   async applyPlan(groupId: string): Promise<void> {
     const m = this.repo.memberships()[groupId];
     const meta = this.cache.get(groupId)?.doc.records.meta;
     const mine = m?.trackId ? this.repo.track(m.trackId) : undefined;
     if (!m || !mine || meta?.kind !== 'meta' || !meta.track) throw new Error('Not a member of this group');
     const next = meta.track.schedule;
-    const schedule = next.kind === 'sequential' && mine.schedule.kind === 'sequential' ? { ...next, advance: mine.schedule.advance } : next;
+    const schedule = next.kind === 'sequential' && mine.schedule.kind === 'sequential' ? adoptPlan(mine.schedule, next, this.repo.doneDates(mine.id), this.today()) : sharedSchedule(next);
     await this.repo.saveTrack({ ...mine, schedule, link: meta.track.link });
+    await this.repo.setManifestValue(APPLIED_PLAN_PREFIX + groupId, planKey(next, meta.track.link));
     await this.forgetKeptPlan(groupId);
     this.emit();
   }
@@ -847,6 +867,11 @@ export class GroupManager {
     if (Object.values(this.answers(groupId)).some((v) => v !== undefined)) await this.repo.setManifestValue(`answers:${groupId}`, {});
   }
 
+  /** The groups in which I took a part that this track studies. */
+  groupsDividedBy(trackId: string): string[] {
+    return this.groups().filter((g) => g.siyum?.mine.some((x) => x.trackId === trackId)).map((g) => g.name);
+  }
+
   private savedTakes(groupId: string): SavedTake[] {
     return this.repo
       .manifestValues(`take:${groupId}:`)
@@ -869,7 +894,7 @@ export class GroupManager {
   private learnedOf(siyum: Siyum, x: SavedTake): number {
     if (x.finished) return x.to - x.from + 1;
     const track = x.trackId ? this.repo.track(x.trackId) : undefined;
-    return track ? partsLearned(siyum.curriculum, x, track.schedule, this.repo.doneDates(track.id).length) : Math.min(x.learned, x.to - x.from + 1);
+    return track ? partsLearned(siyum.curriculum, x, track.schedule, this.repo.doneDates(track.id)) : Math.min(x.learned, x.to - x.from + 1);
   }
 
   private publishedTakes(groupId: string, siyum: Siyum | undefined): Take[] {
@@ -939,10 +964,15 @@ export class GroupManager {
     return x;
   }
 
-  /** Give back a run I took. */
+  /** Give back what is left of a run I took; in a shared-progress group, what I learned of it stays mine. */
   async returnParts(groupId: string, run: PartRun): Promise<void> {
-    const { m, meta } = this.siyumOf(groupId);
-    await this.dropTake(groupId, this.takeAt(groupId, run));
+    const { m, meta, siyum, view } = this.siyumOf(groupId);
+    const x = this.takeAt(groupId, run);
+    const lost = new Set(view.mine.find((y) => y.from === run.from && y.to === run.to)?.lost);
+    const learned = meta.mode === 'progress' ? partsIn([run]).slice(0, this.learnedOf(siyum, x)).filter((n) => !lost.has(n)) : [];
+    await this.dropTake(groupId, x);
+    // A stamp of its own, as the organizer may have freed the old one.
+    for (const done of runsOf(learned)) await this.saveTake(groupId, done, { at: this.clock.tick(), learned: done.to - done.from + 1, finished: true });
     if (meta.mode === 'progress') await this.syncGroup(groupId, m);
     this.emit();
   }
@@ -1061,7 +1091,7 @@ export class GroupManager {
       ...(callLink ? { callLink } : {}),
       // Nobody joins a schedule-only group in a way the file can count, so a size limit means nothing there.
       ...(mode === 'progress' && input.maxMembers ? { maxMembers: input.maxMembers } : {}),
-      ...(input.siyum ? { siyum: input.siyum } : track ? { track: { title: track.title, color: track.color, schedule: track.schedule, link: track.link } } : {}),
+      ...(input.siyum ? { siyum: input.siyum } : track ? { track: { title: track.title, color: track.color, schedule: sharedSchedule(track.schedule), link: track.link } } : {}),
       mode,
       ...(input.access ? { access: input.access.kind } : {}),
       hlc: this.clock.tick(),
@@ -1260,7 +1290,7 @@ export class GroupManager {
     }
     if (info.visibility === 'owner-only') this.requireSealer();
     if (!rejoining && info.mode === 'progress' && info.maxMembers !== undefined && info.memberCount >= info.maxMembers) throw new GroupFullError();
-    const trackId = info.track ? (input.trackId ?? (await this.repo.saveTrack({ ...info.track, reminders: [], archived: false })).id) : undefined;
+    const trackId = info.track ? (input.trackId ?? (await this.adoptTrack(info.track))) : undefined;
     if (info.mode === 'progress') await this.repo.setSetting('displayName', input.displayName);
     const contact = info.approval ? input.contact?.trim() : undefined;
     if (contact) {
@@ -1278,6 +1308,13 @@ export class GroupManager {
     });
     await this.sync();
     return info.id;
+  }
+
+  /** The group's track as a new one of mine. The group may have begun long ago; I begin today. */
+  private async adoptTrack(track: TrackTemplate): Promise<string> {
+    const { id } = await this.repo.saveTrack({ ...track, schedule: sharedSchedule(track.schedule), reminders: [], archived: false });
+    await this.repo.setAdopted(id, this.today());
+    return id;
   }
 
   /**

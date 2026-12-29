@@ -159,7 +159,7 @@ Every synced document is a map of records. Every record carries a **hybrid logic
 - **Merge rule:** for each record key, keep the record with the greater `hlc`. Merge is commutative, associative and idempotent, so replicas converge regardless of order or repetition.
 - **Granularity:** one record per `(trackId, date)` for progress; one record per track; one record per setting key. Two devices ticking *different* days never conflict at all. Two devices changing the *same* checkbox resolve to the later action, which is the intuitive result.
 - **Deletes are tombstones** (`deleted: true` with an `hlc`), never physical removal, otherwise a stale device would resurrect the record. Tombstones older than a retention horizon (for example 180 days) are compacted, and a device that has been offline longer than the horizon is forced to do a full re-download instead of a merge.
-- **Hybrid logical clocks** rather than raw timestamps protect against a device with a wrong clock: each device advances its clock past the highest stamp it has seen.
+- **Hybrid logical clocks** rather than raw timestamps protect against a device with a wrong clock: each device advances its clock past the highest stamp it has seen. A document with a stamp more than a day ahead is not synced; `SyncEngine.fixDates`, offered in the settings, stamps those records anew once the person says the device's clock is right.
 
 ### 3.4 Sync cycle
 

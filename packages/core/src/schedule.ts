@@ -3,7 +3,7 @@ import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
 import { amudRef, mishnahDayRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
-import type { FixedCycle, Recurrence, Schedule, StudyTrack } from './model';
+import type { FixedCycle, Recurrence, Schedule, SequentialSchedule, StudyTrack } from './model';
 
 export interface Session {
   trackId: string;
@@ -37,6 +37,30 @@ export interface ScheduleContext {
 
 const DAILY: Recurrence = { type: 'daily' };
 
+/** One plan a sequential track follows or followed: `until` is the day it was replaced, absent on the plan in force. */
+export type Walk = Omit<SequentialSchedule, 'kind' | 'earlier'> & { until?: ISODate };
+
+function walksOf(s: SequentialSchedule): readonly Walk[] {
+  return [...(s.earlier ?? []), s];
+}
+
+/** Which of a track's plans a date falls under; -1 before the first and while paused between two. */
+function walkIndexOn(walks: readonly Walk[], date: ISODate): number {
+  return walks.findIndex((w) => date >= w.startDate && (w.until === undefined || date < w.until));
+}
+
+/** The plan a sequential track follows on a date, or null when it has none that day. */
+export function walkOn(s: SequentialSchedule, date: ISODate): Walk | null {
+  const walks = walksOf(s);
+  return walks[walkIndexOn(walks, date)] ?? null;
+}
+
+/** The day a track began, before any change of its plan; undefined for a fixed cycle, which has no start of its own. */
+export function firstDay(s: Schedule): ISODate | undefined {
+  return s.kind === 'fixedCycle' ? undefined : s.kind === 'sequential' ? (s.earlier?.[0]?.startDate ?? s.startDate) : s.startDate;
+}
+
+/** The latest recurrence of a schedule: how often it repeats from now on. */
 export function recurrenceOf(s: Schedule): Recurrence {
   return s.kind === 'fixedCycle' ? (s.recurrence ?? DAILY) : s.recurrence;
 }
@@ -55,13 +79,18 @@ function matches(rec: Recurrence, date: ISODate): boolean {
   }
 }
 
+function recurrenceOn(schedule: Schedule, date: ISODate): Recurrence | null {
+  if (schedule.kind === 'sequential') return walkOn(schedule, date)?.recurrence ?? null;
+  return schedule.kind === 'freeform' && date < schedule.startDate ? null : recurrenceOf(schedule);
+}
+
 /**
  * Whether a track has a session on a date, independent of progress:
  * `fixed` = assigned to that day, `optional` = flexible track, any day counts.
  */
 export function occurrence(schedule: Schedule, date: ISODate): 'fixed' | 'optional' | null {
-  if (schedule.kind !== 'fixedCycle' && date < schedule.startDate) return null;
-  const rec = recurrenceOf(schedule);
+  const rec = recurrenceOn(schedule, date);
+  if (!rec) return null;
   if (rec.type === 'flexible') return 'optional';
   return matches(rec, date) ? 'fixed' : null;
 }
@@ -136,6 +165,63 @@ function lowerBound(sorted: readonly string[], value: string): number {
 export function isDoneOn(doneDates: readonly ISODate[] | undefined, date: ISODate): boolean {
   if (!doneDates) return false;
   return doneDates[lowerBound(doneDates, date)] === date;
+}
+
+/** Whether a plan moves on by the days marked done, as flexible plans always do, or by the calendar. */
+function byCompletion(w: Walk): boolean {
+  return w.recurrence.type === 'flexible' || w.advance === 'completion';
+}
+
+/** How many sessions of a plan come before `date`. A plan the track started with counts every day done, however early. */
+function sessionsBefore(w: Walk, date: ISODate, doneDates: readonly ISODate[]): number {
+  if (byCompletion(w)) return doneBefore(w, date, doneDates);
+  return date <= w.startDate ? 0 : occurrencesThrough(w.recurrence, w.startDate, addDays(date, -1));
+}
+function doneBefore(w: Walk, date: ISODate, doneDates: readonly ISODate[]): number {
+  const since = w.continues === undefined ? 0 : lowerBound(doneDates, w.startDate);
+  return Math.max(0, lowerBound(doneDates, date) - since);
+}
+
+/** The unit a plan starts from. One that goes on from the plan before follows it, so marking an old day done still moves the track. */
+function firstUnitOf(walks: readonly Walk[], index: number, doneDates: readonly ISODate[]): number {
+  const w = walks[index];
+  if (!w) return 1;
+  const previous = w.continues ? walks[index - 1] : undefined;
+  if (previous?.until === undefined) return w.startUnit;
+  return unitBefore(walks, index - 1, previous.until, doneDates);
+}
+
+/** The unit plan `index` has got to when `date` comes, counting what was studied before that day. */
+function unitBefore(walks: readonly Walk[], index: number, date: ISODate, doneDates: readonly ISODate[]): number {
+  const w = walks[index];
+  if (!w) return 1;
+  const next = firstUnitOf(walks, index, doneDates) + sessionsBefore(w, date, doneDates) * w.unitsPerSession;
+  return Math.min(next, lastUnitOf(w) + 1);
+}
+
+function lastUnitOf(w: Walk): number {
+  return Math.min(w.totalUnits ?? Infinity, getCurriculum(w.curriculum)?.units.length ?? Infinity);
+}
+
+/** The unit a sequential track is up to on `date`: the first one of that day's session, or one past the end once it is finished. */
+export function unitOn(s: SequentialSchedule, date: ISODate, doneDates: readonly ISODate[] = []): number {
+  const walks = walksOf(s);
+  const at = walkIndexOn(walks, date);
+  // Before the start it is up to its first unit, and while paused to the one it will go on from.
+  const next = at >= 0 ? at : walks.findIndex((w) => w.startDate > date);
+  return at >= 0 ? unitBefore(walks, at, date, doneDates) : firstUnitOf(walks, next, doneDates);
+}
+
+/**
+ * The last unit studied so far. Each day done counts the units its own plan gave it, so a new pace changes only
+ * the days after it. Zero while no day is done.
+ */
+export function learnedThrough(s: SequentialSchedule, doneDates: readonly ISODate[]): number {
+  if (doneDates.length === 0) return 0;
+  return walksOf(s).reduce((through, w) => {
+    const from = w.continues ? through : w.startUnit - 1;
+    return Math.min(from + doneBefore(w, w.until ?? '9999-12-31', doneDates) * w.unitsPerSession, lastUnitOf(w));
+  }, 0);
 }
 
 /** First and last date of the week (Sunday–Saturday) or calendar month containing `date`. */
@@ -287,19 +373,23 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
     return material ? { ...base, ...material } : null;
   }
 
-  // Completion pacing (always used by flexible tracks): the ordinal follows what was actually done.
-  const byCompletion = optional || (s.kind === 'sequential' && s.advance === 'completion');
-  const sessionIndex = byCompletion
-    ? lowerBound(ctx.doneDates ?? [], date) + 1
-    : occurrencesThrough(s.recurrence, s.startDate, date);
+  const doneDates = ctx.doneDates ?? [];
+  if (s.kind === 'freeform') {
+    const sessionIndex = optional ? lowerBound(doneDates, date) + 1 : occurrencesThrough(s.recurrence, s.startDate, date);
+    return { ...base, sessionIndex, label: `#${sessionIndex}` };
+  }
 
-  if (s.kind === 'freeform') return { ...base, sessionIndex, label: `#${sessionIndex}` };
-
-  const curriculum = getCurriculum(s.curriculum);
-  const end = Math.min(s.totalUnits ?? Infinity, curriculum?.units.length ?? Infinity);
-  const firstUnit = s.startUnit + (sessionIndex - 1) * s.unitsPerSession;
+  const walks = walksOf(s);
+  const at = walkIndexOn(walks, date);
+  const w = walks[at];
+  if (!w) return null;
+  // The ordinal counts the sessions of the track's earlier plans too.
+  const sessionIndex = walks.slice(0, at).reduce((n, past) => n + sessionsBefore(past, past.until ?? date, doneDates), 0) + sessionsBefore(w, date, doneDates) + 1;
+  const curriculum = getCurriculum(w.curriculum);
+  const end = lastUnitOf(w);
+  const firstUnit = unitBefore(walks, at, date, doneDates);
   if (firstUnit > end) return null;
-  const lastUnit = Math.min(firstUnit + s.unitsPerSession - 1, end);
+  const lastUnit = Math.min(firstUnit + w.unitsPerSession - 1, end);
 
   const a = curriculum?.units[firstUnit - 1];
   const b = curriculum?.units[lastUnit - 1];
@@ -314,9 +404,9 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
       labelHe: same ? `${a.sectionHe} ${range(a.refHe, b.refHe)}` : `${a.sectionHe} ${a.refHe} – ${b.sectionHe} ${b.refHe}`,
       builtinUrl: a.url || undefined,
       appRef:
-        (s.curriculum === 'talmud'
+        (w.curriculum === 'talmud'
           ? talmudRef(a.sectionHe, Number(a.ref), 'a', same ? Number(b.ref) : undefined)
-          : s.curriculum === 'mishnah'
+          : w.curriculum === 'mishnah'
             ? mishnahDayRef(a.sectionHe, a.ref, b.ref, same) // a.ref is "chapter:mishna"
             : null) ?? undefined,
     };
@@ -328,5 +418,5 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
     return { ...base, sessionIndex, firstUnit, lastUnit, label: last === undefined || last === first ? first : `${first} – ${last}` };
   }
   const numbers = range(String(firstUnit), String(lastUnit));
-  return { ...base, sessionIndex, firstUnit, lastUnit, label: s.unitLabel ? `${s.unitLabel} ${numbers}` : numbers };
+  return { ...base, sessionIndex, firstUnit, lastUnit, label: w.unitLabel ? `${w.unitLabel} ${numbers}` : numbers };
 }

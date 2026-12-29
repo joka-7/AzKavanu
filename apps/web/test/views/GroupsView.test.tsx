@@ -510,7 +510,7 @@ describe('GroupsView joining a group that approves its members', () => {
     sync.groups = eli.groups;
     renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView kind="study" join={{ fileId, ownerKey }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
     await settle();
     fireEvent.change(screen.getByRole('textbox', { name: 'Your phone number, so the organizer can tell it is you' }), { target: { value: '050-123-4567' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
@@ -533,7 +533,7 @@ describe('GroupsView joining from a link without the owner key', () => {
     const sync = new ConnectedSync(eli.repo, eli.store, null);
     sync.groups = eli.groups;
     renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView kind="study" join={{ fileId }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await settle();
@@ -575,7 +575,7 @@ describe('GroupsView after joining from a link', () => {
     sync.groups = eli.groups;
     renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView kind="study" join={{ fileId, ownerKey }} onJoinHandled={() => {}} onMeetingJoined={onMeetingJoined} onOpenSettings={() => {}} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await settle();
@@ -960,7 +960,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
     expect(timeOf('Starts at')).toBe('21:30');
     expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /Length/ }).value).toBe('90');
     expect(screen.getByText('Times are in Asia/Jerusalem.')).toBeTruthy();
-    expect(screen.getByText('Filled in from LetsTalk. Check the time before you create the meeting.')).toBeTruthy();
+    expect(screen.getByText('Filled in from the link you opened. Check the time before you create the meeting.')).toBeTruthy();
     expect(dana.groups.groups()).toHaveLength(0);
   });
 
@@ -1021,7 +1021,7 @@ describe('GroupsView meeting link from LetsTalk', () => {
       <GroupsView kind="meetings" joinedMeeting={null} meetingDraft={draft} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} />,
     );
 
-    expect(screen.getByText('A meeting from LetsTalk is waiting: connect Google Drive to create it.')).toBeTruthy();
+    expect(screen.getByText('A meeting that came with a link is waiting: connect Google Drive to create it.')).toBeTruthy();
   });
 });
 
@@ -1043,7 +1043,7 @@ describe('GroupsView owner-only groups', () => {
     const { dana } = await pair();
     await show(dana);
     expect(screen.getByText('Eli')).toBeTruthy();
-    expect(screen.getByText('2 member(s)')).toBeTruthy();
+    expect(screen.getByText('2 members')).toBeTruthy();
     expect(screen.getByText("Only this device can read your members' data. If you lose it, that data is gone.")).toBeTruthy();
   });
 
@@ -1051,7 +1051,7 @@ describe('GroupsView owner-only groups', () => {
     const { eli } = await pair();
     await show(eli);
     expect(screen.queryByText('Dana')).toBeNull();
-    expect(screen.getByText('2 member(s)')).toBeTruthy();
+    expect(screen.getByText('2 members')).toBeTruthy();
     expect(screen.getByText('Only the organizer sees the members. You see only yourself.')).toBeTruthy();
   });
 });

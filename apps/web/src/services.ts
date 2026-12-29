@@ -235,6 +235,14 @@ export class SyncController {
     await this.disconnect();
   }
 
+  /** Dates what a device with a wrong clock saved as of now, then syncs. Only on the person's word that this device's clock is right. */
+  async fixDates(): Promise<void> {
+    if (!this.engine) return;
+    await this.renewed();
+    await this.engine.fixDates();
+    await this.syncNow();
+  }
+
   /** Silent attempt at startup; falls back to asking the user to reconnect. */
   async resume(): Promise<void> {
     if (this.connected) await this.syncNow();

@@ -1,7 +1,7 @@
 import { HDate } from '@hebcal/core';
 import { addDays, dayOfWeek, toLocalDate, type ISODate } from './dates';
 import type { Schedule } from './model';
-import { occurrence } from './schedule';
+import { firstDay, occurrence } from './schedule';
 
 /** `off`: the track expects nothing that day. `due`: expected today, still open. `missed`: expected and not done. */
 export type DayState = 'done' | 'missed' | 'due' | 'off';
@@ -18,10 +18,14 @@ export interface TrackProgress {
 
 const STREAK_LOOKBACK_DAYS = 400;
 
-/** The first day the track can have been missed: its start date, or else the first day marked done. */
-export function trackingSince(schedule: Schedule, doneDates: readonly ISODate[], today: ISODate): ISODate {
+/**
+ * The first day the track can have been missed: its start date, or else the first day marked done. A track taken
+ * from a group began before the person did, so `adopted`, the day they took it, comes instead of its start.
+ */
+export function trackingSince(schedule: Schedule, doneDates: readonly ISODate[], today: ISODate, adopted?: ISODate): ISODate {
   const firstDone = doneDates.reduce<ISODate | undefined>((first, date) => (first === undefined || date < first ? date : first), undefined);
-  const start = schedule.kind === 'fixedCycle' ? undefined : schedule.startDate;
+  const began = firstDay(schedule);
+  const start = began !== undefined && adopted !== undefined && adopted > began ? adopted : began;
   return [firstDone, start].filter((d): d is ISODate => d !== undefined).sort()[0] ?? today;
 }
 
@@ -34,10 +38,10 @@ export function trackProgress(
   schedule: Schedule,
   doneDates: readonly ISODate[],
   today: ISODate,
-  { weeks = 53, catchUpDays = 14, hasSession = () => true }: { weeks?: number; catchUpDays?: number; hasSession?: (date: ISODate) => boolean } = {},
+  { weeks = 53, catchUpDays = 14, hasSession = () => true, adopted }: { weeks?: number; catchUpDays?: number; hasSession?: (date: ISODate) => boolean; adopted?: ISODate | undefined } = {},
 ): TrackProgress {
   const done = new Set(doneDates);
-  const since = trackingSince(schedule, doneDates, today);
+  const since = trackingSince(schedule, doneDates, today, adopted);
   const stateOf = (date: ISODate): DayState => {
     if (done.has(date)) return 'done';
     if (date < since || occurrence(schedule, date) !== 'fixed' || !hasSession(date)) return 'off';
