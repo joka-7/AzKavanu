@@ -49,7 +49,7 @@ export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)[
     } else {
       what = steps > 0 ? t.steps(steps) : `${s.unitsPerSession} × ${s.unitLabel || '#'}`;
     }
-    if (s.advance === 'completion' || rec.type === 'flexible') what += ` · ${t.ownPace}`;
+    if (s.advance === 'completion' || rec.type === 'flexible') what += `\u00a0· ${t.ownPace}`;
   }
-  return what ? `${what} · ${when}` : when;
+  return what ? `${what}\u00a0· ${when}` : when;
 }

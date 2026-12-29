@@ -215,7 +215,8 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 
 .holiday { color: var(--accent); font-size: 0.9rem; font-weight: 600; }
 .month-head p { margin: 2px 0 0; }
-.month-head:last-child { margin-bottom: 0; }
+.month-head:has(+ [hidden]) { margin-bottom: 0; }
+.card > p:last-child { margin-bottom: 0; }
 .month-head { flex-wrap: wrap; }
 .month-nav { flex-wrap: wrap; }
 
@@ -254,7 +255,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .more > summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
 .more-body { display: grid; gap: 8px; margin-top: 8px; }
 
-.session-more { margin-top: -2px; }
+.session-more .btn { min-height: 40px; padding: 4px 12px; font-size: 0.85rem; font-weight: 500; line-height: 1.3; }
 
 .app-icon { border-radius: 8px; flex: none; }
 .icon-btn { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; }
@@ -364,7 +365,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .hm-missed { background: transparent; border: 1px solid var(--danger); }
 .hm-due { background: transparent; border: 1px solid var(--track, var(--accent)); }
 
-.skip-link { position: absolute; inset-inline-start: 8px; top: -48px; z-index: 10; padding: 10px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-text); }
+.skip-link { position: absolute; inset-inline-start: 8px; top: -6rem; z-index: 10; padding: 10px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-text); }
 .skip-link:focus { top: 8px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -398,7 +399,8 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .form .field > span, .form .field > legend { font-weight: 500; }
 textarea, input:not([type='checkbox']):not([type='radio']), select { transition: border-color 0.12s, background 0.12s; }
 textarea:focus, input:focus, select:focus { border-color: var(--accent); background: var(--surface); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
-.choice-row { border-radius: var(--radius-sm); }
+.choice-row { border-radius: var(--radius-sm); line-height: 1.4; }
+.choice-row .small { display: inline-block; line-height: 1.4; }
 .card > .btn + .choice-row { margin-top: 12px; }
 .choice-row:has(input:checked) { background: var(--accent-soft); }
 .access-list .actions.tight { flex: 1 1 100%; }
@@ -489,7 +491,7 @@ a.session-link[target='_blank']::after { content: ''; width: 1em; height: 1em; f
 .track-list .current-unit .unit { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
 
 /* Closer to the design: tinted track pills, a centred date, a summary card on the progress page */
-.page-head h2 { font-family: var(--font-serif); font-size: 1.75rem; margin: 4px 0 0; }
+.page-head h2 { font-family: var(--font-serif); font-size: 1.2rem; margin: 0; }
 .page-head p { margin: 2px 0 0; }
 .summary-card .eyebrow { margin: 0; }
 .summary-streak { margin: 4px 0 8px; font-family: var(--font-serif); font-size: 1.9rem; font-weight: 700; color: var(--accent); }
@@ -544,7 +546,7 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .form-section .swatch { width: 28px; height: 28px; }
 /* Four short actions read best as two rows of two on a phone; a word is never cut in the middle. */
 .group-actions.meeting-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.group-actions.meeting-actions .btn { overflow-wrap: break-word; }
+.group-actions.meeting-actions .btn { overflow-wrap: break-word; font-size: min(0.88rem, 5.6vw); }
 .slot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; margin-bottom: 6px; }
 /* One pill: hour : minutes and the clock button, so a time reads as a single value. */
 .time-field, .field .time-field {
@@ -610,7 +612,9 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 /* A button that has no room beside its heading fills the line under it, instead of hanging at its start. */
 .list-head > :first-child { flex: 999 1 auto; }
 .list-head > .btn { flex: 1 1 auto; }
-.subtabs .tab { flex: 1 1 auto; min-width: min-content; padding-inline: 10px; }
+.subtabs { border-bottom: 1px solid var(--line); column-gap: 16px; }
+.subtabs .tab { flex: 0 1 auto; min-width: min-content; min-height: 44px; padding: 4px 2px; font-size: 0.92rem; }
+.subtabs .tab[aria-current='page']::before { top: auto; bottom: -1px; inset-inline: 0; border-radius: 3px 3px 0 0; }
 .chip { max-width: 100%; white-space: normal; }
 /* A grid's column is as wide as its longest word unless told otherwise, and would stretch the page. */
 .stack, .day-col, .sessions, .track-list, .form, .form-section, .form-more, .access-list, .choice-rows, .row-list, .sheet-body, .more-body, .invite-panel, .session-panel { grid-template-columns: minmax(0, 1fr); }
@@ -620,7 +624,7 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .icon-btn svg, .more-btn svg { width: min(1.25rem, 26px); height: min(1.25rem, 26px); }
 .done-toggle svg { width: 50%; height: 50%; }
 .chev { width: 0.5rem; height: 0.5rem; }
-:where(input[type='checkbox'], input[type='radio']) { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--accent); }
+:where(input[type='checkbox'], input[type='radio']) { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--accent); vertical-align: -0.18em; }
 
 /* The shared AI settings (modeldispatcher-react-ui) in this app's colours; two classes, to win over its own sheet. */
 .stack .md-picker {
@@ -638,7 +642,7 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 
 /* The two screens of one section, side by side; each says what it is for. */
 .screen-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 40rem; margin: 0 auto 16px; }
-.screen-switch button { display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: 0.95rem; font-weight: 600; text-align: center; cursor: pointer; }
+.screen-switch button { display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 44px; padding: 8px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: min(0.95rem, 6vw); font-weight: 600; text-align: center; cursor: pointer; }
 .screen-switch small { font-size: 0.78rem; font-weight: 400; line-height: 1.3; text-wrap: balance; }
 .screen-switch button[aria-pressed='true'] { background: var(--surface); border-color: var(--accent); color: var(--accent); }
 .screen-switch button[aria-pressed='true'] small { color: var(--text); }
