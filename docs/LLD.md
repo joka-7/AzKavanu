@@ -246,7 +246,7 @@ owner's `chooseTime` sets `meeting.chosen` and `startsAt` to that option; `parse
 that is not an option or whose start differs, and duplicate option ids. From then on it is an ordinary
 meeting answered with `rsvp`. Moving a poll before choosing is refused; moving a chosen one drops the options.
 
-LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
+Another app can hand a meeting over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
 `meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
 `MeetingDraft` or null (wrong version, bad date or zone, length outside 1–1440, a link over 2000 characters). `App`

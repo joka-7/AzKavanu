@@ -13,7 +13,7 @@ export const meetingDraftSchema = z.object({
 export type MeetingDraft = z.infer<typeof meetingDraftSchema>;
 
 /**
- * A meeting link from LetsTalk, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`.
+ * A link that fills in a new meeting, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`.
  * It only pre-fills a form; null for anything that is not a valid version-1 meeting link.
  */
 export function parseMeetingLink(hash: string): MeetingDraft | null {
