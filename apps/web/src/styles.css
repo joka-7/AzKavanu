@@ -661,7 +661,9 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .main.sided { --side-tint: color-mix(in srgb, var(--accent) 14%, var(--surface)); position: relative; flex: 1 0 auto; }
 .main.second-side { --accent: var(--ok); --accent-soft: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
 @media (prefers-color-scheme: dark) {
-  .main.sided { --side-tint: color-mix(in srgb, var(--accent) 5%, var(--bg)); }
+  /* The dark accents are pastel: mixed in, they grey the page. These keep its depth and still tell the sides apart. */
+  .main.sided { --side-tint: #171e3a; }
+  .main.second-side { --side-tint: #11281f; }
 }
 /* A spread shadow cut to the box's height colours the full width without widening the page. */
 .topbar::before, .main.sided::before, .sided > .screen-switch::before, .sided > .screen-switch::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--strip); box-shadow: 0 0 0 100vmax var(--strip); clip-path: inset(0 -100vmax); }
