@@ -7,16 +7,16 @@ type IntroScreen = 'calendar' | 'tracks' | 'meetings' | 'settings';
 
 interface IntroStep {
   screen: IntroScreen;
-  /** What gets the frame: the first of these `data-intro` names that is on the screen. */
+  /** What gets the frame: the first of these `data-intro` names that is there; the tab stands for what is not. */
   mark: readonly string[];
-  /** What to scroll to when it is not what gets the frame. */
+  /** What to scroll to, once the screen has drawn it. */
   show?: readonly string[];
 }
 
 /** The steps, one for each line of `introLines`. Someone who has tracks sees the button that adds another. */
 export function introSteps(hasTracks: boolean): readonly IntroStep[] {
   return [
-    hasTracks ? { screen: 'tracks', mark: ['new-track', 'study'] } : { screen: 'calendar', mark: ['first-track', 'calendar'] },
+    hasTracks ? { screen: 'tracks', mark: ['new-track', 'study'], show: ['new-track'] } : { screen: 'calendar', mark: ['first-track', 'calendar'], show: ['first-track'] },
     { screen: 'calendar', mark: ['done', 'calendar'], show: ['done', 'month'] },
     { screen: 'tracks', mark: ['study'] },
     { screen: 'meetings', mark: ['together'] },
@@ -34,6 +34,8 @@ const find = (names: readonly string[]): HTMLElement | null => {
 
 /** Around what is marked, so that the frame does not touch it. */
 const GAP = 6;
+/** The least between the frame and the edge of the screen. */
+const EDGE = 4;
 /** Between what is marked and the bar or the header. */
 const MARGIN = 14;
 
@@ -79,26 +81,29 @@ export function Introduction({ onScreen, onClose }: { onScreen: (screen: IntroSc
       if (!bar || !ring || !tabs || !header) return;
       bar.style.bottom = `${window.innerHeight - tabs.getBoundingClientRect().top}px`;
       document.documentElement.style.setProperty('--intro-bar', `${bar.offsetHeight}px`);
-      const show = find(step.show ?? step.mark);
-      if (!shown && show) {
+      const show = shown ? null : find(step.show ?? []);
+      if (show) {
         shown = true;
-        if (!tabs.contains(show) && !header.contains(show)) bringIntoView(show, header.getBoundingClientRect().bottom, bar.getBoundingClientRect().top);
+        bringIntoView(show, header.getBoundingClientRect().bottom, bar.getBoundingClientRect().top);
       }
       const mark = find(step.mark);
       ring.hidden = !mark;
       if (!mark) return;
       const rect = mark.getBoundingClientRect();
       const inTabs = tabs.contains(mark);
-      // On the page it goes behind the header and the bar with what it marks; the tabs and the header are over the page.
-      const above = inTabs || header.contains(mark);
       const gap = inTabs ? 0 : GAP;
-      const left = Math.max(4, rect.left - gap);
-      const topEdge = Math.max(4, rect.top - gap);
-      ring.style.zIndex = above ? '61' : '39';
+      // What is marked on the page may be scrolled behind the header or the bar, and its frame goes with it.
+      const onPage = !inTabs && !header.contains(mark);
+      const highest = onPage ? header.getBoundingClientRect().bottom : EDGE;
+      const lowest = onPage ? bar.getBoundingClientRect().top : window.innerHeight - EDGE;
+      const left = Math.max(EDGE, rect.left - gap);
+      const top = Math.min(lowest, Math.max(highest, rect.top - gap));
+      const height = Math.max(0, Math.min(lowest, rect.bottom + gap) - top);
+      ring.classList.toggle('away', height === 0);
       ring.style.left = `${left}px`;
-      ring.style.top = `${topEdge}px`;
-      ring.style.width = `${Math.min(document.documentElement.clientWidth - 4, rect.right + gap) - left}px`;
-      ring.style.height = `${Math.min(window.innerHeight - 4, rect.bottom + gap) - topEdge}px`;
+      ring.style.top = `${top}px`;
+      ring.style.width = `${Math.min(document.documentElement.clientWidth - EDGE, rect.right + gap) - left}px`;
+      ring.style.height = `${height}px`;
     };
     follow();
     return () => cancelAnimationFrame(request);
