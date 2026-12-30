@@ -16,7 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       - run: |
           python3 -m http.server 5055 -d apps/hub >/dev/null 2>&1 &
           sleep 1
