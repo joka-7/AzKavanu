@@ -43,4 +43,15 @@ describe('ReminderPanel', () => {
     expect(screen.queryByText(/will not arrive/) !== null).toBe(!arrives);
     expect(calls.replanned).toBe(1);
   });
+
+  it('sets a reminder a while before a study that has a time', async () => {
+    const services = await testServices();
+    const track = await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false, time: { start: '20:00' } });
+    renderWith(services, <ReminderPanel repo={services.repo} track={track} onClose={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '15 minutes before' }));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+
+    expect(services.repo.track(track.id)?.reminders.map((r) => r.time)).toEqual(['19:45']);
+  });
 });

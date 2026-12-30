@@ -463,6 +463,10 @@ With the `quietOnRestDays` setting on, a reminder on Shabbat or a holiday, or fr
 (`isRestTime` in `restDays.ts`), is left out. The app does not know where the person is, so it uses that fixed
 hour, and the evening a rest day ends in is quiet too.
 
+A track with a time can be reminded at its start or 10, 15, 30 or 60 minutes before (`reminderLead.ts`): the
+form and `ReminderPanel` work the clock time out and store that in the rule, so the shape is unchanged and
+the lead is read back from the difference. A lead that would reach the day before stops at 00:00.
+
 A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
 
 | Notifier | `background` | `windowDays` | Mechanism |
@@ -575,6 +579,21 @@ time, sharing a length: one calendar file (`eventsIcs`), or one Android insert s
 (`addEventsToCalendar`, shared with meetings), plus one Google Calendar link per time in a browser, since a link carries one event. One event per day needs a
 file, so the Android app offers only the repeating event; those per-day events can be limited to
 chosen weekdays.
+
+The alert (`EventSpec.alarmMinutes`, a `VALARM`) reaches a calendar only through the file. A Google Calendar
+link cannot carry one, so Google uses the person's default, and Android's insert screen takes none; the panels
+say so and point to the app's own reminders. A meeting's file alerts 30 minutes before.
+
+## Dates and appearance
+
+`hebrewDate.ts` writes the Hebrew date beside Gregorian ones (finish dates, meetings, Progress) when the synced
+`hebrewDates` setting is on, which it is by default in Hebrew. `DateInput` puts it under a date field, which
+browsers show in the Gregorian calendar only. It is the Hebrew date of the day itself, so a meeting after sunset
+shows the date before the one that has begun.
+
+`theme.ts` applies the light or dark choice, kept per device in `localStorage` (`azk.theme`). The dark colours
+stay in the stylesheet's `prefers-color-scheme: dark` rules; a choice switches those rules on or off.
+`SettingsView` hides the texts marked `settings-explain` until the person turns explanations on.
 
 ## Errors
 

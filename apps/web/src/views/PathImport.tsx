@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { useLocale, useRepo } from '../context';
 import { readJsonFile } from '../readJsonFile';
 import { intlFor } from '../i18n';
+import { DateInput } from './DateInput';
 import { COLORS } from './TracksView';
 
 const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -81,7 +82,7 @@ export function PathImport() {
             <>
               <label>
                 {t.startDate}
-                <input type="date" value={startDate} onChange={(e) => setStartDate(e.currentTarget.value)} />
+                <DateInput value={startDate} onChange={(e) => setStartDate(e.currentTarget.value)} />
               </label>
               <fieldset aria-describedby={hintId}>
                 <legend>{t.pathImportDays}</legend>

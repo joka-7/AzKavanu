@@ -18,8 +18,10 @@ import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
 import { useLocale } from '../context';
 import { DurationField } from './DurationField';
+import { MoreOptionsSummary } from './MoreOptionsSummary';
 import { Sheet } from './Sheet';
 import { WhenFields } from './WhenFields';
+import { DateInput } from './DateInput';
 import { dayStartsToStore, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
 
 /** The first day on or after `from` that falls on one of the weekdays, so a weekly event never starts on a day it skips. */
@@ -146,7 +148,7 @@ export function EventPanel({
           </label>
         )}
           <details className="more">
-            <summary>{t.moreOptions}</summary>
+            <MoreOptionsSummary inside={t.moreInEvent} />
             <div className="more-body">
               <label className="field">
                 <span>{t.eventTitle}</span>
@@ -154,7 +156,7 @@ export function EventPanel({
               </label>
               <label className="field narrow">
                 <span>{t.eventDate}</span>
-                <input type="date" required value={first} onChange={(e) => setFirst(e.target.value)} />
+                <DateInput required value={first} onChange={(e) => setFirst(e.target.value)} />
               </label>
               {repeats && (
                 <>
@@ -173,7 +175,7 @@ export function EventPanel({
                   {endType === 'until' && (
                     <label className="field narrow">
                       <span>{t.endOn}</span>
-                      <input type="date" required value={until} min={first} onChange={(e) => setUntil(e.target.value)} />
+                      <DateInput required value={until} min={first} onChange={(e) => setUntil(e.target.value)} />
                     </label>
                   )}
                   {endType === 'count' && (
@@ -200,24 +202,26 @@ export function EventPanel({
 
       {/* Android's new-event screen takes no alert, so the person picks it there. */}
       {isNative ? (
-        <p className="muted small">{t.nativeAlarmNote}</p>
+        <p className="muted small">{t.nativeAlarmNote} {t.alarmUseReminder}</p>
       ) : (
-        <label className="field narrow">
-          <span>{t.eventAlarm}</span>
-          <select value={alarm} onChange={(e) => setAlarm(e.target.value)}>
-            <option value="none">{t.alarmNone}</option>
-            <option value="0">{t.alarmAtStart}</option>
-            {[10, 15, 30, 60].map((n) => (
-              <option key={n} value={n}>
-                {t.alarmMin(n)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <>
+          <label className="field narrow">
+            <span>{t.eventAlarm}</span>
+            <select value={alarm} onChange={(e) => setAlarm(e.target.value)}>
+              <option value="none">{t.alarmNone}</option>
+              <option value="0">{t.alarmAtStart}</option>
+              {[10, 15, 30, 60].map((n) => (
+                <option key={n} value={n}>
+                  {t.alarmMin(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="muted small">{t.googleAlertNote} {t.alarmUseReminder}</p>
+        </>
       )}
 
       {message && <span role="status">{message}</span>}
-      {!isNative && <span className="muted small">{t.googleAlertNote}</span>}
       <div className="actions tight">
         <button
           type="button"

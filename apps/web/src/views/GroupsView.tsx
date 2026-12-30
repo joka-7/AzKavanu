@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
+import { dayInZone, useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
@@ -14,6 +15,7 @@ import { EventPanel } from './EventPanel';
 const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.TracksView })));
 const NEW_TRACK = '__new__';
 import { Icon } from './Icon';
+import { MoreOptionsSummary } from './MoreOptionsSummary';
 import { Linkified } from './Linkified';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
@@ -399,7 +401,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       )}
       {mode === 'progress' && <p className="muted small">{siyum ? (ownerOnly ? t.siyumPrivateAccess : t.siyumOpenJoin) : ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>}
       <details className="form-more">
-        <summary>{t.moreOptions}</summary>
+        <MoreOptionsSummary inside={mode === 'progress' ? t.moreInGroupMembers : t.moreInGroup} />
       <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
       <label className="field">
         <span>{t.callLinkLabel}</span>
@@ -479,6 +481,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
   const groups = useGroupManager();
   const { sync } = useServices();
   const { locale, t, cycles } = useLocale();
+  const withHebrew = useWithHebrewDate();
   const [info, setInfo] = useState<GroupPreview | null>(null);
   const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
   const [trackId, setTrackId] = useState('');
@@ -556,7 +559,7 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
               {info.track
                 ? `${info.track.title} · ${describeSchedule(info.track.schedule, t, cycles, locale)}`
                 : info.meeting
-                  ? `${new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'full', timeStyle: 'short', timeZone: info.meeting.timeZone }).format(new Date(meetingStart(info.meeting)))} · ${info.meeting.timeZone}`
+                  ? `${withHebrew(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'full', timeStyle: 'short', timeZone: info.meeting.timeZone }).format(new Date(meetingStart(info.meeting))), dayInZone(meetingStart(info.meeting), info.meeting.timeZone))} · ${info.meeting.timeZone}`
                   : info.siyum
                     ? [t.siyumKind, siyumTitle(info.siyum.curriculum, spanOf(info.siyum.scope), locale, t), info.siyum.dedication].filter(Boolean).join(' · ')
                     : ''}
@@ -693,6 +696,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
   const closed = group.access !== 'link';
   // With signed entries, editing the file can no longer change other members' entries.
   const accessWarning = group.access === 'link' && group.mode === 'progress' ? (group.signed ? t.accessNoteLinkSigned : t.accessNoteLinkEdit) : null;
+  const withHebrew = useWithHebrewDate();
   const dayFmt = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'narrow' });
 
   const run = async (fn: () => Promise<void>) => {
@@ -851,7 +855,7 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           </span>
         </div>
         {group.track && <p className="muted small">{describeSchedule(group.track.schedule, t, cycles, locale)}</p>}
-        {group.siyum?.goal && <p className="muted small">{t.siyumBy(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'long' }).format(new Date(`${group.siyum.goal}T12:00:00`)))}</p>}
+        {group.siyum?.goal && <p className="muted small">{t.siyumBy(withHebrew(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'long' }).format(new Date(`${group.siyum.goal}T12:00:00`)), group.siyum.goal))}</p>}
         <SealKeyBackup group={group} groups={groups} />
         {owner && !group.sealKeyLost && group.members.some((x) => x.unreadable) && <p className="muted small" role="status">{t.privateUnreadableNote}</p>}
         {owner && accessWarning && <p className="muted small">{accessWarning}</p>}

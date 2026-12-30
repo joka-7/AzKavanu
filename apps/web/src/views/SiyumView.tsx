@@ -21,6 +21,8 @@ import { useConfirm } from '../confirm';
 import { useLocale, useRepo } from '../context';
 import { intlFor, type strings } from '../i18n';
 import { sectionName, textName } from '../materialSearch';
+import { useWithHebrewDate } from '../hebrewDate';
+import { DateInput } from './DateInput';
 import { Icon } from './Icon';
 import { COLORS } from './TracksView';
 
@@ -144,7 +146,7 @@ export function SiyumTarget({ goal, dedication, onChange }: { goal: string; dedi
     <>
       <label className="field">
         <span>{t.siyumGoal}</span>
-        <input type="date" value={goal} onChange={(e) => onChange({ goal: e.target.value })} />
+        <DateInput value={goal} onChange={(e) => onChange({ goal: e.target.value })} />
       </label>
       <label className="field">
         <span>{t.siyumDedication}</span>
@@ -434,6 +436,7 @@ function paceFor(text: SiyumText, run: PartRun, goal: string | undefined): numbe
 }
 
 function TakeForm({ text, run, label, goal, busy, onTake }: { text: SiyumText; run: PartRun; label: string; goal: string | undefined; busy: boolean; onTake: (perDay: number) => void }) {
+  const withHebrew = useWithHebrewDate();
   const { locale, t } = useLocale();
   const [perDay, setPerDay] = useState(String(paceFor(text, run, goal)));
   const units = unitsOfRun(text, run)?.count ?? 0;
@@ -457,7 +460,7 @@ function TakeForm({ text, run, label, goal, busy, onTake }: { text: SiyumText; r
       </label>
       <p className="muted small">
         {t.siyumDays(days)}
-        {goal && ` · ${t.siyumBy(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'medium' }).format(new Date(`${goal}T12:00:00`)))}`}
+        {goal && ` · ${t.siyumBy(withHebrew(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'medium' }).format(new Date(`${goal}T12:00:00`)), goal))}`}
       </p>
       {late && <p className="muted small" role="status">{t.siyumLate}</p>}
       <button className="btn primary" disabled={busy}>

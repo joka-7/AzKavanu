@@ -364,6 +364,7 @@ AzKavanu/
 │       │   │   ├── AiSettings.tsx
 │       │   │   ├── AiTrackPanel.tsx
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── DateInput.tsx
 │       │   │   ├── DayMeetings.tsx
 │       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
@@ -373,6 +374,7 @@ AzKavanu/
 │       │   │   ├── LearnedBefore.tsx
 │       │   │   ├── Linkified.tsx
 │       │   │   ├── MeetingView.tsx
+│       │   │   ├── MoreOptionsSummary.tsx
 │       │   │   ├── NoteWithChat.tsx
 │       │   │   ├── PassphraseForm.tsx
 │       │   │   ├── PathImport.tsx
@@ -408,6 +410,7 @@ AzKavanu/
 │       │   ├── deviceLanguage.ts
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
+│       │   ├── hebrewDate.ts
 │       │   ├── i18n.fr.ts
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
 │       │   ├── inviteLink.ts
@@ -416,8 +419,10 @@ AzKavanu/
 │       │   ├── materialSearch.ts
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── readJsonFile.ts
+│       │   ├── reminderLead.ts
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
+│       │   ├── theme.ts
 │       │   ├── useModal.ts
 │       │   ├── useToday.ts
 │       │   ├── vite-env.d.ts
@@ -468,12 +473,15 @@ AzKavanu/
 │       │   ├── confirm.test.tsx
 │       │   ├── deviceLanguage.test.ts
 │       │   ├── errors.test.ts
+│       │   ├── hebrewDate.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── i18n.test.ts
 │       │   ├── joinLink.test.ts
 │       │   ├── readJsonFile.test.ts
+│       │   ├── reminderLead.test.ts
 │       │   ├── services.test.ts
-│       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
+│       │   ├── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
+│       │   └── theme.test.ts
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
 │       ├── index.html

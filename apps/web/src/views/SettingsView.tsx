@@ -6,11 +6,13 @@ import { describeError } from '../errors';
 import { useConfirm } from '../confirm';
 import { setDeviceLocale } from '../deviceLanguage';
 import { readJsonFile } from '../readJsonFile';
+import { useShowHebrewDates } from '../hebrewDate';
 import { intlFor, type Locale } from '../i18n';
 import { ANDROID_APP_URL, isAndroidBrowser } from '../platform/androidApp';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
+import { chosenTheme, setTheme, type Theme } from '../theme';
 import { Icon } from './Icon';
 import { AiSettings } from './AiSettings';
 import { clearAi } from '../platform/aiStore';
@@ -50,6 +52,9 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
   const status = useSyncStatus();
   const { locale, t } = useLocale();
   const installState = useInstallState();
+  const showHebrewDates = useShowHebrewDates();
+  const [explained, setExplained] = useState(false);
+  const [theme, setThemeShown] = useState(chosenTheme);
   const [permission, setPermission] = useState<NotifPermission>('default');
   useEffect(() => {
     if (!sync.connected) sync.prepareSignIn();
@@ -134,234 +139,215 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
     unsupported: t.notifUnsupported,
   }[permission];
 
+  /** One choice between a few values, under its words. */
+  const choice = <T extends string>(label: string, options: readonly (readonly [T, string])[], chosen: T, onChoose: (value: T) => void, langs = false) => (
+    <div className="settings-row settings-stack">
+      <span aria-hidden="true">{label}</span>
+      <div className="segmented wide" role="group" aria-label={label}>
+        {options.map(([value, name]) => (
+          <button key={value} {...(langs ? { lang: value } : {})} aria-pressed={chosen === value} onClick={() => onChoose(value)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  /** A setting that is on or off, with a longer explanation shown on request. */
+  const toggle = (label: string, checked: boolean, onChange: (on: boolean) => void, explanation?: string) => (
+    <label className="settings-row">
+      <span className="settings-words">
+        {label}
+        {explanation && <small className="settings-explain">{explanation}</small>}
+      </span>
+      <input type="checkbox" role="switch" className="settings-switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+
   return (
-    <div className="stack">
-      <section className="card">
-        <h2 className="section-label">{t.storage}</h2>
-        <p role="status">{message}</p>
-        {repo.unreadableDocs().length > 0 && (
-          <p className="error" role="alert">
-            {t.localDocsUnreadable}
-          </p>
-        )}
-        {docErrors.length > 0 && (
-          <p className="error" role="alert">
-            {docErrors.some((e) => e.needsClientUpdate) ? (isNative ? t.driveNeedsUpdateNative : t.driveNeedsUpdate) : clockAhead ? t.driveClockAhead : t.driveDocErrors(docErrors.length)}
-          </p>
-        )}
-        {clockAhead && (
-          <button className="btn" onClick={() => void fixDates()}>
-            {t.driveFixDates}
-          </button>
-        )}
-        {datesError && <p className="error" role="alert">{datesError}</p>}
-        {status.state === 'needsReconnect' && status.reason === POPUP_BLOCKED && <p className="error" role="alert">{t.popupBlocked}</p>}
-        {status.state === 'needsReconnect' && status.reason && status.reason !== POPUP_BLOCKED && <p className="muted small">{t.driveReason(status.reason)}</p>}
-        {(status.state === 'disconnected' || status.state === 'needsReconnect') && (
-          <p className="muted small">{t.driveConnectExplain}</p>
-        )}
-        <div className="actions">
-          {status.state === 'disconnected' && (
-            <button className="btn primary" onClick={() => void sync.connect()}>
-              {t.driveConnect}
-            </button>
-          )}
-          {(status.state === 'needsReconnect' || status.state === 'error') && (
-            <button className="btn primary" onClick={() => void sync.connect()}>
-              {t.driveReconnect}
-            </button>
-          )}
-          {(status.state === 'synced' || status.state === 'offline') && (
-            <button className="btn" onClick={() => void sync.syncNow()}>
-              {t.syncNow}
-            </button>
-          )}
-          {sync.connected && status.state !== 'syncing' && (
-            <button className="btn" onClick={() => void sync.disconnect()}>
-              {t.disconnect}
-            </button>
-          )}
-        </div>
-        {driveDelete && (
-          <p className={driveDelete.ok ? undefined : 'error'} role="status">
-            {driveDelete.text}
-          </p>
-        )}
-        {status.state !== 'unconfigured' && <p className="muted small">{t.drivePrivacy}</p>}
-        {sync.connected && sync.groups && <SigningKeyLock groups={sync.groups} />}
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.notifications}</h2>
-        <p>{notifText}</p>
-        {permission === 'default' && (
-          <button
-            className="btn primary"
-            onClick={() => {
-              void notifier.requestPermission().then((granted) => {
-                setPermission(granted);
-                replanReminders();
-              });
-            }}
-          >
-            {t.notifEnable}
-          </button>
-        )}
-        <label className="choice-row">
-          <input type="checkbox" checked={repo.setting('quietOnRestDays', false)} onChange={(e) => void repo.setSetting('quietOnRestDays', e.target.checked)} />
-          <span>
-            {t.quietRestDays}
-            <br />
-            <span className="muted small">{t.quietRestDaysHint}</span>
-          </span>
-        </label>
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.language}</h2>
-        <div className="segmented wide" role="group" aria-label={t.language}>
-          {(['en', 'he', 'fr'] as Locale[]).map((l) => (
-            <button key={l} lang={l} aria-pressed={locale === l} onClick={() => void setDeviceLocale(repo, l)}>
-              {l === 'en' ? 'English' : l === 'he' ? 'עברית' : 'Français'}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.textSize}</h2>
-        <div className="segmented wide" role="group" aria-label={t.textSize}>
-          {(['small', 'normal', 'large', 'larger'] as const).map((size) => (
-            <button key={size} aria-pressed={repo.setting('textSize', 'normal') === size} onClick={() => void repo.setSetting('textSize', size)}>
-              {size === 'small' ? t.textSmall : size === 'normal' ? t.textNormal : size === 'large' ? t.textLarge : t.textLarger}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.calendarKind}</h2>
-        <div className="segmented wide" role="group" aria-label={t.calendarKind}>
-          {(['hebrew', 'gregorian'] as const).map((kind) => (
-            <button
-              key={kind}
-              aria-pressed={repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian') === kind}
-              onClick={() => void repo.setSetting('calendar', kind)}
-            >
-              {kind === 'hebrew' ? t.calHebrew : t.calGregorian}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.torahCalendar}</h2>
-        <div className="choice-rows">
-          {[true, false].map((il) => (
-            <label key={String(il)} className="choice-row">
-              <input
-                type="radio"
-                name="israel"
-                checked={repo.setting('israel', defaultsForLanguage(navigator.language).israel) === il}
-                onChange={() => void repo.setSetting('israel', il)}
-              />
-              <span>{il ? t.israel : t.diaspora}</span>
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.aiKeys}</h2>
-        <p>{t.aiSettingsText}</p>
-        <AiSettings />
-      </section>
-
-      <section className="card">
-        <h2 className="section-label">{t.data}</h2>
-        <div className="row-list">
-          <button className="row-btn" onClick={() => saveBackupFile(repo)}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
-            </svg>
-            {t.exportData}
-          </button>
-          <button className="row-btn" onClick={() => importInput.current?.click()}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 15V3M7 8l5-5 5 5M5 21h14" />
-            </svg>
-            {t.importData}
-          </button>
-          <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e)} />
-          <PathImport />
-          {sync.connected && (
-            <button className="row-btn danger" disabled={status.state === 'syncing'} onClick={() => void deleteDriveData()}>
-              <Icon name="trash" />
-              {t.deleteDrive}
-            </button>
-          )}
-          <button className="row-btn danger" onClick={() => void deleteLocal()}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-            </svg>
-            {t.deleteLocal}
-          </button>
-        </div>
-        {importNote && (
-          <p className={importNote.ok ? undefined : 'error'} role="status">
-            {importNote.text}
-          </p>
-        )}
-      </section>
-
-      {!isNative && (
-        <section className="card">
-          <h2 className="section-label">{t.installTitle}</h2>
-          {installState.kind === 'installed' && <p>{t.installedNote}</p>}
-          {installState.kind === 'manual' && <p>{t.installManual}</p>}
-          {installState.kind === 'unavailable' && <p className="muted small">{t.installUnavailable}</p>}
-          <div className="actions">
-            {installState.kind === 'promptable' && (
-              <button className="btn primary" onClick={() => void installState.install()}>
-                {t.installApp}
-              </button>
-            )}
-            {isAndroidBrowser() && (
-              <a className="btn" href={ANDROID_APP_URL}>
-                {t.androidApp}
-              </a>
-            )}
-          </div>
-          {isAndroidBrowser() && <p className="muted small">{t.androidAppHint}</p>}
-        </section>
-      )}
-
-      <section className="card">
-        <h2 className="section-label">{t.aboutTitle}</h2>
-        <p>{t.aboutText}</p>
-        <p className="muted">{t.sourcesNote}</p>
-        <div className="actions">
-          <button className="btn" onClick={onOpenIntro}>
+    <div className={explained ? 'stack settings show-explain' : 'stack settings'}>
+      <section>
+        <h2 className="settings-group">{t.settingsHelp}</h2>
+        <div className="settings-card">
+          <button className="settings-row settings-go" onClick={onOpenIntro}>
             {t.introOpen}
           </button>
+          {!isNative && (
+            <div className="settings-block">
+              {installState.kind === 'installed' && <p>{t.installedNote}</p>}
+              {installState.kind === 'manual' && <p>{t.installManual}</p>}
+              {installState.kind === 'unavailable' && <p className="muted small">{t.installUnavailable}</p>}
+              {(installState.kind === 'promptable' || isAndroidBrowser()) && (
+                <div className="actions">
+                  {installState.kind === 'promptable' && (
+                    <button className="btn primary" onClick={() => void installState.install()}>
+                      {t.installApp}
+                    </button>
+                  )}
+                  {isAndroidBrowser() && (
+                    <a className="btn" href={ANDROID_APP_URL}>
+                      {t.androidApp}
+                    </a>
+                  )}
+                </div>
+              )}
+              {isAndroidBrowser() && <p className="muted small settings-explain">{t.androidAppHint}</p>}
+            </div>
+          )}
+          {toggle(t.settingsShowExplain, explained, setExplained)}
         </div>
-        <p className="settings-credit">{t.builtBy}</p>
-        <nav className="settings-links" aria-label={t.builtBy}>
-          {APP_LINKS.map((l) => (
-            <a
-              key={l.label}
-              href={l.href(locale)}
-              {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...STROKE_ICON}>
-                <path d={l.icon} />
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.settingsDisplay}</h2>
+        <div className="settings-card">
+          {choice<Locale>(t.language, [['en', 'English'], ['he', 'עברית'], ['fr', 'Français']], locale, (l) => void setDeviceLocale(repo, l), true)}
+          {choice<Theme>(t.theme, [['device', t.themeDevice], ['light', t.themeLight], ['dark', t.themeDark]], theme, (next) => {
+            setTheme(next);
+            setThemeShown(next);
+          })}
+          {choice(t.textSize, [['small', t.textSmall], ['normal', t.textNormal], ['large', t.textLarge], ['larger', t.textLarger]], repo.setting('textSize', 'normal'), (size) => void repo.setSetting('textSize', size))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.notifications}</h2>
+        <div className="settings-card">
+          <div className="settings-block">
+            <p>{notifText}</p>
+            {permission === 'default' && (
+              <button
+                className="btn primary"
+                onClick={() => {
+                  void notifier.requestPermission().then((granted) => {
+                    setPermission(granted);
+                    replanReminders();
+                  });
+                }}
+              >
+                {t.notifEnable}
+              </button>
+            )}
+          </div>
+          {toggle(t.quietRestDays, repo.setting('quietOnRestDays', false), (on) => void repo.setSetting('quietOnRestDays', on), t.quietRestDaysHint)}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.calendarKind}</h2>
+        <div className="settings-card">
+          {choice(t.calendarKind, [['hebrew', t.calHebrew], ['gregorian', t.calGregorian]], repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian'), (kind) => void repo.setSetting('calendar', kind))}
+          {toggle(t.hebrewDates, showHebrewDates, (on) => void repo.setSetting('hebrewDates', on), t.hebrewDatesHint)}
+          {choice(t.torahCalendar, [['israel', t.israel], ['diaspora', t.diaspora]], repo.setting('israel', defaultsForLanguage(navigator.language).israel) ? 'israel' : 'diaspora', (place) => void repo.setSetting('israel', place === 'israel'))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.storage}</h2>
+        <div className="settings-card settings-block">
+          <p role="status">{message}</p>
+          {repo.unreadableDocs().length > 0 && (
+            <p className="error" role="alert">
+              {t.localDocsUnreadable}
+            </p>
+          )}
+          {docErrors.length > 0 && (
+            <p className="error" role="alert">
+              {docErrors.some((e) => e.needsClientUpdate) ? (isNative ? t.driveNeedsUpdateNative : t.driveNeedsUpdate) : clockAhead ? t.driveClockAhead : t.driveDocErrors(docErrors.length)}
+            </p>
+          )}
+          {clockAhead && (
+            <button className="btn" onClick={() => void fixDates()}>
+              {t.driveFixDates}
+            </button>
+          )}
+          {datesError && <p className="error" role="alert">{datesError}</p>}
+          {status.state === 'needsReconnect' && status.reason === POPUP_BLOCKED && <p className="error" role="alert">{t.popupBlocked}</p>}
+          {status.state === 'needsReconnect' && status.reason && status.reason !== POPUP_BLOCKED && <p className="muted small">{t.driveReason(status.reason)}</p>}
+          {(status.state === 'disconnected' || status.state === 'needsReconnect') && (
+            <p className="muted small settings-explain">{t.driveConnectExplain}</p>
+          )}
+          <div className="actions">
+            {status.state === 'disconnected' && (
+              <button className="btn primary" onClick={() => void sync.connect()}>
+                {t.driveConnect}
+              </button>
+            )}
+            {(status.state === 'needsReconnect' || status.state === 'error') && (
+              <button className="btn primary" onClick={() => void sync.connect()}>
+                {t.driveReconnect}
+              </button>
+            )}
+            {(status.state === 'synced' || status.state === 'offline') && (
+              <button className="btn" onClick={() => void sync.syncNow()}>
+                {t.syncNow}
+              </button>
+            )}
+            {sync.connected && status.state !== 'syncing' && (
+              <button className="btn" onClick={() => void sync.disconnect()}>
+                {t.disconnect}
+              </button>
+            )}
+          </div>
+          {driveDelete && (
+            <p className={driveDelete.ok ? undefined : 'error'} role="status">
+              {driveDelete.text}
+            </p>
+          )}
+          {status.state !== 'unconfigured' && <p className="muted small">{t.drivePrivacy}</p>}
+          {sync.connected && sync.groups && <SigningKeyLock groups={sync.groups} />}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.aiKeys}</h2>
+        <div className="settings-card settings-block">
+          <p>{t.aiSettingsText}</p>
+          <AiSettings />
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.data}</h2>
+        <div className="settings-card settings-block">
+          <div className="row-list">
+            <button className="row-btn" onClick={() => saveBackupFile(repo)}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
               </svg>
-              {t[l.label]}
-            </a>
-          ))}
-        </nav>
-        <details className="about">
-          <summary>{t.otherApps}</summary>
+              {t.exportData}
+            </button>
+            <button className="row-btn" onClick={() => importInput.current?.click()}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 15V3M7 8l5-5 5 5M5 21h14" />
+              </svg>
+              {t.importData}
+            </button>
+            <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e)} />
+            <PathImport />
+            {sync.connected && (
+              <button className="row-btn danger" disabled={status.state === 'syncing'} onClick={() => void deleteDriveData()}>
+                <Icon name="trash" />
+                {t.deleteDrive}
+              </button>
+            )}
+            <button className="row-btn danger" onClick={() => void deleteLocal()}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+              </svg>
+              {t.deleteLocal}
+            </button>
+          </div>
+          {importNote && (
+            <p className={importNote.ok ? undefined : 'error'} role="status">
+              {importNote.text}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.otherApps}</h2>
+        <div className="settings-card">
           <ul className="app-list">
             {OTHER_APPS.map((app) => (
               <li key={app.name}>
@@ -378,7 +364,30 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
               </a>
             </li>
           </ul>
-        </details>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="settings-group">{t.aboutTitle}</h2>
+        <div className="settings-card settings-block">
+          <p>{t.aboutText}</p>
+          <p className="muted small settings-explain">{t.sourcesNote}</p>
+          <nav className="settings-links" aria-label={t.builtBy}>
+            {APP_LINKS.map((l) => (
+              <a
+                key={l.label}
+                href={l.href(locale)}
+                {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...STROKE_ICON}>
+                  <path d={l.icon} />
+                </svg>
+                {t[l.label]}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <p className="settings-credit">{t.builtBy}</p>
       </section>
     </div>
   );

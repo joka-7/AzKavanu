@@ -32,6 +32,9 @@ import { describeError } from '../errors';
 import { ensurePermission } from '../platform/notifications';
 import { AiTrackPanel } from './AiTrackPanel';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
+import { MoreOptionsSummary } from './MoreOptionsSummary';
+import { REMINDER_LEADS, minutesBefore, minutesBetween } from '../reminderLead';
+import { DateInput } from './DateInput';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
@@ -85,6 +88,8 @@ interface Draft extends WhenValue {
   urlTemplate: string;
   notes: string;
   remindAtStart: boolean;
+  /** Minutes before the session that its reminder comes. */
+  remindLead: number;
   /** `key` exists only in the form, to keep each row's identity while rows are removed. */
   extraLinks: { key: string; label: string; urlTemplate: string }[];
   /** The named units of a track that has its own list of them, such as a learning path. */
@@ -127,6 +132,7 @@ function blankDraft(count: number): Draft {
     timed: false,
     timeStart: '20:00',
     remindAtStart: true,
+    remindLead: 0,
     extraLinks: [],
     steps: [],
     reminders: [],
@@ -150,7 +156,10 @@ function toDraft(t: UnsavedTrack & { id?: string }, doneDates: readonly string[]
     d.timeStart = t.time.start;
     d.perDay = t.time.dayStarts !== undefined;
     d.dayStarts = { ...t.time.dayStarts };
-    d.remindAtStart = t.reminders.some((r) => r.id.startsWith(AT_START));
+    const atStart = t.reminders.find((r) => r.id.startsWith(AT_START));
+    d.remindAtStart = atStart !== undefined;
+    // A weekday's own reminder carries that day's start in its id.
+    if (atStart) d.remindLead = minutesBetween(atStart.time, atStart.id.slice(AT_START.length + 1) || t.time.start);
   }
   d.extraLinks = (t.extraLinks ?? []).map((l) => ({ ...l, key: crypto.randomUUID() }));
   d.steps = (t.steps ?? []).map((s) => ({ key: crypto.randomUUID(), title: s.title, url: s.url ?? '' }));
@@ -230,8 +239,8 @@ function startReminders(d: Draft): ReminderRule[] {
   const byTime = new Map<string, number[]>();
   for (const [day, start] of Object.entries(own)) byTime.set(start, [...(byTime.get(start) ?? []), Number(day)]);
   return [
-    ...(ownDays.length === 0 || usual.length > 0 ? [withDays({ id: AT_START, time: d.timeStart, onlyIfNotDone: true }, usual)] : []),
-    ...[...byTime].map(([start, days]) => withDays({ id: `${AT_START}:${start}`, time: start, onlyIfNotDone: true }, days)),
+    ...(ownDays.length === 0 || usual.length > 0 ? [withDays({ id: AT_START, time: minutesBefore(d.timeStart, d.remindLead), onlyIfNotDone: true }, usual)] : []),
+    ...[...byTime].map(([start, days]) => withDays({ id: `${AT_START}:${start}`, time: minutesBefore(start, d.remindLead), onlyIfNotDone: true }, days)),
   ];
 }
 
@@ -820,7 +829,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         {draft.material === 'units' && (draft.totalUnits.trim() || draft.goal === 'exam' || draft.finishBy) && (
           <label className="field narrow">
             <span>{draft.goal === 'exam' ? t.examDate : t.finishBy}</span>
-            <input type="date" min={paceFrom(draft)} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
+            <DateInput min={paceFrom(draft)} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
             {typeof finishPace(draft) === 'number' && <small className="muted">{t.paceHint(finishPace(draft) ?? 0)}</small>}
           </label>
         )}
@@ -834,7 +843,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         {draft.material !== 'cycle' && (
           <label className="field narrow">
             <span>{t.startDate}</span>
-            <input type="date" required value={draft.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+            <DateInput required value={draft.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </label>
         )}
 
@@ -842,6 +851,18 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           <label className="choice">
             <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}
             {t.remindAtStart}
+          </label>
+        )}
+        {draft.timed && !flexible && draft.remindAtStart && (
+          <label className="field narrow">
+            <span>{t.remindWhen}</span>
+            <select value={draft.remindLead} onChange={(e) => set({ remindLead: Number(e.target.value) })}>
+              {[...new Set([...REMINDER_LEADS, draft.remindLead])].sort((a, b) => a - b).map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? t.alarmAtStart : t.alarmMin(n)}
+                </option>
+              ))}
+            </select>
           </label>
         )}
 
@@ -864,7 +885,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         </section>
 
         <details className="form-more" ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = "1"; el.open = hasMoreFields(draft); } }}>
-          <summary>{t.moreOptions}</summary>
+          <MoreOptionsSummary inside={t.moreInTrack} />
         <label className="field narrow">
           <span>{t.minutesPerSession}</span>
           <input type="number" min={1} max={600} value={draft.sessionMinutes} onChange={(e) => set({ sessionMinutes: e.target.value })} />

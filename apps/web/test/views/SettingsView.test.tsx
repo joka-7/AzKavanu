@@ -118,6 +118,35 @@ describe('SettingsView', () => {
     expect(fixDates).toHaveBeenCalledOnce();
   });
 
+  it('keeps the longer explanations hidden until they are asked for', async () => {
+    const { container } = renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
+    const screenClasses = () => container.querySelector('.settings')!.classList;
+    expect(screenClasses().contains('show-explain')).toBe(false);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show explanations of the settings' }));
+
+    expect(screenClasses().contains('show-explain')).toBe(true);
+  });
+
+  it('lets the person choose the dark colours', async () => {
+    renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('aria-pressed')).toBe('true');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'As on this device' }));
+  });
+
+  it('turns the Hebrew date on, and remembers it', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
+    const toggle = screen.getByRole<HTMLInputElement>('switch', { name: /Also show the Hebrew date/ });
+    expect(toggle.checked).toBe(false);
+
+    await act(async () => void fireEvent.click(toggle));
+
+    expect(services.repo.setting('hebrewDates', false)).toBe(true);
+  });
+
   it('offers the introduction', async () => {
     const onOpenIntro = vi.fn();
     renderWith(await testServices(), <SettingsView onOpenIntro={onOpenIntro} />);
