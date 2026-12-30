@@ -6,13 +6,13 @@ import { BackupNotice } from './BackupNotice';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { useConfirm } from './confirm';
 import { InstallBanner } from './InstallBanner';
+import { Introduction } from './Introduction';
 import { ScreenSwitch, type ScreenChoice } from './ScreenSwitch';
 import { SyncStartNotice } from './SyncStartNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { parseJoinHash } from './joinLink';
 import { prefs } from './platform/prefs';
 import { POPUP_BLOCKED } from './services';
-import { TourDialog } from './TourDialog';
 import { CalendarView } from './views/CalendarView';
 
 // The calendar is what opens; the other screens load when first visited, which keeps the first download small.
@@ -24,7 +24,8 @@ const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ de
 /** What the root font size becomes for each saved text size; all text is in rem, so it all follows. */
 const TEXT_SIZES: Record<string, string> = { small: '90%', normal: '100%', large: '125%', larger: '150%' };
 
-const TOUR_SEEN_KEY = 'azk.tourSeen';
+/** Named after the tour that the introduction replaced, so someone who has seen that one is not shown this one unasked. */
+const INTRO_SEEN_KEY = 'azk.tourSeen';
 
 const ICONS = {
   calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
@@ -82,7 +83,7 @@ export function App() {
     pushScreen({ kavanuTab: next });
     setTab(next);
   };
-  // Before the effects of anything open on top (the tour), which add an entry of their own above this one.
+  // Before the effects of anything open on top (the introduction), which add an entry of their own above this one.
   useLayoutEffect(() => history.replaceState({ kavanuTab: firstTab.current }, ''), []);
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
@@ -99,11 +100,18 @@ export function App() {
   const confirm = useConfirm();
   const [doneNote, setDoneNote] = useState<string | null>(null);
   // Offered on the first visit, unless the person came to a place (an invitation, or back from another app).
-  const [tourOpen, setTourOpen] = useState(() => prefs.get(TOUR_SEEN_KEY) !== '1' && !location.hash && !location.search);
+  const [introOpen, setIntroOpen] = useState(() => prefs.get(INTRO_SEEN_KEY) !== '1' && !location.hash && !location.search);
   // Seen is remembered as soon as it opens, so it does not come back by itself however it is closed.
   useEffect(() => {
-    if (tourOpen) prefs.set(TOUR_SEEN_KEY, '1');
-  }, [tourOpen]);
+    if (introOpen) prefs.set(INTRO_SEEN_KEY, '1');
+  }, [introOpen]);
+  // Its steps move between the screens without history entries of their own; closing it returns to the screen it opened on.
+  const introFrom = useRef<Tab>(tab);
+  const closeIntro = () => {
+    setIntroOpen(false);
+    setTab(introFrom.current);
+    window.scrollTo(0, 0);
+  };
 
   // An invitation, or "done" sent back by one of the author's study apps as `#done=<track>&day=<date>`.
   // Read on arrival and whenever the hash changes, so a link opened in this same tab is not ignored.
@@ -112,6 +120,7 @@ export function App() {
   const handleHash = useEffectEvent(() => {
     const invite = parseJoinHash(location.hash);
     if (invite) {
+      setIntroOpen(false);
       setJoin(invite);
       goTab('groups');
       return;
@@ -120,6 +129,7 @@ export function App() {
     if (draft) {
       // Cleared at once, so a reload does not open the form again; the draft waits in state until it is used or cancelled.
       history.replaceState(history.state, '', location.pathname + location.search);
+      setIntroOpen(false);
       goTab('meetings');
       setMeetingDraft(draft);
       return;
@@ -213,7 +223,7 @@ export function App() {
   const mainClass = !switched ? 'main' : section.screens[0]?.id === tab ? 'main sided' : 'main sided second-side';
 
   return (
-    <div className="shell">
+    <div className="shell" inert={introOpen}>
       <a className="skip-link" href="#main">
         {t.skipToContent}
       </a>
@@ -225,6 +235,7 @@ export function App() {
             <button
               key={x.id}
               className="tab"
+              data-intro={x.id}
               aria-current={section?.id === x.id ? 'page' : undefined}
               onClick={() => {
                 if (section?.id !== x.id) goTab(x.opens);
@@ -242,6 +253,7 @@ export function App() {
         </button>
         <button
           className="icon-btn"
+          data-intro="settings"
           aria-label={t.navSettings}
           aria-current={tab === 'settings' ? 'page' : undefined}
           onClick={() => goTab('settings')}
@@ -253,8 +265,8 @@ export function App() {
         </button>
       </header>
       <AppUpdateNotice />
-      {tab === 'calendar' && <InstallBanner />}
-      {tab === 'calendar' && <BackupNotice />}
+      {tab === 'calendar' && !introOpen && <InstallBanner />}
+      {tab === 'calendar' && !introOpen && <BackupNotice />}
       {!persistent && (
         <p className="done-note reconnect-note" role="alert">
           {t.storageMemoryOnly}
@@ -315,11 +327,18 @@ export function App() {
             onOpenSettings={() => goTab('settings')}
           />
         )}
-        {tab === 'settings' && <SettingsView onOpenTour={() => setTourOpen(true)} />}
+        {tab === 'settings' && (
+          <SettingsView
+            onOpenIntro={() => {
+              introFrom.current = tab;
+              setIntroOpen(true);
+            }}
+          />
+        )}
         </Suspense>
         </ViewBoundary>
       </main>
-      {tourOpen && <TourDialog onClose={() => setTourOpen(false)} />}
+      {introOpen && <Introduction onScreen={setTab} onClose={closeIntro} />}
     </div>
   );
 }

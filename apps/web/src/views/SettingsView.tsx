@@ -43,7 +43,7 @@ const APP_LINKS: readonly AppLink[] = [
 ];
 
 
-export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
+export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
   const confirm = useConfirm();
   const repo = useRepo();
   const { sync, notifier, replanReminders } = useServices();
@@ -341,8 +341,8 @@ export function SettingsView({ onOpenTour }: { onOpenTour: () => void }) {
         <p>{t.aboutText}</p>
         <p className="muted">{t.sourcesNote}</p>
         <div className="actions">
-          <button className="btn" onClick={onOpenTour}>
-            {t.tourOpen}
+          <button className="btn" onClick={onOpenIntro}>
+            {t.introOpen}
           </button>
         </div>
         <p className="settings-credit">{t.builtBy}</p>
