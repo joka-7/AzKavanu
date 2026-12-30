@@ -14,7 +14,7 @@ function saved() {
   };
 }
 const OPEN = { en: 'How the app works', he: 'איך האפליקציה עובדת', fr: 'Comment marche l’application' } as const;
-const BIG = { en: 'Larger', he: 'גדול יותר', fr: 'Très grand' } as const;
+const BIG = { en: 'Larger', he: 'גדול יותר', fr: 'Plus grande' } as const;
 type L = keyof typeof OPEN;
 const cases: [string, L, number, number, boolean, boolean, boolean][] = [
   ['a-he-new', 'he', 390, 780, false, false, false],
