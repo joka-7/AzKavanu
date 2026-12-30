@@ -64,7 +64,7 @@ export const fr: Strings = {
   textLarge: 'Grande',
   textLarger: 'Plus grande',
   aboutTitle: 'À propos d’Az Kavanu',
-  aboutText: 'Az Kavanu vous aide à décider quoi étudier et quand, à cocher ce que vous avez étudié et à voir où vous en êtes : séries, une année d’un coup d’œil et les jours que vous pouvez encore rattraper. Étudiez seul, avec un partenaire d’étude ou en groupe. Tout est conservé sur votre appareil et, si vous le connectez, dans votre propre Google Drive ; aucun serveur à nous ne peut le lire.',
+  aboutText: 'Az Kavanu vous aide à décider quoi étudier et quand, à cocher ce que vous avez étudié et à voir où vous en êtes : séries, une année d’un coup d’œil et les jours que vous pouvez encore rattraper. Étudiez seul ou en groupe. Tout est conservé sur votre appareil et, si vous le connectez, dans votre propre Google Drive ; aucun serveur à nous ne peut le lire.',
   heatmapLabel: (title, done, missed) => `${title} : ${done} ${done <= 1 ? 'jour fait' : 'jours faits'}, ${missed} ${missed <= 1 ? 'manqué' : 'manqués'}, sur la dernière année`,
   heatmapLegend: 'Vert : fait. Contour rouge : manqué. Contour vert : aujourd’hui, encore ouvert.',
   catchUp: 'Rattrapage',
