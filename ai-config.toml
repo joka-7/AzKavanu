@@ -8,7 +8,7 @@ name = "AzKavanu"
 # npm workspaces: platform-free TypeScript core + React PWA wrapped by Capacitor for Android
 languages  = ["typescript"]
 frameworks = ["react"]
-practices  = ["testing", "git-commits", "security", "architecture", "documentation", "verification"]
+practices  = ["coding", "testing", "git-commits", "security", "architecture", "documentation", "verification"]
 
 [tools]
 targets = ["claude"]

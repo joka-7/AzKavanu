@@ -12,7 +12,7 @@ As in `/role-review`: clone a git URL shallow into a scratch workdir if $ARGUMEN
 Run `git status --short` in `<workdir>`. If it is not empty, stop and say so — this command writes several files and the diff has to be attributable to this run, the same requirement `/sync-docs` and `/role-implement` hold.
 
 **3. Survey before writing.**
-Run the audit collector once and read its Documentation domain to see what's actually missing, rather than assuming:
+Run the audit collector once and read its Documentation domain to see what's actually missing, rather than assuming. First `mkdir -p <workdir>/.ai-reviews` and add `.ai-reviews/` to `<workdir>/.git/info/exclude` if absent, so the audit data can't be committed:
 ```
 python .ai/skills/audit-repo/run_audit.py --project <workdir> --output <workdir>/.ai-reviews/audit_data.json
 ```

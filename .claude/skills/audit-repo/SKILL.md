@@ -1,12 +1,16 @@
 ---
 name: audit-repo
-description: Scan a target project and produce a scored (0-100) health report, AUDIT_REPORT.md, across Architecture & Design, Clean Code, Documentation, Security, Scalability, and Testing. Use whenever the user asks to audit, review the health of, score, or grade a repository/codebase — or asks something narrower that's really one of these domains, like "check for hardcoded secrets", "how's our test coverage", "is this over-engineered", or "grade our documentation".
+description: Scan a target project and give a scored (0-100) health report in the chat, never as a file in the repository, across Architecture & Design, Clean Code, Documentation, Security, Scalability, and Testing. Use whenever the user asks to audit, review the health of, score, or grade a repository/codebase — or asks something narrower that's really one of these domains, like "check for hardcoded secrets", "how's our test coverage", "is this over-engineered", or "grade our documentation".
 ---
 
 # Audit Repository
 
-Produce `AUDIT_REPORT.md`: a scored health report for the target project across six domains
-— Architecture & Design, Clean Code, Documentation, Security, Scalability, Testing.
+Give a scored health report for the target project across six domains — Architecture &
+Design, Clean Code, Documentation, Security, Scalability, Testing.
+
+**The report is your reply.** An audit lists a project's weak points, so neither it nor its
+findings go into the repository, a commit message, a pull request or an issue, even a private one:
+git history keeps them after a file is deleted.
 
 This is a two-stage audit, not a single script run. `run_audit.py` collects objective,
 re-derivable signals (type-annotation ratios, docstring presence, secret regexes, loop
@@ -16,11 +20,12 @@ is genuinely decoupled. That second pass is yours.
 
 ## Steps
 
-1. Run the collector: `python .ai/skills/audit-repo/run_audit.py --project <path> --output audit_data.json`
-   (defaults: `--project .`, `--output audit_data.json`; see `--help` for `--max-line-length`
+1. Run the collector: `python .ai/skills/audit-repo/run_audit.py --project <path> --output <scratch>/audit_data.json`
+   where `<scratch>` is a temporary directory **outside** the project; the script refuses a path
+   inside it. (`--project` defaults to `.`; see `--help` for `--max-line-length`
    and `--max-file-bytes`). It scans the tree, detects the tech stack, and writes both a JSON
    file and a short score summary to stdout.
-2. Load `audit_data.json`. Each domain has a `score`, a `confidence` (`high`/`medium`/`low`),
+2. Load that file. Each domain has a `score`, a `confidence` (`high`/`medium`/`low`),
    `findings` (each with a `file`/`line` when available), and raw `metrics`. There are also
    two report-level fields sourced from the project's own `ai-project-config.toml`, if one
    exists (scaffolded by the sibling `customize-config` skill — see its SKILL.md; don't
@@ -56,7 +61,9 @@ is genuinely decoupled. That second pass is yours.
    pure library with no infra to assess for "infrastructure security hygiene"), say so
    explicitly in that section rather than forcing a number — and exclude it from your
    recomputed overall the same way a `0.0` weight would.
-6. Write `AUDIT_REPORT.md` at the target project's root using the structure below.
+6. Reply with the report, using the structure below. If the user asks for a file, write it outside
+   the repository and say where. If a report from an earlier audit is tracked in the repository,
+   say so and ask before removing it.
 
 ## Domain definitions (score against these, not just the raw metrics)
 
@@ -120,6 +127,7 @@ non-default weights and list which custom rules were checked.>
 
 ## Rules
 
+- Never print a secret you found. Give its `file:line` and kind, and say to revoke it.
 - Every issue must cite a real `file:line`. If the script's JSON didn't give you one, open
   the file and find it — never invent a location.
 - Don't inflate or deflate a score to be polite or harsh — justify each one against the
