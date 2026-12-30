@@ -323,7 +323,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
           <section className="card">
             <div className="empty">
               <p>{t.noTracksYet}</p>
-              <button className="btn primary" onClick={onAddTrack}>
+              <button className="btn primary" data-intro="first-track" onClick={onAddTrack}>
                 {t.addFirstTrack}
               </button>
             </div>
@@ -397,6 +397,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
 
                   <button
                     className="done-toggle"
+                    data-intro="done"
                     aria-pressed={done}
                     aria-label={`${done ? t.doneUndo : t.markDoneBtn}: ${track.title}`}
                     onClick={() => void repo.setDone(track.id, selected, !done)}
@@ -550,7 +551,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
         )}
       </div>
 
-      <section className="card month" aria-label={month.title}>
+      <section className="card month" data-intro="month" aria-label={month.title}>
         <div className="month-head">
           <div>
             <h2>{month.title}</h2>
@@ -569,7 +570,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                 </button>
               ))}
             </div>
-            <div className="month-nav">
+            <div className="month-nav" data-intro-from="">
               <button className="btn icon" aria-label={t.prevMonth} onClick={() => setAnchor(addDays(month.first, -1))}>
                 <span className="chev prev" aria-hidden="true" />
               </button>

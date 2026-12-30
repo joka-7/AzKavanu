@@ -1012,7 +1012,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           <h2>{t.navTracks}</h2>
           {tracks.length > 0 && <span className="chip">{t.activeTracks(tracks.length)}</span>}
         </div>
-        <button className="btn primary" onClick={() => setPicking(true)}>
+        <button className="btn primary" data-intro="new-track" onClick={() => setPicking(true)}>
           <Icon name="plus" />
           {t.newTrack}
         </button>

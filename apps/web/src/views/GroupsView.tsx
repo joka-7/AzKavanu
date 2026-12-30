@@ -39,7 +39,7 @@ type Props = { onOpenSettings: () => void } & (
       kind: 'meetings';
       /** The meeting an invitation just led to. */
       joinedMeeting: string | null;
-      /** A meeting link from LetsTalk: opens the new-meeting form filled in; nothing is created from it. */
+      /** A meeting link: opens the new-meeting form filled in; nothing is created from it. */
       meetingDraft: MeetingDraft | null;
       onMeetingDraftHandled: () => void;
     }

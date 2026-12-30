@@ -246,7 +246,7 @@ owner's `chooseTime` sets `meeting.chosen` and `startsAt` to that option; `parse
 that is not an option or whose start differs, and duplicate option ids. From then on it is an ordinary
 meeting answered with `rsvp`. Moving a poll before choosing is refused; moving a chosen one drops the options.
 
-LetsTalk can hand a confirmed meet over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
+Another app can hand a meeting over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
 `meetingSchema`'s rules for `startsAt`, `timeZone` and `durationMinutes` plus a 1–80 character name, and returns a
 `MeetingDraft` or null (wrong version, bad date or zone, length outside 1–1440, a link over 2000 characters). `App`
@@ -483,10 +483,19 @@ headings on that side turn green with it.
 
 ## Screens over screens (`backLayers.ts`, `useModal.ts`)
 
-An open sheet, question, tour or track form holds one history entry, so Back closes it before it changes the tab;
+An open sheet, question, introduction or track form holds one history entry, so Back closes it before it changes the tab;
 an entry left by a layer closed another way is reused by the next one or skipped. `useModal` adds what a sheet and
 a confirmation need besides: Tab stays inside, Escape closes, and focus returns to what opened it. Back from a track
 form with changes asks first.
+
+## The introduction (`Introduction.tsx`)
+
+A low purple bar above the tabs explains the app on its own screens, a line for each step, with a frame around what the
+line is about. `introSteps` names, for each step, the screen to open and what to mark, by the `data-intro` names set in
+`App`, `CalendarView` and `TracksView`; someone who has tracks sees other marks than a new user. `App` opens it on the
+first visit, unless the person arrived by a link, and from the settings. While it is open the app is `inert`: it scrolls
+but does not answer. The steps switch the screen without history entries, so Back closes the introduction and the person
+is on the screen where it opened.
 
 ## Finishing a tractate (`sectionFinish.ts`)
 

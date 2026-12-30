@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 async function dismissInstallBanner(page: Page) {
-  // The tour of the app opens on a first visit, over everything else.
+  // The introduction opens on a first visit, over everything else.
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   const notNow = page.getByRole('button', { name: 'Not now' });
   if (await notNow.isVisible()) await notNow.click();
@@ -99,26 +99,60 @@ test('the progress page of a track does not scroll sideways, in either calendar'
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
 
-test('the tour opens on a first visit, not again after it is closed, and from the settings', async ({ browser }) => {
+test('the introduction opens on a first visit, not again after it is closed, and from the settings', async ({ browser }) => {
   const page = await browser.newPage();
-  const tour = page.getByRole('dialog');
+  const intro = page.getByRole('dialog', { name: 'How the app works' });
   await page.goto('/');
-  await expect(tour).toBeVisible();
-  await expect(tour.getByText('1 of 5')).toBeVisible();
-  await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(tour.getByText('2 of 5')).toBeVisible();
-  await tour.getByRole('button', { name: 'Close' }).click();
-  await expect(tour).toBeHidden();
+  await expect(intro.getByText('1 of 5')).toBeVisible();
+  for (const [step, heading] of [[2, 'December|January|February|March|April|May|June|July|August|September|October|November'], [3, 'Tracks'], [4, 'Meetings'], [5, 'Language']] as const) {
+    await intro.getByRole('button', { name: 'Next' }).click();
+    await expect(intro.getByText(`${step} of 5`)).toBeVisible();
+    // The app under it is inert, so its headings are found by their text and not by their role.
+    await expect(page.locator('main h2').filter({ hasText: new RegExp(heading) }).first()).toBeVisible();
+  }
+  await intro.getByRole('button', { name: 'Done' }).click();
+  await expect(intro).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add your first track' })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Az Kavanu' })).toBeVisible();
-  await expect(tour).toBeHidden();
+  await expect(intro).toBeHidden();
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Tour of the app' }).click();
-  await expect(tour.getByText('1 of 5')).toBeVisible();
+  await page.getByRole('button', { name: 'How the app works' }).click();
+  await intro.getByRole('button', { name: 'Next' }).click();
+  await expect(intro.getByText('2 of 5')).toBeVisible();
+  await page.goBack();
+  await expect(intro).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'About Az Kavanu' })).toBeVisible();
   await page.close();
 });
+
+for (const size of ['normal', 'larger'] as const) {
+  test(`the introduction never covers what it marks, at the ${size} text size on a small phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    if (size === 'larger') await page.getByRole('button', { name: 'Larger', exact: true }).click();
+    await page.getByRole('button', { name: 'How the app works' }).click();
+    const intro = page.getByRole('dialog', { name: 'How the app works' });
+    const box = async (selector: string) => {
+      const found = await page.locator(selector).boundingBox();
+      if (!found) throw new Error(`${selector} is not on the screen`);
+      return found;
+    };
+    for (const step of [1, 2, 3, 4, 5]) {
+      await expect(intro.getByText(`${step} of 5`)).toBeVisible();
+      // The frame reaches its place within a few frames of the screen's own drawing.
+      await expect(async () => {
+        const [bar, frame, tabs] = [await box('.intro'), await box('.intro-frame'), await box('.tabs')];
+        expect(bar.y + bar.height).toBeLessThanOrEqual(tabs.y + 1);
+        expect(frame.y + frame.height <= bar.y || frame.y >= bar.y + bar.height - 1).toBe(true);
+        expect(frame.y).toBeGreaterThanOrEqual(0);
+      }).toPass();
+      if (step < 5) await intro.getByRole('button', { name: 'Next' }).click();
+    }
+  });
+}
 
 test('Back closes what is open before it leaves the tab, and asks before dropping a filled form', async ({ page }) => {
   await addTrack(page, 'Psalms');

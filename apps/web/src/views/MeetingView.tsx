@@ -78,7 +78,7 @@ function deviceDateAndTime(draft: MeetingDraft): { date: string; time: string } 
   return { date: toISODate(start), time: hhmm(start) };
 }
 
-/** `initial` (from a LetsTalk link) only fills the fields in; nothing is created until Create is tapped. */
+/** `initial` (from a meeting link) only fills the fields in; nothing is created until Create is tapped. */
 export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; initial?: MeetingDraft | undefined }) {
   const repo = useRepo();
   const { sync } = useServices();
