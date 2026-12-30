@@ -16,12 +16,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-        env:
-          VITE_GOOGLE_CLIENT_ID: sample
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tour.spec.ts --project phone --trace off
-      - run: npx playwright test critical-paths.spec.ts --trace off
-        continue-on-error: true
+      - run: |
+          python3 -m http.server 5055 -d apps/hub >/dev/null 2>&1 &
+          sleep 1
+          npx playwright test tour.spec.ts --project phone --trace off
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

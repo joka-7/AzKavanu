@@ -121,9 +121,9 @@ export const TOURS = {
         fr: 'Progression : votre série de jours, ce que vous avez étudié et ce que vous pouvez rattraper.',
       },
       {
-        he: 'קבוצות: לומדים עם חברותא. קבוצה היא קובץ ב-Google Drive של מי שפתח אותה, משותף עם החברים. אפשר לשתף רק את התוכנית, או גם את ההתקדמות. כדי ליצור קבוצה או להצטרף מתחברים ל-Google Drive בהגדרות.',
-        en: 'Groups: learn with a study partner. A group is a file in the Google Drive of whoever created it, shared with its members. You can share only the plan, or the progress too. To create or join one, connect Google Drive in the settings.',
-        fr: 'Groupes : étudiez avec un partenaire. Un groupe est un fichier dans le Google Drive de celui qui l’a créé, partagé avec ses membres. Vous pouvez partager seulement le plan, ou aussi la progression. Pour en créer un ou en rejoindre un, connectez Google Drive dans les réglages.',
+        he: 'ביחד: לומדים עם אחרים. קבוצה היא קובץ ב-Google Drive של מי שפתח אותה, משותף עם החברים. אפשר לשתף רק את התוכנית, או גם את ההתקדמות. לידן יש פגישות: קובעים מועד עם אנשים, על כל נושא. כדי ליצור או להצטרף מתחברים ל-Google Drive בהגדרות.',
+        en: 'Together: learn with others. A group is a file in the Google Drive of whoever created it, shared with its members. You can share only the plan, or the progress too. A meeting, a time set with people about anything, is beside them. To create or join either, connect Google Drive in the settings.',
+        fr: 'Ensemble : étudiez avec d’autres. Un groupe est un fichier dans le Google Drive de la personne qui l’a créé, partagé avec ses membres. Vous pouvez partager seulement le programme, ou aussi la progression. À côté se trouvent les rencontres : un moment fixé à plusieurs, sur tout sujet. Pour créer ou rejoindre l’un ou l’autre, connectez Google Drive dans les réglages.',
         icon: 'M13 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM3 20a6 6 0 0 1 12 0M17 5.5a2.5 2.5 0 0 1 0 5M21 20a5 5 0 0 0-3-4.5',
       },
     ],
