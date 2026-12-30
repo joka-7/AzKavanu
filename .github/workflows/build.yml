@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_GOOGLE_CLIENT_ID: sample
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test tour.spec.ts --project phone --trace off
       - run: |
