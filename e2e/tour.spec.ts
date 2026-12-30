@@ -19,7 +19,7 @@ const TEXT = [
   'הלוח מראה מה ללמוד. סיימתם? לחצו על העיגול ליד הלימוד.',
   'כאן המסלולים שלכם, הרצף ומה אפשר להשלים.',
   'כאן לומדים עם חברותא וקובעים פגישות, דרך Google Drive.',
-  'כאן שפה, גודל טקסט וחיבור Google Drive. גם ההסבר הזה כאן.',
+  'כאן שפה, גודל טקסט ו-Google Drive. גם ההסבר הזה כאן.',
 ];
 const TAB = (n: number) => `.tabs .tab:nth-child(${n})`;
 
@@ -73,11 +73,14 @@ for (const [name, width, height, largest, tracks] of [['a-new', 390, 780, false,
         shell.style.paddingBottom = `${innerHeight - bar.top + 24}px`;
         const head = document.querySelector('.topbar')!.getBoundingClientRect().height;
         const main = document.querySelector('main')!;
-        window.scrollTo(0, document.documentElement.scrollHeight);
+        for (let k = 0; k < 4; k++) window.scrollTo(0, document.documentElement.scrollHeight);
         const lastBottom = Math.max(...[...main.querySelectorAll('.card, .empty, ul, button')].map((e) => e.getBoundingClientRect().bottom));
+        const worst = [...main.querySelectorAll('.card, .empty, ul, button')].find((e) => e.getBoundingClientRect().bottom === lastBottom);
         window.scrollTo(0, 0);
         const month = [...main.querySelectorAll('.card')].find((c) => c.querySelector('[role=grid], table, .month, .cal'));
-        const first = step.top === 'month' ? (month ?? [...main.querySelectorAll('.card')].at(-1)) : step.top ? main.querySelector(step.top) : null;
+        const card = main.querySelector('.card.month');
+        void month;
+        const first = step.top === 'month' ? (card && card.getBoundingClientRect().height > bar.top - head ? card.querySelector('.month-nav') : card) : step.top ? main.querySelector(step.top) : null;
         if (first) window.scrollTo(0, first.getBoundingClientRect().top + scrollY - head - 6);
         const el = document.querySelector(step.mark)!;
         let r = el.getBoundingClientRect();
@@ -91,7 +94,7 @@ for (const [name, width, height, largest, tracks] of [['a-new', 390, 780, false,
         mark.style.cssText = `position:absolute;left:${f.l}px;top:${f.t}px;width:${f.r - f.l}px;height:${f.b - f.t}px;box-sizing:border-box;border:4px solid ${P};border-radius:14px;outline:2px solid #fff;box-shadow:0 0 0 2000px rgba(12,12,20,.16)`;
         root.prepend(mark);
         const cal = first?.getBoundingClientRect();
-        return { free: Math.round(bar.top - head), bar: Math.round(bar.height), markCovered: f.b > bar.top && f.t < bar.bottom - 1 && !step.mark.startsWith('.tabs'), tabsGap: Math.round(f.t - bar.bottom), lastReachable: [Math.round(lastBottom), Math.round(bar.top)], rem: getComputedStyle(document.documentElement).fontSize, contentTo: cal ? [Math.round(cal.top), Math.round(cal.bottom), Math.round(bar.top)] : null };
+        return { free: Math.round(bar.top - head), bar: Math.round(bar.height), markCovered: f.b > bar.top && f.t < bar.bottom - 1 && !step.mark.startsWith('.tabs'), tabsGap: Math.round(f.t - bar.bottom), worst: worst ? worst.className + '|' + (worst.textContent ?? '').slice(0, 20) : '', lastReachable: [Math.round(lastBottom), Math.round(bar.top)], rem: getComputedStyle(document.documentElement).fontSize, contentTo: cal ? [Math.round(cal.top), Math.round(cal.bottom), Math.round(bar.top)] : null };
       }, { step, say: TEXT[i]!, n: i + 1, total: 5 });
       console.log('STEP', name, i + 1, JSON.stringify(info));
       await page.screenshot({ path: `shots/${name}/${i + 1}.png` });
