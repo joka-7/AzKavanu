@@ -1,6 +1,7 @@
-import { addDays, toISODate } from './dates';
+import { addDays, toISODate, toLocalDate } from './dates';
 import { meetingStartsOnDay } from './meeting';
 import type { Meeting } from './model';
+import { leadDays, momentBefore, type ReminderLead } from './reminderLead';
 import type { DesiredNotification } from './reminders';
 import { isRestTime } from './restDays';
 
@@ -9,7 +10,7 @@ export interface MeetingToRemind {
   readonly id: string;
   readonly name: string;
   readonly meeting: Meeting;
-  readonly minutesBefore: number;
+  readonly lead: ReminderLead;
 }
 
 export interface MeetingPlanOptions {
@@ -21,19 +22,18 @@ export interface MeetingPlanOptions {
   readonly israel?: boolean;
 }
 
-const MINUTE_MS = 60_000;
-
 /** The reminders of meetings in the coming window, each time a repeating one takes place. None while a time is still voted on. */
 export function planMeetingReminders(meetings: Iterable<MeetingToRemind>, now: Date, opts: MeetingPlanOptions): DesiredNotification[] {
   const today = toISODate(now);
+  const end = toLocalDate(addDays(today, opts.windowDays)).getTime();
   const out: DesiredNotification[] = [];
-  for (const { id, name, meeting, minutesBefore } of meetings) {
-    // A reminder in the window can belong to a meeting after it.
-    const lastDay = opts.windowDays + Math.ceil(minutesBefore / (24 * 60));
-    for (let i = 0; i < lastDay; i++) {
+  for (const { id, name, meeting, lead } of meetings) {
+    // Only the days whose reminders can fall in the window, which a long lead moves well past it.
+    const span = leadDays(lead);
+    for (let i = span.min; i < opts.windowDays + span.max; i++) {
       for (const start of meetingStartsOnDay(meeting, addDays(today, i))) {
-        const at = new Date(start - minutesBefore * MINUTE_MS);
-        if (at <= now) continue;
+        const at = momentBefore(start, lead);
+        if (at <= now || at.getTime() >= end) continue;
         const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
         if (opts.quietOnRestDays && isRestTime(toISODate(at), time, opts.israel ?? true)) continue;
         out.push({

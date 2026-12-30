@@ -371,6 +371,7 @@ AzKavanu/
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── Icon.tsx
 │       │   │   ├── KeyMissingNotice.tsx
+│       │   │   ├── LeadPicker.tsx
 │       │   │   ├── LearnedBefore.tsx
 │       │   │   ├── Linkified.tsx
 │       │   │   ├── MeetingReminder.tsx
@@ -449,6 +450,7 @@ AzKavanu/
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
+│       │   │   ├── LeadPicker.test.tsx
 │       │   │   ├── LearnedBefore.test.tsx
 │       │   │   ├── Linkified.test.tsx
 │       │   │   ├── PathImport.test.tsx
@@ -549,6 +551,7 @@ AzKavanu/
 │       │   ├── pathImport.ts
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts
+│       │   ├── reminderLead.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── replan.ts
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
@@ -575,6 +578,7 @@ AzKavanu/
 │       │   ├── meetings.test.ts
 │       │   ├── pathImport.test.ts
 │       │   ├── progress.test.ts
+│       │   ├── reminderLead.test.ts
 │       │   ├── replan.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── restDays.test.ts

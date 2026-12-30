@@ -97,12 +97,14 @@ describe('editing a track under way', () => {
 describe('the reminder before a study', () => {
   it('comes the chosen time before each start, and is shown as chosen when the track is opened again', async () => {
     const { repo, id } = await editing({ ...base, schedule: bavaMetzia, time: { start: '20:00' }, reminders: [{ id: 'at-start', time: '20:00', onlyIfNotDone: true }] }, 0);
-    fireEvent.change(screen.getByRole('combobox', { name: 'When to remind' }), { target: { value: '15' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'When to remind' }), { target: { value: 'before' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), { target: { value: '7' } });
     await submit();
-    expect(repo.track(id)!.reminders).toMatchObject([{ id: 'at-start', time: '19:45' }]);
+    expect(repo.track(id)!.reminders).toMatchObject([{ id: 'at-start', time: '19:53' }]);
+    expect(screen.queryByRole('spinbutton', { name: 'How many' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit: Study' }));
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'When to remind' }).value).toBe('15');
+    expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'How many' }).value).toBe('7');
   });
 });
 

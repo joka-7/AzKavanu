@@ -1,4 +1,6 @@
-/** How long before a session a reminder may come, in minutes. */
+import type { ReminderLead } from '@kavanu/core';
+
+/** The usual times before a session, in minutes, offered beside the clock. */
 export const REMINDER_LEADS: readonly number[] = [0, 10, 15, 30, 60];
 
 const toMinutes = (time: string): number => {
@@ -14,3 +16,14 @@ export function minutesBefore(start: string, lead: number): string {
 
 /** How many minutes `earlier` is before `start`; 0 when it is not before it. */
 export const minutesBetween = (earlier: string, start: string): number => Math.max(0, toMinutes(start) - toMinutes(earlier));
+
+/** A study's reminder belongs to its own day, so it is counted in these only. */
+export const SAME_DAY_UNITS = ['minutes', 'hours'] as const;
+
+const UNIT_MINUTES = { minutes: 1, hours: 60, days: 24 * 60, weeks: 7 * 24 * 60, months: 30 * 24 * 60 } as const;
+
+/** A lead as minutes; a month counts as 30 days. */
+export const leadMinutes = ({ amount, unit }: ReminderLead): number => amount * UNIT_MINUTES[unit];
+
+/** Minutes as a person would say them: whole hours as hours. */
+export const minutesToLead = (minutes: number): ReminderLead => (minutes > 0 && minutes % 60 === 0 ? { amount: minutes / 60, unit: 'hours' } : { amount: minutes, unit: 'minutes' });

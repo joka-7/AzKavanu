@@ -1,29 +1,25 @@
-import { planMeetingReminders, type DesiredNotification, type GroupView, type Repository } from '@kavanu/core';
+import { planMeetingReminders, reminderLeadSchema, type DesiredNotification, type GroupView, type ReminderLead, type Repository } from '@kavanu/core';
 import { deviceLocale } from './deviceLanguage';
 import { intlFor } from './i18n';
-import { REMINDER_LEADS } from './reminderLead';
-
-/** How long before a meeting this app can remind, in minutes; the last is a day. */
-export const MEETING_LEADS: readonly number[] = [...REMINDER_LEADS, 24 * 60];
 
 const key = (groupId: string) => `meetingReminder:${groupId}`;
 
-/** How many minutes before a meeting this person is reminded, or `null` for not at all. It is their own choice: other members never see it. */
-export function meetingLead(repo: Repository, groupId: string): number | null {
-  const saved = repo.setting<unknown>(key(groupId), null);
-  return typeof saved === 'number' && MEETING_LEADS.includes(saved) ? saved : null;
+/** How long before a meeting this person is reminded, or `null` for not at all. It is their own choice: other members never see it. */
+export function meetingLead(repo: Repository, groupId: string): ReminderLead | null {
+  // Another device wrote it, through Drive.
+  return reminderLeadSchema.nullable().catch(null).parse(repo.setting<unknown>(key(groupId), null));
 }
 
-export function setMeetingLead(repo: Repository, groupId: string, minutes: number | null): Promise<void> {
-  return repo.setSetting(key(groupId), minutes);
+export function setMeetingLead(repo: Repository, groupId: string, lead: ReminderLead | null): Promise<void> {
+  return repo.setSetting(key(groupId), lead);
 }
 
 /** The reminders due for this person's meetings; not for one they answered "no" to or were taken out of. */
 export function meetingNotifications(repo: Repository, groups: readonly GroupView[], now: Date, windowDays: number): DesiredNotification[] {
   const meetings = groups.flatMap((group) => {
-    const minutesBefore = meetingLead(repo, group.id);
-    if (!group.meeting || group.removed || minutesBefore === null || group.members.some((m) => m.isMe && m.rsvp === 'no')) return [];
-    return [{ id: group.id, name: group.name, meeting: group.meeting, minutesBefore }];
+    const lead = meetingLead(repo, group.id);
+    if (!group.meeting || group.removed || lead === null || group.members.some((m) => m.isMe && m.rsvp === 'no')) return [];
+    return [{ id: group.id, name: group.name, meeting: group.meeting, lead }];
   });
   const format = new Intl.DateTimeFormat(intlFor(deviceLocale(repo)), { weekday: 'long', hour: '2-digit', minute: '2-digit' });
   return planMeetingReminders(meetings, now, {

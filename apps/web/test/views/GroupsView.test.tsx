@@ -694,10 +694,14 @@ describe('GroupsView meetings', () => {
     await showMeetings(dana);
     expect(planned()).toEqual([]);
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Remind me of the meeting' }), { target: { value: '15' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Remind me of the meeting' }), { target: { value: 'before' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), { target: { value: '1' } });
     await settle();
-    expect(meetingLead(dana.repo, id)).toBe(15);
-    expect(planned()).toMatchObject([{ title: 'Study evening', fireAt: Date.parse('2099-11-17T19:15+02:00') }]);
+    expect(meetingLead(dana.repo, id)).toEqual({ amount: 1, unit: 'minutes' });
+    expect(planned()).toMatchObject([{ title: 'Study evening', fireAt: Date.parse('2099-11-17T19:29+02:00') }]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Unit of time' }), { target: { value: 'hours' } });
+    await settle();
+    expect(planned()).toMatchObject([{ fireAt: Date.parse('2099-11-17T18:30+02:00') }]);
     expect(screen.getByRole('alert').textContent).toContain('it will not arrive');
 
     fireEvent.click(screen.getByRole('button', { name: 'No' }));

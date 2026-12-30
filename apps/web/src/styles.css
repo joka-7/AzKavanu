@@ -751,3 +751,8 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .free-chats button[aria-pressed='true'] { background: var(--ok); color: var(--surface); }
 .key-explained dt { font-weight: 600; }
 .key-explained dd { margin: 0 0 8px; }
+
+.lead-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.lead-picker > select { flex: 1 1 7rem; min-width: 0; }
+.lead-picker > select:first-child { flex-basis: 100%; }
+.lead-picker > input { flex: 0 1 5rem; min-width: 4rem; }

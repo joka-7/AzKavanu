@@ -10,6 +10,7 @@ import {
   type ISODate,
   type Repository,
   type StudyTrack,
+  type ReminderLead,
 } from '@kavanu/core';
 import { useState } from 'react';
 import { addEventsToCalendar } from '../calendarFile';
@@ -22,6 +23,8 @@ import { MoreOptionsSummary } from './MoreOptionsSummary';
 import { Sheet } from './Sheet';
 import { WhenFields } from './WhenFields';
 import { DateInput } from './DateInput';
+import { LeadPicker } from './LeadPicker';
+import { leadMinutes } from '../reminderLead';
 import { dayStartsToStore, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
 
 /** The first day on or after `from` that falls on one of the weekdays, so a weekly event never starts on a day it skips. */
@@ -38,6 +41,9 @@ const EVENT_WHENS: readonly WhenKind[] = ['none', 'daily', 'weekly', 'monthly'];
 
 /** The largest "every N" offered. */
 const MAX_INTERVAL = 30;
+
+/** A calendar file counts back a fixed time, so a month, whose length varies, is not offered. */
+const ALARM_UNITS = ['minutes', 'hours', 'days', 'weeks'] as const;
 
 /** Add one study to the user's own calendar, with details, a repeat rule and an alert. */
 export function EventPanel({
@@ -85,7 +91,7 @@ export function EventPanel({
   const [details, setDetails] = useState(defaultDetails ?? track.notes ?? '');
   // null = automatic: a link to one day's page only makes sense on an event that does not repeat.
   const [linkChoice, setLinkChoice] = useState<boolean | null>(null);
-  const [alarm, setAlarm] = useState('15');
+  const [alarm, setAlarm] = useState<ReminderLead | null>({ amount: 15, unit: 'minutes' });
   const [message, setMessage] = useState<string | null>(null);
 
   const repeatEnd: EventEnd = endType === 'until' ? { type: 'until', date: until } : endType === 'count' ? { type: 'count', count: Math.max(1, Math.floor(Number(count)) || 1) } : { type: 'never' };
@@ -102,7 +108,7 @@ export function EventPanel({
           : { freq: 'none', end: { type: 'never' } };
   const repeats = repeat.freq !== 'none';
   const withLink = linkChoice ?? !repeats;
-  const alarmMinutes = alarm === 'none' ? null : Number(alarm);
+  const alarmMinutes = alarm && leadMinutes(alarm);
   const durationMin = Math.min(1440, Math.max(1, Math.floor(Number(lengthMin)) || 30));
   // Each distinct start time becomes one event, on the weekdays that use it.
   const ownStarts = dayStartsToStore({ ...when, daysOfWeek: weekdays }) ?? {};
@@ -205,18 +211,7 @@ export function EventPanel({
         <p className="muted small">{t.nativeAlarmNote} {t.alarmUseReminder}</p>
       ) : (
         <>
-          <label className="field narrow">
-            <span>{t.eventAlarm}</span>
-            <select value={alarm} onChange={(e) => setAlarm(e.target.value)}>
-              <option value="none">{t.alarmNone}</option>
-              <option value="0">{t.alarmAtStart}</option>
-              {[10, 15, 30, 60].map((n) => (
-                <option key={n} value={n}>
-                  {t.alarmMin(n)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LeadPicker label={t.eventAlarm} noneLabel={t.alarmNone} units={ALARM_UNITS} initial={alarm} onChange={setAlarm} />
           <p className="muted small">{t.googleAlertNote} {t.alarmUseReminder}</p>
         </>
       )}

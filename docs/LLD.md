@@ -467,8 +467,8 @@ With the `quietOnRestDays` setting on, a reminder on Shabbat or a holiday, or fr
 (`isRestTime` in `restDays.ts`), is left out. The app does not know where the person is, so it uses that fixed
 hour, and the evening a rest day ends in is quiet too.
 
-A track with a time can be reminded at its start or 10, 15, 30 or 60 minutes before (`reminderLead.ts`): the
-form and `ReminderPanel` work the clock time out and store that in the rule, so the shape is unchanged and
+A track with a time can be reminded at its start or any number of minutes or hours before (`LeadPicker`,
+`reminderLead.ts`): the form works the clock time out and store that in the rule, so the shape is unchanged and
 the lead is read back from the difference. A lead that would reach the day before stops at 00:00.
 
 A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
@@ -588,8 +588,9 @@ The alert (`EventSpec.alarmMinutes`, a `VALARM`) reaches a calendar only through
 link cannot carry one, so Google uses the person's default, and Android's insert screen takes none; the panels
 say so and point to the app's own reminders. A meeting's file alerts 30 minutes before.
 
-A meeting can also be reminded by the app: `MeetingReminder` saves the lead (0 to 60 minutes, or a day) as the synced
-setting `meetingReminder:<groupId>`, never in the group file, so other members do not see it. `meetingNotifications`
+A meeting can also be reminded by the app: `MeetingReminder` saves the lead (`reminderLeadSchema`: a
+number of minutes, hours, days, weeks or months, subtracted by the calendar in `momentBefore`) as the synced setting
+`meetingReminder:<groupId>`, never in the group file, so other members do not see it. `meetingNotifications`
 leaves out meetings answered "no", and `planMeetingReminders` (core) turns the rest into notifications beside the
 tracks' own, with the same quiet on rest days. It plans from the copies of the groups on this device, so a meeting
 moved by its owner is reminded at the new time only after this device has synced.

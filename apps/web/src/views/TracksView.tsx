@@ -33,8 +33,9 @@ import { ensurePermission } from '../platform/notifications';
 import { AiTrackPanel } from './AiTrackPanel';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { MoreOptionsSummary } from './MoreOptionsSummary';
-import { REMINDER_LEADS, minutesBefore, minutesBetween } from '../reminderLead';
+import { SAME_DAY_UNITS, leadMinutes, minutesBefore, minutesBetween, minutesToLead } from '../reminderLead';
 import { DateInput } from './DateInput';
+import { LeadPicker } from './LeadPicker';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
@@ -854,16 +855,10 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
         {draft.timed && !flexible && draft.remindAtStart && (
-          <label className="field narrow">
-            <span>{t.remindWhen}</span>
-            <select value={draft.remindLead} onChange={(e) => set({ remindLead: Number(e.target.value) })}>
-              {[...new Set([...REMINDER_LEADS, draft.remindLead])].sort((a, b) => a - b).map((n) => (
-                <option key={n} value={n}>
-                  {n === 0 ? t.alarmAtStart : t.alarmMin(n)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <LeadPicker label={t.remindWhen} units={SAME_DAY_UNITS} initial={minutesToLead(draft.remindLead)} onChange={(lead) => set({ remindLead: lead ? leadMinutes(lead) : 0 })} />
+            {draft.remindLead > 0 && <p className="muted small" role="status">{t.remindComesAt(minutesBefore(draft.timeStart, draft.remindLead))}</p>}
+          </>
         )}
 
         {sequential && !flexible && (

@@ -1,7 +1,9 @@
+import { LEAD_UNITS, type ReminderLead } from '@kavanu/core';
 import { useState } from 'react';
 import { useLocale, useRepo, useServices } from '../context';
-import { MEETING_LEADS, meetingLead, setMeetingLead } from '../meetingReminders';
+import { meetingLead, setMeetingLead } from '../meetingReminders';
 import { ensurePermission } from '../platform/notifications';
+import { LeadPicker } from './LeadPicker';
 
 /** This person's own reminder of a meeting, from the app. */
 export function MeetingReminder({ groupId }: { groupId: string }) {
@@ -11,10 +13,10 @@ export function MeetingReminder({ groupId }: { groupId: string }) {
   const [arrives, setArrives] = useState<boolean | null>(null);
   const lead = meetingLead(repo, groupId);
 
-  const choose = async (minutes: number | null) => {
+  const choose = async (next: ReminderLead | null) => {
     setArrives(null);
     // Asked first and together with the save: browsers show the question only straight from the person's own choice.
-    const [permission] = await Promise.all([minutes === null ? null : ensurePermission(notifier), setMeetingLead(repo, groupId, minutes)]);
+    const [permission] = await Promise.all([next === null ? null : ensurePermission(notifier), setMeetingLead(repo, groupId, next)]);
     // The save re-plans by itself, but may do so before the person has allowed notifications.
     replanReminders();
     if (permission !== null) setArrives(permission === 'granted');
@@ -22,17 +24,7 @@ export function MeetingReminder({ groupId }: { groupId: string }) {
 
   return (
     <div>
-      <label className="field narrow">
-        <span>{t.meetingReminder}</span>
-        <select value={lead ?? 'none'} onChange={(e) => void choose(e.target.value === 'none' ? null : Number(e.target.value))}>
-          <option value="none">{t.meetingReminderNone}</option>
-          {MEETING_LEADS.map((minutes) => (
-            <option key={minutes} value={minutes}>
-              {minutes === 0 ? t.alarmAtStart : minutes === 24 * 60 ? t.alarmDayBefore : t.alarmMin(minutes)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <LeadPicker label={t.meetingReminder} noneLabel={t.meetingReminderNone} units={LEAD_UNITS} initial={lead} onChange={(next) => void choose(next)} />
       {lead !== null && (
         <p className="muted small">
           {t.meetingReminderNote}
