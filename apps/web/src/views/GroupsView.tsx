@@ -511,7 +511,8 @@ function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; own
     setBusy(true);
     setError(null);
     try {
-      await sync.renewed();
+      // The person may have joined on another device: until that is here, this one would join as someone new.
+      await sync.caughtUp();
       // Without the owner's key in the link, whatever key the file holds is trusted from now on.
       if (info?.signed && !ownerKey && !(await confirm(t.confirmJoinWithoutKey, { confirmLabel: t.join }))) {
         setBusy(false);

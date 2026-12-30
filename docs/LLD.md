@@ -540,7 +540,9 @@ Google as `login_hint`, so its window closes by itself without the account choos
 scopes (never the token) are kept in `localStorage` so a restart knows groups are allowed. A tap
 and the Reconnect button share one renewal, and after the person closes Google's window, taps
 stop renewing until they press Reconnect. A Groups action tapped at that moment awaits
-`SyncController.renewed()` first, so it runs with the new token instead of failing once. A renewal that was waiting on Google when Disconnect
+`SyncController.renewed()` first, so it runs with the new token instead of failing once. Joining from a link awaits
+`SyncController.caughtUp()`, a sync that began after the tap, so a membership saved on the person's other device is found
+and kept instead of joining a second time. A renewal that was waiting on Google when Disconnect
 was pressed signs out again instead of reconnecting. Google's sign-in script is loaded at startup when Drive
 is connected, so the gesture is not lost waiting for it. The Google adapters are built in
 `googleRemote()` and passed to `SyncController` as a `Remote`; tests pass in-memory ones.

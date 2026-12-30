@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
+import { GroupManager, MemoryDrive, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AccessTokenSource } from '../../src/platform/googleAuth';
+import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
@@ -557,6 +558,55 @@ describe('GroupsView joining from a link without the owner key', () => {
     await settle();
 
     expect(Object.keys(eli.repo.memberships())).toHaveLength(1);
+  });
+});
+
+describe('GroupsView joining on a second device of the same person', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  const signedIn: AccessTokenSource = {
+    getAccessToken: async () => 'token',
+    renew: async () => 'token',
+    needsRenewal: () => false,
+    setAccountHint: () => {},
+    preload: () => {},
+    invalidate: () => {},
+    signOut: async () => {},
+    hasGroupAccess: () => true,
+    requestGroupAccess: async () => true,
+  };
+
+  async function device(name: string, files: MemoryGroupFiles, drive: MemoryDrive) {
+    const p = await person(name, files);
+    const account = Object.assign(drive, { account: async () => ({ id: 'eli', email: 'eli@example.org' }) });
+    const sync = new SyncController(p.repo, p.store, { auth: signedIn, drive: account, groups: p.groups, groupFiles: new GoogleGroupFiles(async () => 'unused') });
+    return { ...p, sync };
+  }
+
+  it('stays the same member when the phone joined and this device has not synced since', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const { driveFileId: fileId, ownerKey } = dana.repo.memberships()[id]!;
+    const elisDrive = new MemoryDrive();
+    const phone = await device('Eli', files, elisDrive);
+    await phone.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, ownerKey: ownerKey! });
+    await phone.sync.syncNow();
+    const laptop = await device('Eli-laptop', files, elisDrive);
+    renderWith(await testServices({ repo: laptop.repo, sync: laptop.sync }), <GroupsView kind="study" join={{ fileId, ownerKey: ownerKey! }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await settle();
+    await dana.groups.sync();
+
+    expect(laptop.repo.memberships()[id]!.memberId).toBe(phone.repo.memberships()[id]!.memberId);
+    expect(dana.groups.groups()[0]!.members).toHaveLength(2);
   });
 });
 

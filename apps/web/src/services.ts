@@ -81,7 +81,8 @@ export class SyncController {
   /** Drive permission id of the connected account, once known. */
   accountId: string | null = null;
   private debounce: number | undefined;
-  private running = false;
+  /** The sync under way, so an action that needs its result can wait for it. */
+  private running: Promise<void> | null = null;
   private renewing = false;
   /** A renewal in progress, shared so a tap and the Reconnect button never open two Google windows. */
   private renewal: Promise<void> | null = null;
@@ -252,13 +253,22 @@ export class SyncController {
     if (!this.engine || !this.drive || !this.connected || this.running) return;
     if (this.status.state === 'accountMismatch') return;
     if (!navigator.onLine) return this.set({ state: 'offline' });
-    this.running = true;
     this.set({ state: 'syncing' });
-    try {
-      await this.attempt(isNative);
-    } finally {
-      this.running = false;
-    }
+    this.running = this.attempt(isNative).finally(() => {
+      this.running = null;
+    });
+    await this.running;
+  }
+
+  /**
+   * Settles once a sync that began after this call has ended, so what the person's other devices saved
+   * is here. A sync already under way may have read Drive too early, so it is waited for and followed by
+   * another. Like `syncNow` it never rejects: a failed sync shows in the status and the caller goes on.
+   */
+  async caughtUp(): Promise<void> {
+    await this.renewed();
+    await this.running;
+    await this.syncNow();
   }
 
   private async attempt(retryOnAuth: boolean): Promise<void> {
