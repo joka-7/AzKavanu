@@ -38,7 +38,7 @@ describe('SettingsView', () => {
     ['Français', 'fr'],
   ])('switches the interface to %s', async (label, locale) => {
     const services = await testServices();
-    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
 
@@ -47,7 +47,7 @@ describe('SettingsView', () => {
 
   it('forgets the AI keys with the rest of the local data, and never puts them in an export', async () => {
     const services = await testServices();
-    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
     vi.spyOn(location, 'reload').mockImplementation(() => undefined);
     saveAiConfig({ providers: [{ provider: 'openai', model: 'gpt', apiKeys: ['test-key'] }], ollamaUrl: '' });
     expect(JSON.stringify(services.repo.exportAll())).not.toContain('test-key');
@@ -60,7 +60,7 @@ describe('SettingsView', () => {
 
   it('lets the person make all text smaller, and remembers the choice', async () => {
     const services = await testServices();
-    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Small' })));
 
@@ -69,7 +69,7 @@ describe('SettingsView', () => {
 
   it('lets the person make all text larger, and remembers the choice', async () => {
     const services = await testServices();
-    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Normal' }).getAttribute('aria-pressed')).toBe('true');
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Larger' })));
@@ -79,7 +79,7 @@ describe('SettingsView', () => {
   });
 
   it('introduces the app and says where the data lives', async () => {
-    renderWith(await testServices(), <SettingsView onOpenTour={() => undefined} />);
+    renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
 
     expect(screen.getByRole('heading', { name: 'About Az Kavanu' })).toBeTruthy();
     expect(screen.getByText(/there is no server of ours that can read it/)).toBeTruthy();
@@ -88,7 +88,7 @@ describe('SettingsView', () => {
   it('tells the person when data on this device could not be read, and says nothing otherwise', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const clean = await testServices();
-    const { unmount } = renderWith(clean, <SettingsView onOpenTour={() => undefined} />);
+    const { unmount } = renderWith(clean, <SettingsView onOpenIntro={() => undefined} />);
     expect(screen.queryByText(/could not be read, so it was left untouched/)).toBeNull();
     unmount();
 
@@ -96,7 +96,7 @@ describe('SettingsView', () => {
     await store.set('doc:settings', { schemaVersion: 99, records: {} });
     const repo = new Repository(store, 'test_device');
     await repo.load();
-    renderWith(await testServices({ repo }), <SettingsView onOpenTour={() => undefined} />);
+    renderWith(await testServices({ repo }), <SettingsView onOpenIntro={() => undefined} />);
 
     expect(screen.getByRole('alert').textContent).toContain('could not be read, so it was left untouched');
   });
@@ -107,7 +107,7 @@ describe('SettingsView', () => {
     const status = { state: 'synced' as const, at: 0, report: { pulled: [], pushed: [], errors } };
     services.sync.getStatus = () => status;
     const fixDates = vi.spyOn(services.sync, 'fixDates').mockResolvedValue(undefined);
-    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
     expect(screen.getByRole('alert').textContent).toContain('while its clock was ahead');
 
     fireEvent.click(screen.getByRole('button', { name: 'Fix the dates' }));
@@ -118,11 +118,11 @@ describe('SettingsView', () => {
     expect(fixDates).toHaveBeenCalledOnce();
   });
 
-  it('offers the tour of the app', async () => {
-    const onOpenTour = vi.fn();
-    renderWith(await testServices(), <SettingsView onOpenTour={onOpenTour} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tour of the app' }));
-    expect(onOpenTour).toHaveBeenCalledOnce();
+  it('offers the introduction', async () => {
+    const onOpenIntro = vi.fn();
+    renderWith(await testServices(), <SettingsView onOpenIntro={onOpenIntro} />);
+    fireEvent.click(screen.getByRole('button', { name: 'How the app works' }));
+    expect(onOpenIntro).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -131,7 +131,7 @@ describe('SettingsView', () => {
     ['JSON that is not an export', JSON.stringify({ passwords: {} }), 'That file could not be imported, and nothing was changed. Choose a file made by Export as JSON.', 0],
   ])('importing %s says what happened', async (_name, text, message, tracks) => {
     const services = await testServices();
-    renderWith(services, <SettingsView onOpenTour={() => undefined} />);
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
     await chooseFile(text);
     expect(screen.getByText(message)).toBeTruthy();
     expect(services.repo.tracks()).toHaveLength(tracks);
