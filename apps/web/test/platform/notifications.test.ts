@@ -21,7 +21,7 @@ vi.mock('@capacitor/local-notifications', () => ({
 }));
 const { NativeNotifier } = await import('../../src/platform/notifications');
 
-const reminder = (n: number, body = 'Temurah 4'): DesiredNotification => ({ id: `t|${n}|r`, fireAt: Date.now() + n * 1000, title: `Daf ${n}`, body, url: null, trackId: 't', date: '2026-12-24' });
+const reminder = (n: number, body = 'Temurah 4'): DesiredNotification => ({ id: `t|${n}|r`, fireAt: Date.now() + n * 1000, title: `Daf ${n}`, body, url: null });
 
 describe('NativeNotifier.reconcile', () => {
   beforeEach(() => {

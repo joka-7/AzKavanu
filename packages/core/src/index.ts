@@ -27,6 +27,7 @@ export * from './sealing';
 export * from './groups';
 export * from './siyum';
 export * from './meeting';
+export * from './meetingReminders';
 export * from './meetingLink';
 export { PATH_EXPORT_FORMAT, pathExportSchema, parsePathExport, pathTrackId, updatablePathTrack, pathChanges, importPath, type PathChanges, type PathExport, type PathImportOptions } from './pathImport';
 export * from './trackProposal';

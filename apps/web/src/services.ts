@@ -12,6 +12,7 @@ import {
   type LocalStorePort,
   type SyncReport,
 } from '@kavanu/core';
+import { meetingNotifications } from './meetingReminders';
 import { pinDeviceLocale, deviceLocale } from './deviceLanguage';
 import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platform/googleAuth';
 import { GoogleDrive } from './platform/googleDrive';
@@ -454,31 +455,37 @@ export async function createServices(): Promise<Services> {
     // Stored from the first run on, so a later change to the defaults never changes a person's language.
     await repo.seedSetting('locale', defaults.locale);
   }
+  const auth = createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined);
+  const sync = new SyncController(repo, store, auth ? googleRemote(repo, store, auth) : null);
+  await sync.groups?.load();
+  // After the groups are loaded: a plan without them would cancel the meeting reminders already set on Android.
   const notifier = createNotifier();
   let replanTimer: number | undefined;
   const replanReminders = () => {
     // Coalesce bursts of changes into one pass over the OS scheduler.
     clearTimeout(replanTimer);
     replanTimer = window.setTimeout(() => {
+      const now = new Date();
       void notifier.reconcile(
-        planReminders(repo.tracks(), repo.context, new Date(), {
-          windowDays: notifier.windowDays,
-          locale: deviceLocale(repo),
-          quietOnRestDays: repo.setting('quietOnRestDays', false),
-        }),
+        [
+          ...planReminders(repo.tracks(), repo.context, now, {
+            windowDays: notifier.windowDays,
+            locale: deviceLocale(repo),
+            quietOnRestDays: repo.setting('quietOnRestDays', false),
+          }),
+          ...meetingNotifications(repo, sync.groups?.groups() ?? [], now, notifier.windowDays),
+        ].sort((x, y) => x.fireAt - y.fireAt),
       );
     }, 250);
   };
   repo.subscribe(replanReminders);
+  sync.groups?.subscribe(replanReminders);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') replanReminders();
   });
   window.setInterval(replanReminders, 60 * 60_000);
   replanReminders();
 
-  const auth = createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined);
-  const sync = new SyncController(repo, store, auth ? googleRemote(repo, store, auth) : null);
-  await sync.groups?.load();
   void sync.resume();
 
   return { repo, sync, notifier, persistent, replanReminders };

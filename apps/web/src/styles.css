@@ -651,11 +651,8 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
   max-width: none;
 }
 .stack .md-picker :is(.md-select, .md-input, .md-add-btn) { min-height: 44px; }
-.stack .md-picker .md-remove-btn { width: 44px; height: 44px; }
-.stack .md-picker .md-add-provider { flex-wrap: wrap; }
 .stack .md-picker .md-link-btn { min-height: 32px; }
 .ai-entry { width: 100%; margin-bottom: 14px; }
-.stack .md-picker .md-add-provider .md-select { flex-basis: 10rem; }
 
 /* The two screens of one section, side by side; each says what it is for. */
 .screen-switch { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 40rem; margin: 0 auto 19px; }
@@ -738,3 +735,19 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 
 .form-more > summary small, .more > summary small { display: block; font-weight: 400; color: var(--muted); }
 .hebrew-date { display: block; }
+.settings-fold > summary { list-style: none; cursor: pointer; }
+.settings-fold > summary::-webkit-details-marker { display: none; }
+.settings-fold > summary::after, [dir='rtl'] .settings-fold > summary::after { transform: translateY(-3px) rotate(45deg); }
+.settings-fold[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+
+/* AI keys. The shared picker has its own row for the free chat and its own link to the glossary; this app shows both elsewhere. */
+.ai-keys h3 { margin: 0; font-size: 1.05rem; color: var(--text); }
+.ai-keys .md-picker > .md-disclosure:has(+ .md-glossary-link), .ai-keys .md-glossary-link { display: none; }
+.ai-keys.key-form-hidden :is(.md-key-form, .md-picker > .md-heading:first-child) { display: none; }
+.free-chat { display: grid; gap: 8px; padding: 12px; background: color-mix(in srgb, var(--ok) 10%, var(--surface)); border: 1px solid var(--ok); border-radius: var(--radius); }
+.free-chat p { margin: 0; }
+.free-chats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 8px; }
+.free-chats button { min-height: 44px; padding: 4px 8px; font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--ok); border-radius: var(--radius-sm); cursor: pointer; }
+.free-chats button[aria-pressed='true'] { background: var(--ok); color: var(--surface); }
+.key-explained dt { font-weight: 600; }
+.key-explained dd { margin: 0 0 8px; }

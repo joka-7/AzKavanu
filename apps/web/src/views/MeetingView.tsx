@@ -15,6 +15,7 @@ import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
 import { DateInput } from './DateInput';
 import { Icon } from './Icon';
+import { MeetingReminder } from './MeetingReminder';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { DurationField } from './DurationField';
 import { TimeField } from './TimeField';
@@ -530,6 +531,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         )}
       </div>
 
+      {!polling && nextAt !== null && <MeetingReminder groupId={group.id} />}
       {!polling && <p className="muted small">{isNative ? t.nativeAlarmNote : t.meetingAlarmNote(MEETING_ALARM_MINUTES)}</p>}
       {notice && <p className="done-note" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}

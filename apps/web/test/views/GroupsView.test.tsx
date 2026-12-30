@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AccessTokenSource } from '../../src/platform/googleAuth';
 import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
+import { meetingLead, meetingNotifications } from '../../src/meetingReminders';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
 import { answerConfirm, renderWith, setTime, testServices, timeOf } from '../services';
@@ -684,6 +685,24 @@ describe('GroupsView meetings', () => {
     expect(decodeURIComponent(share)).toContain('Zoom opens at 19:25');
     expect(decodeURIComponent(share)).toContain('Join my meeting "Study evening"');
     expect(decodeURIComponent(share)).not.toContain('study group');
+  });
+
+  it('reminds of a meeting as chosen, unless the person answered no', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const id = await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30' });
+    const planned = () => meetingNotifications(dana.repo, dana.groups.groups(), new Date('2099-11-16T00:00:00Z'), 14);
+    await showMeetings(dana);
+    expect(planned()).toEqual([]);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Remind me of the meeting' }), { target: { value: '15' } });
+    await settle();
+    expect(meetingLead(dana.repo, id)).toBe(15);
+    expect(planned()).toMatchObject([{ title: 'Study evening', fireAt: Date.parse('2099-11-17T19:15+02:00') }]);
+    expect(screen.getByRole('alert').textContent).toContain('it will not arrive');
+
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    await settle();
+    expect(planned()).toEqual([]);
   });
 
   it('shows no join button when the note holds no WhatsApp group link', async () => {

@@ -9,6 +9,7 @@ import { readJsonFile } from '../readJsonFile';
 import { useShowHebrewDates } from '../hebrewDate';
 import { intlFor, type Locale } from '../i18n';
 import { ANDROID_APP_URL, isAndroidBrowser } from '../platform/androidApp';
+import { aiKeyCount, loadAiConfig } from '../platform/ai';
 import { useInstallState } from '../platform/install';
 import { isNative, type NotifPermission } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
@@ -53,6 +54,7 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
   const { locale, t } = useLocale();
   const installState = useInstallState();
   const showHebrewDates = useShowHebrewDates();
+  const [aiKeys, setAiKeys] = useState(() => aiKeyCount(loadAiConfig()));
   const [explained, setExplained] = useState(false);
   const [theme, setThemeShown] = useState(chosenTheme);
   const [permission, setPermission] = useState<NotifPermission>('default');
@@ -300,9 +302,19 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
 
       <section>
         <h2 className="settings-group">{t.aiKeys}</h2>
-        <div className="settings-card settings-block">
-          <p>{t.aiSettingsText}</p>
-          <AiSettings />
+        <div className="settings-card">
+          <details className="settings-fold">
+            <summary className="settings-row settings-go">
+              <span className="settings-words">
+                {t.aiKeysRow}
+                <small>{t.aiKeysSaved(aiKeys)}</small>
+              </span>
+            </summary>
+            <div className="settings-block">
+              <p>{t.aiSettingsText}</p>
+              <AiSettings freeChat onChange={(config) => setAiKeys(aiKeyCount(config))} />
+            </div>
+          </details>
         </div>
       </section>
 

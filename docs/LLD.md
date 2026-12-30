@@ -94,6 +94,10 @@ links instead of invented ones. It carries nothing from the repository. `askAi` 
 the same request and opens a chat app at its plain address (a request in the address would stay in the browser's
 history), and the user pastes the reply back.
 
+`AiSettings` is the key screen, `ModelPicker` from `modeldispatcher-react-ui` with this app's words around it. In
+Settings it is folded under a row that counts the saved keys (`aiKeyCount`), and it also asks which free chat to offer
+first; that box comes first while there is no key. With a key saved, the steps to add another are folded.
+
 `parseTrackProposal` finds the first JSON object in the reply that parses. What the track is and when it is studied must be valid,
 or it throws `TrackProposalError`; an optional value that makes no sense is dropped, as is a link that is not `http(s)`.
 `trackFromProposal` turns the result into a track that `TracksView` opens in its form, where steps can be renamed, relinked or
@@ -583,6 +587,12 @@ chosen weekdays.
 The alert (`EventSpec.alarmMinutes`, a `VALARM`) reaches a calendar only through the file. A Google Calendar
 link cannot carry one, so Google uses the person's default, and Android's insert screen takes none; the panels
 say so and point to the app's own reminders. A meeting's file alerts 30 minutes before.
+
+A meeting can also be reminded by the app: `MeetingReminder` saves the lead (0 to 60 minutes, or a day) as the synced
+setting `meetingReminder:<groupId>`, never in the group file, so other members do not see it. `meetingNotifications`
+leaves out meetings answered "no", and `planMeetingReminders` (core) turns the rest into notifications beside the
+tracks' own, with the same quiet on rest days. It plans from the copies of the groups on this device, so a meeting
+moved by its owner is reminded at the new time only after this device has synced.
 
 ## Dates and appearance
 

@@ -373,6 +373,7 @@ AzKavanu/
 │       │   │   ├── KeyMissingNotice.tsx
 │       │   │   ├── LearnedBefore.tsx
 │       │   │   ├── Linkified.tsx
+│       │   │   ├── MeetingReminder.tsx
 │       │   │   ├── MeetingView.tsx
 │       │   │   ├── MoreOptionsSummary.tsx
 │       │   │   ├── NoteWithChat.tsx
@@ -417,6 +418,7 @@ AzKavanu/
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── materialSearch.ts
+│       │   ├── meetingReminders.ts
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── readJsonFile.ts
 │       │   ├── reminderLead.ts
@@ -540,6 +542,7 @@ AzKavanu/
 │       │   ├── materialsData.ts
 │       │   ├── meeting.ts
 │       │   ├── meetingLink.ts
+│       │   ├── meetingReminders.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── passphrase.ts
@@ -568,6 +571,7 @@ AzKavanu/
 │       │   ├── materials.test.ts
 │       │   ├── meeting.test.ts
 │       │   ├── meetingLink.test.ts
+│       │   ├── meetingReminders.test.ts
 │       │   ├── meetings.test.ts
 │       │   ├── pathImport.test.ts
 │       │   ├── progress.test.ts
