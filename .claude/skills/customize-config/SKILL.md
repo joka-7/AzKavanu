@@ -66,5 +66,5 @@ parent project's root instead.
 - Keep `[rules.custom]` entries short and mechanically checkable-by-a-reader — a vague rule
   ("write good code") gives the auditing agent nothing to judge against.
 - A domain weighted to `0.0` is excluded from the overall score but still gets its own score
-  and findings reported — never omit a domain's section from `AUDIT_REPORT.md` just because
+  and findings reported — never omit a domain's section from the audit report just because
   its weight is `0`.

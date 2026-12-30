@@ -36,7 +36,7 @@ decoupled — are left to the agent that consumes this output, per
 
 Usage
 -----
-    python run_audit.py --project /path/to/repo --output audit_data.json
+    python run_audit.py --project /path/to/repo --output /tmp/audit_data.json
 """
 
 from __future__ import annotations
@@ -1118,14 +1118,24 @@ def _print_summary(report: AuditReport) -> None:
             print(f"  - {rule}")
 
 
+def _would_land_in_repo(output: Path, root: Path) -> bool:
+    """Whether ``output`` is inside the audited project, where it could be committed.
+
+    ``.ai-reviews/`` is the exception: the role commands keep their working files
+    there and add it to ``.git/info/exclude`` before calling this script.
+    """
+    resolved = output.resolve()
+    return resolved.is_relative_to(root) and not resolved.is_relative_to(root / ".ai-reviews")
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint: scan, audit, write JSON, print a summary."""
     parser = argparse.ArgumentParser(
         description="Collect repository-health signals for audit-repo."
     )
     parser.add_argument("--project", type=Path, default=Path("."), help="Project root to scan.")
-    parser.add_argument("--output", type=Path, default=Path("audit_data.json"),
-                         help="Where to write the JSON report.")
+    parser.add_argument("--output", type=Path, required=True,
+                         help="Where to write the JSON report. Must be outside the project.")
     parser.add_argument("--max-line-length", type=int, default=DEFAULT_LINE_LENGTH,
                          help="PEP 8 line-length threshold for the Clean Code domain.")
     parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES_DEFAULT,
@@ -1135,6 +1145,9 @@ def main(argv: list[str] | None = None) -> int:
     root = args.project.resolve()
     if not root.is_dir():
         parser.error(f"--project {root} is not a directory")
+    if _would_land_in_repo(args.output, root):
+        parser.error(f"--output {args.output} is inside the audited project, where the findings "
+                     "could be committed; use a path outside it")
 
     scan = RepoScanner(max_file_bytes=args.max_file_bytes).scan(root)
     overrides = ProjectOverrides.load(root)
