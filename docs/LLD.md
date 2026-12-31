@@ -61,7 +61,28 @@ Shulchan Arukh, the `LISTED_TEXTS`). The version only rises, so an older app ref
 and keeps syncing instead of dropping the track.
 A shared group file whose plan follows such a text is written at group version 8 (`TEXT_GROUP_SCHEMA_VERSION`) for the same reason, and an owner-only group at version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`). Once raised, a version is never lowered, even if the track is later deleted.
 
-Version 5 (`TRACK_EARLIER_SCHEMA_VERSION`) is a track whose plan was changed on the way, see below.
+Version 5 (`TRACK_EARLIER_SCHEMA_VERSION`) is a track whose plan was changed on the way, and version 6
+(`TRACK_REVIEWS_SCHEMA_VERSION`) a track of the Talmud with built-in reviews; both are described below. A group with such
+a plan is written at group version 14 (`REVIEWS_GROUP_SCHEMA_VERSION`).
+
+### The Talmud with built-in reviews (`talmudReviews.ts`)
+
+A `talmudReviews` schedule holds the person's first day (`startDate`) and the `order` they follow: the Sunday it began and
+the tractate it began with. Someone who joins the order under way (`SHARED_REVIEW_ORDER`) has a later `startDate`, so the
+days before it are neither offered nor missed. Everything else is worked out from the date.
+
+- **A block** is 20 dapim: four weeks of a new daf Sunday to Thursday, then a week that reviews four a day. Every weekday
+  first goes over the dapim of the weekday before, across blocks and tractates.
+- **Friday and Shabbat** each go over all the week's dapim, or in a week with review days share them, Friday the larger half
+  (`ReviewDay.weekend`).
+- **The end of a tractate:** the 1 to 19 dapim left after the full blocks join the 20 before them, which then get no review
+  week of their own. Their review starts the weekday after the last daf and takes the rest of that week and one more week, or
+  two from 9 dapim on and for 5 (`closingReviewDays`), which keeps it at two to four dapim a day.
+- **A tractate shorter than 20 dapim** joins the one before it (`reviewVolumes`): Horayot with Avodah Zarah, and Kinnim,
+  Tamid and Middot with Meilah. After Niddah the order goes back to Berachot.
+
+`reviewDays(count)` is the plan of a volume as a list of days, kept once computed, and `reviewDayOn` finds the day of a date.
+`sessionOn` turns it into a session whose `parts` say what to go over and in which order. A day is marked done as a whole.
 
 ### Changing a track under way (`replan.ts`, `schedule.ts`)
 
@@ -519,6 +540,7 @@ is on the screen where it opened.
 
 `sectionFinish(track, date, ctx)` gives the tractate or book studied on a day and the day it ends if every session is
 kept: the last day with the same name in a cycle that has tractates, or the sessions left in the curriculum's section.
+With built-in reviews it is the day of the tractate's last new daf, and null in the reviews after it.
 It is null for a track with no fixed days or no sections. The day page and the Progress screen show it.
 
 ## Web composition (`apps/web/src/services.ts`)

@@ -9,6 +9,7 @@ import {
   SCHEMA_VERSION,
   TRACK_EARLIER_SCHEMA_VERSION,
   TRACK_GOAL_SCHEMA_VERSION,
+  TRACK_REVIEWS_SCHEMA_VERSION,
   TRACK_STEPS_SCHEMA_VERSION,
   TRACK_TEXT_SCHEMA_VERSION,
   docKind,
@@ -227,7 +228,7 @@ export class Repository {
     const needsGoalVersion = track.sessionMinutes !== undefined || track.goal !== undefined;
     const needsTextVersion = followsListedText(track.schedule);
     const replanned = track.schedule.kind === 'sequential' && (track.schedule.earlier !== undefined || track.schedule.continues !== undefined);
-    const version = replanned ? TRACK_EARLIER_SCHEMA_VERSION : track.steps !== undefined ? TRACK_STEPS_SCHEMA_VERSION : needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
+    const version = track.schedule.kind === 'talmudReviews' ? TRACK_REVIEWS_SCHEMA_VERSION : replanned ? TRACK_EARLIER_SCHEMA_VERSION : track.steps !== undefined ? TRACK_STEPS_SCHEMA_VERSION : needsTextVersion ? TRACK_TEXT_SCHEMA_VERSION : needsGoalVersion ? TRACK_GOAL_SCHEMA_VERSION : SCHEMA_VERSION;
     await this.put('tracks', id, track, version);
     return track;
   }

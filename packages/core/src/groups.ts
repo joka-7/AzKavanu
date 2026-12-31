@@ -13,6 +13,7 @@ import {
   PRIVATE_GROUP_SCHEMA_VERSION,
   RSVP_ANSWERS,
   REMOVAL_GROUP_SCHEMA_VERSION,
+  REVIEWS_GROUP_SCHEMA_VERSION,
   SCHEDULE_GROUP_SCHEMA_VERSION,
   SCHEMA_VERSION,
   SIGNED_GROUP_SCHEMA_VERSION,
@@ -373,6 +374,11 @@ function paceKey(schedule: Schedule, link: LinkConfig): string {
 /** A track's schedule as a group shares it: what is studied from now on, without the plans it had before. */
 function sharedSchedule(schedule: Schedule): Schedule {
   return schedule.kind === 'sequential' ? planInForce(schedule) : schedule;
+}
+
+/** The group version a plan of the Talmud with reviews asks for; 0 for any other plan, and for a group without one. */
+function reviewsVersion(track: { schedule: Schedule } | undefined): number {
+  return track?.schedule.kind === 'talmudReviews' ? REVIEWS_GROUP_SCHEMA_VERSION : 0;
 }
 
 /** What an owner signs to make the holder of `pub` the group's owner number `index` (the first owner is 0). */
@@ -1113,7 +1119,7 @@ export class GroupManager {
     const base = mode === 'schedule' ? SCHEDULE_GROUP_SCHEMA_VERSION : GROUP_SCHEMA_VERSION;
     const written = sealKey ? PRIVATE_GROUP_SCHEMA_VERSION : track && followsListedText(track.schedule) ? TEXT_GROUP_SCHEMA_VERSION : base;
     const calling = callLink ? CALL_LINK_GROUP_SCHEMA_VERSION : 0;
-    const doc = parseGroupDoc({ schemaVersion: Math.max(written, calling, input.approval ? APPROVAL_GROUP_SCHEMA_VERSION : 0, input.siyum ? SIYUM_GROUP_SCHEMA_VERSION : 0), records });
+    const doc = parseGroupDoc({ schemaVersion: Math.max(written, calling, reviewsVersion(track), input.approval ? APPROVAL_GROUP_SCHEMA_VERSION : 0, input.siyum ? SIYUM_GROUP_SCHEMA_VERSION : 0), records });
     const file = await this.files.create(`Kavanu group - ${meta.name}`, doc);
     await this.repo.saveMembership(id, { driveFileId: file.id, memberId, role: 'owner', ...(track && !input.siyum ? { trackId: track.id } : {}), left: false, ...(ownerKey ? { ownerKey } : {}) });
     await this.setCache(id, { doc, version: file.version });
@@ -1695,7 +1701,7 @@ export class GroupManager {
     const approving = next.admitted !== undefined && next.maxMembers === undefined ? APPROVAL_GROUP_SCHEMA_VERSION : 0;
     const repeating = next.meeting?.recurrence || next.meeting?.dayStarts ? RECURRING_MEETING_SCHEMA_VERSION : 0;
     const calling = next.callLink ? CALL_LINK_GROUP_SCHEMA_VERSION : 0;
-    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving, repeating, calling), records: { ...doc.records, meta: next } });
+    const updated = parseGroupDoc({ schemaVersion: Math.max(doc.schemaVersion, written, approving, repeating, calling, reviewsVersion(next.track)), records: { ...doc.records, meta: next } });
     const { version } = await this.files.update(m.driveFileId, updated);
     await this.setCache(groupId, { doc: updated, version });
   }

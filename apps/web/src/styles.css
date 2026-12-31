@@ -334,6 +334,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 .session-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .session-main .chips { margin-bottom: 2px; }
 .session-main .session-title { font-size: 1.4rem; line-height: 1.25; }
+.chip-review { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok); font-weight: 600; }
 .chip-streak { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); font-weight: 600; }
 .session-meta { font-size: 0.8rem; color: var(--muted); }
 .weekday-he { display: block; font-size: 0.7rem; }
@@ -756,3 +757,14 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .lead-picker > select { flex: 1 1 7rem; min-width: 0; }
 .lead-picker > select:first-child { flex-basis: 100%; }
 .lead-picker > input { flex: 0 1 5rem; min-width: 4rem; }
+
+/* A day with built-in reviews: what to go over, in order, the day's own dapim marked. */
+.session-parts { flex-basis: 100%; min-width: 0; }
+.session-parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.session-parts p { margin: 6px 0 0; }
+.session-parts li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-3); color: var(--muted); font-size: 0.92rem; }
+.session-parts .main-part { background: color-mix(in srgb, var(--track) 12%, var(--surface)); color: var(--text); font-weight: 500; }
+.part-place { font-family: var(--font-serif); font-size: 1.05rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.preview-rows { margin: 0; display: grid; }
+.preview-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.preview-rows dd { margin: 0; font-weight: 500; }

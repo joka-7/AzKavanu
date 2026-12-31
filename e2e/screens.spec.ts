@@ -19,10 +19,12 @@ function savedStudy() {
   const bavaMetzia = track('own', 'בבא מציעא', 1, { kind: 'sequential', startDate: iso(7), curriculum: 'talmud', startUnit: 1518, unitsPerSession: 1, ...daily });
   const cycle = track('cycle', 'Daf Yomi', 2, { kind: 'fixedCycle', cycle: 'dafYomi' }, { time: { start: '20:00' }, sessionMinutes: 45, notes: 'With the morning group' });
   const lessons = track('lessons', 'Apprentissage hebdomadaire', 3, { kind: 'sequential', startDate: iso(20), curriculum: 'custom', startUnit: 1, totalUnits: 40, unitsPerSession: 1, unitLabel: 'Leçon', recurrence: { type: 'weekly', daysOfWeek: [0, 1, 2, 3, 4] }, advance: 'calendar' }, { goal: { date: iso(-60), kind: 'exam' }, link: { provider: 'none' } });
+  // A review day whatever today is: the order began 29 days ago, so its fifth week is on now.
+  const reviews = track('reviews', 'גמרא עם חזרות', 4, { kind: 'talmudReviews', startDate: iso(29), order: { date: iso(29), tractate: 'Avodah Zarah' } });
   const byYear: Record<string, Record<string, object>> = {};
   for (let day = 1; day <= 7; day++) (byYear[iso(day).slice(0, 4)] ??= {})[`own|${iso(day)}`] = { done: true, hlc: hlc(day) };
   return {
-    tracks: { schemaVersion: 2, records: { own: bavaMetzia, cycle, lessons } },
+    tracks: { schemaVersion: 6, records: { own: bavaMetzia, cycle, lessons, reviews } },
     settings: { schemaVersion: 1, records: { textSize: { value: 'larger', hlc: hlc(1) }, displayName: { value: 'Jean-Christophe', hlc: hlc(1) } } },
     ...Object.fromEntries(Object.entries(byYear).map(([year, records]) => [`progress-${year}`, { schemaVersion: 1, records }])),
   };
@@ -91,6 +93,11 @@ for (const [language, code] of LANGUAGES) {
     await press(page.locator('form .actions').last().locator('.btn').nth(1));
     await press(page.locator('.track-list li', { hasText: 'hebdomadaire' }).locator('.more-btn'));
     await look('edit lessons');
+    await press(page.locator('form .actions').last().locator('.btn').nth(1));
+    await press(page.locator('.track-list li', { hasText: 'גמרא עם חזרות' }).locator('.more-btn'));
+    await look('edit reviews of my own');
+    await press(page.locator('.choice-row').first());
+    await look('edit reviews with everyone');
     await press(page.locator('form .actions').last().locator('.btn').nth(1));
     await press(primary());
     await look('choose what to study');

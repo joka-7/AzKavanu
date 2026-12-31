@@ -16,6 +16,7 @@ import {
   trackingSince,
   type ISODate,
   type Repository,
+  type SessionPart,
   type StudyTrack,
 } from '@kavanu/core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -56,6 +57,22 @@ function appLinkLabel(t: { openInShasRadar: string; openInOtVaOt: string; openIn
       return t.openInOtVaOt;
     case 'helechVaRuach':
       return t.openInHelechVaRuach;
+  }
+}
+
+/** What one part of a day with built-in reviews is, in words. */
+function partLabel(t: ReturnType<typeof useLocale>['t'], { role, count }: SessionPart): string {
+  switch (role) {
+    case 'previous':
+      return t.partPrevious(count);
+    case 'new':
+      return t.partNew;
+    case 'again':
+      return t.partAgain;
+    case 'review':
+      return t.partReview(count);
+    case 'week':
+      return t.partWeek;
   }
 }
 
@@ -362,6 +379,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                           {groupName}
                         </span>
                       )}
+                      {s.reviewing && <span className="chip chip-review">{t.reviewsChip}</span>}
                       {run > 1 && <span className="chip chip-streak">{t.streak(run)}</span>}
                       {track.time && (
                         <span className="chip" dir="ltr">
@@ -396,6 +414,20 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                       <path d="M5 12.5l4.5 4.5L19 7.5" />
                     </svg>
                   </button>
+
+                  {s.parts && (
+                    <div className="session-parts">
+                      <ul>
+                        {s.parts.map((part) => (
+                          <li key={part.role} className={part.role === 'new' || part.role === 'review' ? 'main-part' : undefined}>
+                            <span>{partLabel(t, part)}</span>
+                            <span className="part-place">{locale === 'he' ? part.labelHe : part.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {s.weekend && dayOfWeek(selected) === 5 && <p className="session-notes">{s.weekend === 'same' ? t.weekendSame : t.weekendSplit}</p>}
+                    </div>
+                  )}
 
                   <div className="session-links">
                     {url && (

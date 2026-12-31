@@ -49,6 +49,7 @@
 "apps/web/src/errors.ts" = "Turns each known sync, Drive and group error into a translated sentence"
 "apps/web/src/joinLink.ts" = "Reads an invitation link's #join= hash: Drive file id and the owner's key"
 "apps/web/src/calendarFile.ts" = "Downloads a track's upcoming reminders as an .ics calendar file"
+"apps/web/src/views/ReviewsFields.tsx" = "Form part of the Talmud with reviews: join the current order, or a tractate and date of one's own"
 "apps/web/src/views/EventPanel.tsx" = "Adds a study to the user's own calendar: details, repeat rule and alert"
 "apps/web/src/context.tsx" = "React context and hooks for the services and the local replica"
 "apps/web/src/describe.ts" = "One-line human summaries of schedules; weekday names"

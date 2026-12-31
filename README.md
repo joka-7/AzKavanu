@@ -21,6 +21,7 @@ Implemented (architecture phases 1a and 1b):
 
 - Study tracks from a catalogue or your own:
   - about 20 established cycles (Daf Yomi, Mishna Yomi, Daf Yomi B'Halacha, Kitzur, Rambam, Nach Yomi, 929, Tehillim, Tanya and more) and the weekly parasha
+  - Gemara with reviews: a new daf Sunday to Thursday, the week's dapim on Friday and Shabbat, and a week of review after every 20, joining the current order or from a date of your own
   - Talmud daf by daf or Mishnah one by one at your own pace, from any tractate
   - numbered units (chapters, simanim, lessons) or plain counted sessions for anything else: a language, exam preparation, a book, a discussion
 - Flexible timing: every day, chosen weekdays, chosen days of the month, or a number of times per week or month on whichever days you choose. Own-pace tracks advance only when a session is marked done.

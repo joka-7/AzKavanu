@@ -3,7 +3,19 @@ import { DafPage, MishnaYomiEvent } from '@hebcal/learning';
 import { amudRef, mishnahDayRef, parashaRef, studyRef, talmudRef, tanakhRef, type AppRef } from './apps';
 import { getCurriculum } from './curricula';
 import { addDays, dayOfWeek, diffDays, parseISODate, toLocalDate, type ISODate } from './dates';
-import type { FixedCycle, Recurrence, Schedule, SequentialSchedule, StudyTrack } from './model';
+import type { FixedCycle, PartRun, Recurrence, Schedule, SequentialSchedule, StudyTrack, TalmudReviewsSchedule } from './model';
+import { reviewDayOn, type ReviewVolume } from './talmudReviews';
+
+/** One thing to go over on a day that has several, in the order they are studied. */
+export interface SessionPart {
+  /** `previous`: the last weekday's dapim. `new` and `again`: the new daf and its review. `review`: a review day's own. `week`: the week's. */
+  readonly role: 'previous' | 'new' | 'again' | 'review' | 'week';
+  /** How many dapim it is. */
+  readonly count: number;
+  /** The place without the tractate where that is the session's own, e.g. "50". */
+  readonly label: string;
+  readonly labelHe: string;
+}
 
 export interface Session {
   trackId: string;
@@ -25,6 +37,12 @@ export interface Session {
   appRef?: AppRef | undefined;
   /** True for flexible tracks: the day is available for a session, not assigned one. */
   optional: boolean;
+  /** What the day is made of, on a track with built-in reviews. */
+  parts?: readonly SessionPart[];
+  /** On such a track: the day only goes over what was learned, after a block's last new daf. */
+  reviewing?: boolean;
+  /** On such a track, on Friday and Shabbat: whether the two days go over the same dapim or share the week's between them. */
+  weekend?: 'same' | 'split';
 }
 
 /** What the schedule engine needs to know beyond the track definition. */
@@ -62,7 +80,15 @@ export function firstDay(s: Schedule): ISODate | undefined {
 
 /** The latest recurrence of a schedule: how often it repeats from now on. */
 export function recurrenceOf(s: Schedule): Recurrence {
-  return s.kind === 'fixedCycle' ? (s.recurrence ?? DAILY) : s.recurrence;
+  switch (s.kind) {
+    case 'fixedCycle':
+      return s.recurrence ?? DAILY;
+    case 'talmudReviews':
+      return DAILY;
+    case 'sequential':
+    case 'freeform':
+      return s.recurrence;
+  }
 }
 
 function matches(rec: Recurrence, date: ISODate): boolean {
@@ -81,7 +107,7 @@ function matches(rec: Recurrence, date: ISODate): boolean {
 
 function recurrenceOn(schedule: Schedule, date: ISODate): Recurrence | null {
   if (schedule.kind === 'sequential') return walkOn(schedule, date)?.recurrence ?? null;
-  return schedule.kind === 'freeform' && date < schedule.startDate ? null : recurrenceOf(schedule);
+  return schedule.kind !== 'fixedCycle' && date < schedule.startDate ? null : recurrenceOf(schedule);
 }
 
 /**
@@ -360,6 +386,57 @@ function range(a: string, b: string): string {
   return a === b ? a : `${a}–${b}`;
 }
 
+interface UnitNames {
+  readonly label: string;
+  readonly labelHe: string;
+}
+
+/** Names runs of dapim, counted from the start of their volume. With `within`, that tractate's own name is left out. */
+function dapimNames(volume: ReviewVolume, runs: readonly PartRun[], within?: string): UnitNames {
+  const units = getCurriculum('talmud')?.units ?? [];
+  let section = within;
+  const names = runs.flatMap((run) => {
+    const a = units[volume.start + run.from - 2];
+    const b = units[volume.start + run.to - 2];
+    if (!a || !b) return [];
+    if (a.section !== b.section) {
+      section = b.section;
+      return [{ label: `${a.section} ${a.ref} – ${b.section} ${b.ref}`, labelHe: `${a.sectionHe} ${a.refHe} – ${b.sectionHe} ${b.refHe}` }];
+    }
+    const known = a.section === section;
+    section = a.section;
+    return [{ label: `${known ? '' : `${a.section} `}${range(a.ref, b.ref)}`, labelHe: `${known ? '' : `${a.sectionHe} `}${range(a.refHe, b.refHe)}` }];
+  });
+  return { label: names.map((n) => n.label).join(', '), labelHe: names.map((n) => n.labelHe).join(', ') };
+}
+
+function reviewsSession(s: TalmudReviewsSchedule, date: ISODate): Omit<Session, 'trackId' | 'date' | 'optional'> | null {
+  const placed = reviewDayOn(s, date);
+  if (!placed) return null;
+  const { volume, day, previousVolume = volume } = placed;
+  const [first] = day.dapim;
+  const a = first && getCurriculum('talmud')?.units[volume.start + first.from - 2];
+  if (!first || !a) return null;
+  const b = getCurriculum('talmud')?.units[volume.start + first.to - 2];
+  const count = (runs: readonly PartRun[]): number => runs.reduce((n, r) => n + r.to - r.from + 1, 0);
+  const own = { count: count(day.dapim), ...dapimNames(volume, day.dapim, a.section) };
+  return {
+    sessionIndex: diffDays(date, s.startDate) + 1,
+    firstUnit: volume.start + first.from - 1,
+    lastUnit: volume.start + first.to - 1,
+    ...dapimNames(volume, day.dapim),
+    builtinUrl: a.url || undefined,
+    appRef: talmudRef(a.sectionHe, Number(a.ref), 'a', b?.section === a.section ? Number(b.ref) : undefined) ?? undefined,
+    parts: [
+      ...(day.previous ? [{ role: 'previous' as const, count: count([day.previous]), ...dapimNames(previousVolume, [day.previous], a.section) }] : []),
+      { role: day.role, ...own },
+      ...(day.role === 'new' ? [{ role: 'again' as const, ...own }] : []),
+    ],
+    reviewing: day.reviewing && day.role !== 'new',
+    ...(day.weekend ? { weekend: day.weekend } : {}),
+  };
+}
+
 /** The session a track offers on a date, or null if none. Pure and deterministic given the context. */
 export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext = {}): Session | null {
   const s = track.schedule;
@@ -370,6 +447,11 @@ export function sessionOn(track: StudyTrack, date: ISODate, ctx: ScheduleContext
 
   if (s.kind === 'fixedCycle') {
     const material = fixedCycleMaterial(s.cycle, date, ctx.israel ?? true);
+    return material ? { ...base, ...material } : null;
+  }
+
+  if (s.kind === 'talmudReviews') {
+    const material = reviewsSession(s, date);
     return material ? { ...base, ...material } : null;
   }
 
