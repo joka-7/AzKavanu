@@ -3,7 +3,7 @@ import { addDays, getCurriculum, siyumSchedule, toISODate, type TrackInput } fro
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
-import { answerConfirm, renderWith, testServices } from '../services';
+import { answerConfirm, quietNotifier, renderWith, setTime, testServices } from '../services';
 
 const today = toISODate(new Date());
 const tractate = getCurriculum('talmud')!.sections.find((s) => s.nameHe === 'בבא מציעא')!;
@@ -96,7 +96,7 @@ describe('editing a track under way', () => {
 
 describe('the reminder before a study', () => {
   it('comes the chosen time before each start, and is shown as chosen when the track is opened again', async () => {
-    const { repo, id } = await editing({ ...base, schedule: bavaMetzia, time: { start: '20:00' }, reminders: [{ id: 'at-start', time: '20:00', onlyIfNotDone: true }] }, 0);
+    const { repo, id } = await editing({ ...base, schedule: bavaMetzia, time: { start: '20:00' }, reminders: [{ id: 'at-start', time: '20:00', onlyIfNotDone: true }] }, 0, { notifier: quietNotifier });
     fireEvent.change(screen.getByRole('combobox', { name: 'When to remind' }), { target: { value: 'before' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), { target: { value: '7' } });
     await submit();
@@ -122,5 +122,36 @@ describe('a new track', () => {
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /^Only this/ }).checked).toBe(true);
     await submit();
     expect(services.repo.tracks()[0]!.schedule).toMatchObject({ totalUnits: expect.any(Number) });
+  });
+});
+
+describe('the saved reminders of a track edited in a browser, which only the Android app uses', () => {
+  const reminders = [
+    { id: 'at-start', time: '19:45', onlyIfNotDone: false },
+    { id: 'r_1', time: '07:00', onlyIfNotDone: true, days: [5] },
+  ];
+
+  it('stay as they are through any other change', async () => {
+    const { repo, id } = await editing({ ...base, schedule: bavaMetzia, time: { start: '20:00' }, reminders }, 0);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Gemara' } });
+    await submit();
+
+    expect(repo.track(id)).toMatchObject({ title: 'Gemara', reminders });
+  });
+
+  it('stay on a study that has no time, and gets one', async () => {
+    const { repo, id } = await editing({ ...base, schedule: bavaMetzia, reminders: reminders.slice(1) }, 0);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Time of day' }), { target: { value: 'fixed' } });
+    await submit();
+
+    expect(repo.track(id)!.reminders).toEqual(reminders.slice(1));
+  });
+
+  it('follow the start of the study when it moves, and only the one tied to it', async () => {
+    const { repo, id } = await editing({ ...base, schedule: bavaMetzia, time: { start: '20:00' }, reminders }, 0);
+    setTime('From', '21:00');
+    await submit();
+
+    expect(repo.track(id)!.reminders).toMatchObject([{ id: 'at-start', time: '20:45' }, reminders[1]]);
   });
 });

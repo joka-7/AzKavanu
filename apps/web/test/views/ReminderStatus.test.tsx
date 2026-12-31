@@ -6,7 +6,6 @@ import { ReminderStatus } from '../../src/views/ReminderStatus';
 import { renderWith, testServices } from '../services';
 
 const notifier = (over: Partial<Notifier> = {}): Notifier => ({
-  background: true,
   windowDays: 90,
   permission: async () => 'granted',
   requestPermission: async () => 'granted',
@@ -18,9 +17,9 @@ const notifier = (over: Partial<Notifier> = {}): Notifier => ({
 });
 
 async function show(over: Partial<Notifier> = {}, reminders: { id: string; time: string; onlyIfNotDone: boolean }[] = []) {
-  const services = await testServices({ notifier: notifier(over) });
+  const services = await testServices();
   await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders, archived: false });
-  await act(async () => void renderWith(services, <ReminderStatus />));
+  await act(async () => void renderWith(services, <ReminderStatus notifier={notifier(over)} />));
 }
 
 describe('ReminderStatus', () => {

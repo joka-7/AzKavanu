@@ -493,7 +493,16 @@ Track ids are random, so the same study created on two devices before they sync 
 
 `planReminders(tracks, contextFor, now, { windowDays, locale, quietOnRestDays })` returns `DesiredNotification[]`,
 each with a stable `id` so a scheduler can diff. `Notifier.reconcile(desired)` cancels and
-schedules the difference. `ensurePermission(notifier)` asks for notification permission if it was
+schedules the difference.
+
+`Services.notifier` is null in a browser, which cannot remind while the app is closed without a server. There every
+screen offers the calendar in place of a reminder (`ReminderOrCalendar`, the track form, `MeetingView`, Settings), and
+nothing is scheduled. Reminders saved on Android, or in a browser before this, stay in the synced data: a track edited
+in a browser keeps its rules as they are (`keptReminders` in `TracksView.tsx`), except that the ones tied to the start of the
+study follow it when it moves. `savedHours.ts` turns them into the hours of the calendar event, one event per distinct
+hour, and `CalendarMoveNotice` says once per device that they wait to be added.
+
+On Android, `ensurePermission(notifier)` asks for notification permission if it was
 never asked; `ReminderPanel` and the track form call it on save, and the panel says so when a saved
 reminder will not arrive.
 
@@ -505,20 +514,16 @@ A track with a time can be reminded at its start or any number of minutes or hou
 `reminderLead.ts`): the form works the clock time out and store that in the rule, so the shape is unchanged and
 the lead is read back from the difference. A lead that would reach the day before stops at 00:00.
 
-A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
+A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesOnWeekday` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
 
-| Notifier | `background` | `windowDays` | Mechanism |
-|---|---|---|---|
-| `WebNotifier` | false | 2 | One timer per notification while the page is open |
-| native (Capacitor) | true | 90, at most 400 reminders | `@capacitor/local-notifications`; the id is a hash of the whole reminder, so only changed ones are set again |
-
-The native notifier sets every alarm again on the first plan after the app starts, and again when the exact-alarm
+`NativeNotifier` plans 90 days ahead (`windowDays`), at most 400 reminders, through `@capacitor/local-notifications`; the
+id is a hash of the whole reminder, so only changed ones are set again. It sets every alarm again on the first plan after the app starts, and again when the exact-alarm
 permission changes: the plugin's `getPending` reads its own stored list, which keeps reminders whose alarm Android has
 dropped. It asks for exact alarms only while Android allows them (`exactTiming`). Asking without the permission
 opens a system screen and holds the call until the person returns from it, and all later plans with it; without
-the permission alarms are inexact and may come late. `WebNotifier` shows a reminder whose time passed while the browser held its timer back.
+the permission alarms are inexact and may come late.
 
-`ReminderStatus` (Settings, "Reminders on this device") shows the permission, the next reminder within 14 days
+`ReminderStatus` (Settings on Android, "Reminders on this device") shows the permission, the next reminder within 14 days
 (`plannedReminders` in `reminderPlan.ts`, the same plan the notifier gets), the exact-time warning with a button to
 the system's screen, a trial reminder after a minute (`sendTest`), and what to check when none arrive.
 
@@ -621,13 +626,13 @@ failed sign-out on disconnect is logged and does not stop the disconnect. On And
 
 ## Adding to a calendar
 
-`EventPanel` builds an `EventSpec` (core `calendarEvent.ts`). Its main button adds the event to the
-device's own calendar app: in a browser by downloading `eventIcs`, which phones and computers open
-in their default calendar; in the Android app through `DeviceCalendarPlugin.java`, a local
+`EventPanel` builds an `EventSpec` (core `calendarEvent.ts`). In a browser its main button opens Google Calendar on the
+filled-in event (`googleCalendarUrl`), and a second one hands over a file (`eventsIcs`), which phones and computers
+open in their default calendar. In the Android app its one button adds the event to the phone's calendar through `DeviceCalendarPlugin.java`, a local
 Capacitor plugin registered in `MainActivity`, which opens Android's insert-event screen
 (`Intent.ACTION_INSERT`) with `deviceCalendarEvent(spec)`: title, details, start, end and RRULE.
 It needs no calendar permission and reads nothing back; the person picks the alert and saves there.
-In a browser, where a file is the only way into the device's calendar, Google Calendar (`googleCalendarUrl`) is offered beside it; the Android app shows only its own calendar. A repeat can run every N days,
+A repeat can run every N days,
 weeks or months (`EventRepeat.interval`, RRULE `INTERVAL`). Several times of day make one event per
 time, sharing a length: one calendar file (`eventsIcs`), or one Android insert screen after another
 (`addEventsToCalendar`, shared with meetings), plus one Google Calendar link per time in a browser, since a link carries one event. One event per day needs a
@@ -636,9 +641,9 @@ chosen weekdays.
 
 The alert (`EventSpec.alarmMinutes`, a `VALARM`) reaches a calendar only through the file. A Google Calendar
 link cannot carry one, so Google uses the person's default, and Android's insert screen takes none; the panels
-say so and point to the app's own reminders. A meeting's file alerts 30 minutes before.
+say so, and on Android point to the app's own reminders. A meeting's file alerts 30 minutes before.
 
-A meeting can also be reminded by the app: `MeetingReminder` saves the lead (`reminderLeadSchema`: a
+On Android a meeting can also be reminded by the app: `MeetingReminder` saves the lead (`reminderLeadSchema`: a
 number of minutes, hours, days, weeks or months, subtracted by the calendar in `momentBefore`) as the synced setting
 `meetingReminder:<groupId>`, never in the group file, so other members do not see it. `meetingNotifications`
 leaves out meetings answered "no", and `planMeetingReminders` (core) turns the rest into notifications beside the

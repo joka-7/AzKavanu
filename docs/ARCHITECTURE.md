@@ -195,7 +195,7 @@ Both devices are offline. The phone marks Monday done; the laptop marks Tuesday 
 planReminders(tracks, progress, settings, now) -> DesiredNotification[]
 ```
 
-It materialises a **rolling window** (90 days on Android, 2 in a browser tab) of concrete notifications, each with a stable id (`trackId + date + ruleId`), a fire time, a title that already names the day's material, and a deep link. Each platform's `NotificationPort` adapter diffs the desired set against what the OS currently has scheduled, then cancels and schedules the difference.
+It materialises a **rolling window** (90 days on Android) of concrete notifications, each with a stable id (`trackId + date + ruleId`), a fire time, a title that already names the day's material, and a deep link. Each platform's `NotificationPort` adapter diffs the desired set against what the OS currently has scheduled, then cancels and schedules the difference.
 
 The planner re-runs after every local change and every sync. That is what makes reminders *smart*: marking today done on the laptop cancels tonight's nudge on the phone once the phone syncs.
 
@@ -205,7 +205,7 @@ The planner re-runs after every local change and every sync. That is what makes 
 |---|---|---|
 | Android | Capacitor Local Notifications over `AlarmManager` | High. Fires with the app closed. |
 | Desktop | In-process scheduler in a tray process started at login | High while the user is logged in; missed reminders are shown on wake. |
-| Web (PWA) | Timers while open; Periodic Background Sync when installed | **Low when closed.** See below. |
+| Web (PWA) | The person's own calendar: a Google Calendar link or a calendar file (built this way since January 2027) | High. A browser cannot remind when closed; see below. |
 
 **Android details.** Request `POST_NOTIFICATIONS` at a meaningful moment (Android 13+). Exact timing needs the exact-alarm permission, which is denied by default on recent versions; fall back to inexact alarms (minutes of drift, acceptable for study reminders) if the user declines. Re-register all alarms on device boot and after app update. A periodic WorkManager job syncs with Drive and re-runs the planner so the window never runs dry even if the app is not opened for weeks.
 

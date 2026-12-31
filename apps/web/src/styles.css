@@ -251,6 +251,7 @@ textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-
 
 .event-panel .row.times { grid-template-columns: repeat(2, minmax(0, 150px)); }
 .event-panel .actions .btn.primary { text-decoration: none; }
+.google-calendar .btn { flex: 1 1 100%; justify-content: center; min-height: 48px; }
 
 /* Collapsible parts */
 .grid[hidden] { display: none; }

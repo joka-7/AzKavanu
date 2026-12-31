@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceLocale } from '../../src/deviceLanguage';
 import { SettingsView } from '../../src/views/SettingsView';
 import { aiChats, saveAiConfig, isAiReady, loadAiChat, loadAiConfig } from '../../src/platform/ai';
-import { answerConfirm, renderWith, testServices } from '../services';
+import { answerConfirm, quietNotifier, renderWith, testServices } from '../services';
 
 const track = {
   id: 't_x',
@@ -43,6 +43,17 @@ describe('SettingsView', () => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: label })));
 
     expect(deviceLocale(services.repo)).toBe(locale);
+  });
+
+  it.each([
+    { name: 'the state of its reminders in the Android app', notifier: quietNotifier, calendar: 0, quiet: 1 },
+    { name: 'that the calendar reminds in a browser', notifier: null, calendar: 1, quiet: 0 },
+  ])('says $name', async ({ notifier, calendar, quiet }) => {
+    const services = await testServices({ notifier });
+    await act(async () => void renderWith(services, <SettingsView onOpenIntro={() => undefined} />));
+
+    expect(screen.queryAllByText(/In a browser your calendar reminds you/)).toHaveLength(calendar);
+    expect(screen.queryAllByRole('switch', { name: /No reminders on Shabbat/ })).toHaveLength(quiet);
   });
 
   it('forgets the AI keys with the rest of the local data, and never puts them in an export', async () => {

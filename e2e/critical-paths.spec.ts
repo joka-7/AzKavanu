@@ -156,7 +156,7 @@ for (const size of ['normal', 'larger'] as const) {
 
 test('Back closes what is open before it leaves the tab, and asks before dropping a filled form', async ({ page }) => {
   await addTrack(page, 'Psalms');
-  await page.getByRole('button', { name: /Reminder or calendar/ }).click();
+  await page.getByRole('button', { name: 'Add to calendar' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('dialog')).toBeHidden();

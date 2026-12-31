@@ -17,7 +17,7 @@ import {
   type StudyTrack,
 } from '@kavanu/core';
 import { useState } from 'react';
-import { useGroups, useLocale, useRepo } from '../context';
+import { useGroups, useLocale, useRepo, useServices } from '../context';
 import { hebrewDateText, useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
@@ -98,6 +98,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
   const repo = useRepo();
   const { locale, t } = useLocale();
   const withHebrew = useWithHebrewDate();
+  const { notifier } = useServices();
   const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'remind' | 'note' } | null>(null);
   /** The study whose secondary actions (link, reminder, calendar) are showing. */
   const [moreFor, setMoreFor] = useState<string | null>(null);
@@ -363,8 +364,8 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                         {t.dayNote}
                       </button>
                       <button className="btn" aria-expanded={open === 'remind'} onClick={() => togglePanel('remind')}>
-                        <Icon name="bell" />
-                        {t.remindersAndCalendar}
+                        <Icon name={notifier ? 'bell' : 'calendar'} />
+                        {notifier ? t.remindersAndCalendar : t.addToCalendarBtn}
                       </button>
                     </div>
                   )}
