@@ -30,7 +30,7 @@ function savedStudy() {
   };
 }
 
-/** What reaches past the edge of the screen, outside anything that scrolls by itself, and buttons whose words are cut. */
+/** What reaches past the edge of the screen, outside anything that scrolls by itself, and buttons and days of the month whose words are cut. */
 const overflowing = (page: Page) =>
   page.evaluate(() => {
     const width = document.documentElement.clientWidth;
@@ -40,7 +40,7 @@ const overflowing = (page: Page) =>
       const box = el.getBoundingClientRect();
       if (box.width === 0 || el.closest('.visually-hidden, .skip-link, svg')) return false;
       if ((box.right > width + 1 || box.left < -1) && !scrolls(el.parentElement)) return true;
-      return el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1;
+      return (el.tagName === 'BUTTON' || el.matches('.day-ref > span')) && el.scrollWidth > el.clientWidth + 1;
     });
     // Only the innermost: what is around it is wide because of it.
     const inner = found.filter((el) => !found.some((other) => other !== el && el.contains(other)));
@@ -83,6 +83,15 @@ for (const [language, code] of LANGUAGES) {
     await look('day');
     for (const more of await page.locator('.session .more-btn').all()) await press(more);
     await look('day, a session open');
+    /** The month with each track chosen in turn. */
+    const eachTrack = async (screen: string) => {
+      const buttons = page.locator('.track-filter button');
+      for (let i = await buttons.count(); i > 0; i--) {
+        await press(buttons.nth(i - 1));
+        await look(`${screen}, button ${i}`);
+      }
+    };
+    await eachTrack('month');
 
     await tab(1);
     await expect(page.locator('.track-list li').first()).toBeVisible();
@@ -113,6 +122,12 @@ for (const [language, code] of LANGUAGES) {
     await press(page.locator('form .actions').last().locator('.btn').nth(1));
     await section(1);
     await look('progress');
+    await press(page.locator('.main .segmented.wide button').nth(1));
+    await look('progress by month');
+    await eachTrack('progress by month');
+    await press(page.locator('.month .cell').nth(8));
+    await look('progress by month, a day');
+    await press(page.locator('.main .segmented.wide button').first());
     await press(page.locator('.track-row').first());
     await look('progress of a track');
 

@@ -363,7 +363,7 @@ AzKavanu/
 │       │   ├── views/
 │       │   │   ├── AiSettings.tsx
 │       │   │   ├── AiTrackPanel.tsx
-│       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── CalendarView.tsx              # The day: its date, holidays, and each study with check-off and streak
 │       │   │   ├── DateInput.tsx
 │       │   │   ├── DayMeetings.tsx
 │       │   │   ├── DurationField.tsx
@@ -376,6 +376,7 @@ AzKavanu/
 │       │   │   ├── Linkified.tsx
 │       │   │   ├── MeetingReminder.tsx
 │       │   │   ├── MeetingView.tsx
+│       │   │   ├── MonthCard.tsx                 # Hebrew or Gregorian month, of every track or of one with its material on each…
 │       │   │   ├── MoreOptionsSummary.tsx
 │       │   │   ├── NoteWithChat.tsx
 │       │   │   ├── PassphraseForm.tsx
@@ -536,6 +537,7 @@ AzKavanu/
 │       │   ├── crdt.ts                           # Per-record last-writer-wins merge of record documents
 │       │   ├── curricula.ts                      # Ordered unit lists: Talmud by daf, Mishnah by mishna
 │       │   ├── dates.ts                          # Calendar-date (YYYY-MM-DD) helpers
+│       │   ├── dayRef.ts                         # A day's material in a few characters, for the month grid
 │       │   ├── dedupe.ts
 │       │   ├── groups.ts                         # GroupManager: shared group files holding a section per member
 │       │   ├── hlc.ts                            # Hybrid logical clock stamps that sort as strings
@@ -572,6 +574,7 @@ AzKavanu/
 │       │   └── weekly.ts
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
+│       │   ├── dayRef.test.ts
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── keyBackup.test.ts

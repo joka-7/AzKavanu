@@ -61,6 +61,55 @@ describe('ProgressView', () => {
     expect(screen.getByRole('heading', { name: 'Daf Yomi' }).closest('section')?.style.getPropertyValue('--track')).toBe(daf.color);
   });
 
+  describe('the month', () => {
+    async function openMonth(onOpenDay: (date: string) => void = () => {}) {
+      const services = await testServices();
+      await services.repo.setSetting('calendar', 'gregorian');
+      const track = await services.repo.saveTrack(daf);
+      for (const date of ['2026-11-11', '2026-11-09']) await services.repo.setDone(track.id, date, true);
+      renderWith(services, <ProgressView onOpenDay={onOpenDay} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    }
+    const cell = (name: RegExp) => screen.getByRole('gridcell', { name });
+
+    it('is a switch away from the cards, which come first', async () => {
+      await openMonth();
+      expect(screen.getByRole('grid', { name: 'November 2026' })).toBeTruthy();
+      expect(document.querySelector('.track-row')).toBeNull();
+      expect(screen.getByText('What you studied on each day.')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'By track' }));
+
+      expect(document.querySelectorAll('.track-row')).toHaveLength(1);
+      expect(screen.getByText('The last 30 days of every track.')).toBeTruthy();
+      expect(screen.queryByRole('grid')).toBeNull();
+    });
+
+    it('colours the days of one track as its squares are, with what was studied', async () => {
+      await openMonth();
+      fireEvent.click(screen.getByRole('button', { name: 'Daf Yomi' }));
+
+      const day = (name: RegExp) => [cell(name).className.match(/square-\w+/)?.[0], cell(name).querySelector('.day-ref')?.textContent];
+      expect(day(/Monday, 9 November 2026/)).toEqual(['square-done', '52']);
+      expect(day(/10 November 2026/)).toEqual(['square-missed', '53']);
+      expect(day(/12 November 2026/)).toEqual(['square-due', '55']);
+      expect(day(/13 November 2026/)).toEqual([undefined, undefined]);
+    });
+
+    it('says in full what a tapped day held, and opens it', async () => {
+      const onOpenDay = vi.fn();
+      await openMonth(onOpenDay);
+      fireEvent.click(cell(/10 November 2026/));
+      expect(screen.getByRole('status').textContent).toContain('0 of 1');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Daf Yomi' }));
+
+      expect(screen.getByRole('status').textContent).toContain('Missed · Bechorot 53');
+      fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Open this day' }));
+      expect(onOpenDay).toHaveBeenCalledWith('2026-11-10');
+    });
+  });
+
   it('opens a track to show its year and lets a missed day be marked done from the list', async () => {
     const services = await testServices();
     const track = await services.repo.saveTrack(daf);

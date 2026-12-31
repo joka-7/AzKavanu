@@ -768,3 +768,39 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .preview-rows { margin: 0; display: grid; }
 .preview-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .preview-rows dd { margin: 0; font-weight: 500; }
+
+/* The month: a button for each track, and with one chosen its material on every day. */
+.track-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.track-filter button { --edge: var(--track, var(--accent)); display: inline-flex; align-items: center; gap: 7px; min-height: 36px; max-width: min(100%, 11.5rem); padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 0.88rem; font-weight: 500; line-height: 1.3; cursor: pointer; }
+.track-filter button:hover { background: var(--surface-2); }
+.track-filter button[aria-pressed='true'] { border-color: var(--edge); box-shadow: inset 0 0 0 1px var(--edge); background: color-mix(in srgb, var(--edge) 12%, var(--surface)); color: var(--edge); font-weight: 600; }
+.track-filter .more { border-style: dashed; color: var(--muted); }
+.track-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--track); }
+.track-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 6px; }
+.month-legend > span:first-child::first-letter { text-transform: uppercase; }
+.month-legend strong { color: var(--text); font-weight: 600; }
+.month-legend .key { display: inline-block; width: 20px; height: 13px; margin-inline-end: 5px; vertical-align: -1px; border-radius: 4px; background: color-mix(in srgb, var(--track) 16%, var(--surface)); }
+.month-legend .key.filled { background: var(--track); }
+.cell.one { padding-inline: 0; container-type: inline-size; }
+.day-ref { display: grid; gap: 2px; width: 100%; font-size: min(0.75rem, (100cqi - var(--edges, 2px)) / var(--longest)); font-weight: 600; line-height: 1.3; --ink: color-mix(in srgb, var(--track) 88%, #000); }
+.day-ref > span { overflow: hidden; padding: 2px 0; border-radius: 6px; text-overflow: ellipsis; background: color-mix(in srgb, var(--track) 14%, var(--surface)); color: var(--ink); }
+.day-ref.filled > span { background: var(--track); color: #fff; }
+.cell.other .day-ref { opacity: 0.6; }
+/* The outline of the chosen day is drawn over the text, which fills the day from side to side. */
+.cell.one.is-selected { box-shadow: none; }
+.cell.one.is-selected::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: inherit; pointer-events: none; }
+.cell.one:not(.square).is-selected .day-ref { --edges: 10px; width: calc(100% - 8px); }
+.day-ref.plain > span { padding: 0; background: none; color: inherit; }
+.cell.other .day-ref.plain { opacity: 0.85; }
+.cell.square { justify-content: center; gap: 1px; padding-block: 4px; }
+.cell.square-done { background: var(--ok); }
+.cell.square-done, .cell.square-done .greg, .cell.square-done .heb { color: var(--accent-text); }
+.cell.square-missed { border: 1.5px solid var(--danger); }
+.cell.square-due { border: 2px solid var(--ok); }
+.cell.square.is-selected::after { border-color: var(--text); inset: -3px; border-radius: 11px; }
+.month .day-info { margin-top: 12px; }
+@media (prefers-color-scheme: dark) {
+  .track-filter button[aria-pressed='true'], .day-ref { --edge: color-mix(in srgb, var(--track, var(--accent)) 55%, #fff); --ink: color-mix(in srgb, var(--track) 45%, #fff); }
+  .day-ref:not(.filled, .plain) > span, .month-legend .key { background: color-mix(in srgb, var(--track) 34%, var(--surface)); }
+}

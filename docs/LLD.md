@@ -178,6 +178,15 @@ expected days missed in the last `catchUpDays` (14). `ProgressView` draws it as 
 catch-up list whose rows mark a day done with `Repository.setDone`. A done day is green in every track; the
 track's own colour is the stripe on its card's edge. A square's label says its state in words.
 
+`dayStates` gives the state of any one date by the same rules. `MonthCard`, the month of the calendar page, also stands on
+the Progress screen behind a switch; there the days of a chosen track are coloured by that state.
+
+**One track in the month (`dayRef.ts`).** `dayRef(track, session, locale)` shortens a day's material to what fits in a day of
+the grid: "ה:א–ב" for "Parah 5:1-2". It reads the English label, whose numbers are plain digits, and writes them in Hebrew
+letters for Hebrew. A lesson of the learner's own list is its number, Sefer HaMitzvot the day of its cycle, and a parasha
+its name. Where nothing short says it, as for an introduction that has only a name, it is undefined and the day keeps its
+dot. `dayBook` names the book, for the line above the grid.
+
 ## Sync cycle (`sync.ts`)
 
 `SyncEngine.sync()` returns the run in flight if there is one, so callers never overlap.
