@@ -20,7 +20,7 @@ function docs(list: Item[], size: string) {
   for (const { track, days } of list) for (const date of Object.keys(days)) if (date <= TODAY && !MISSED[track.id]?.includes(date)) byYear[date.slice(0, 4)]![`${track.id}|${date}`] = { done: true, hlc };
   return { tracks: { schemaVersion: 6, records: Object.fromEntries(list.map((x) => [x.track.id, { ...x.track, hlc }])) }, settings: { schemaVersion: 1, records: { textSize: { value: size, hlc } } }, 'progress-2026': { schemaVersion: 1, records: byYear['2026'] }, 'progress-2027': { schemaVersion: 1, records: byYear['2027'] } };
 }
-async function open(page: Page, list: Item[], size = 'normal') {
+async function open(page: Page, list: Item[], size = 'normal', styled = true) {
   await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00Z`));
   await page.addInitScript(() => localStorage.setItem('azk.tourSeen', '1'));
   await connectFakeDrive(page, docs(list, size));
@@ -33,7 +33,7 @@ async function open(page: Page, list: Item[], size = 'normal') {
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
   await page.locator('.tabs .tab').nth(0).click();
   await expect(page.locator('.month')).toBeVisible();
-  await page.addStyleTag({ content: `
+  if (styled) await page.addStyleTag({ content: `
     .track-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
     .track-filter button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; max-width: 11.5rem; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: .88rem; font-weight: 500; }
     .track-filter button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -146,83 +146,17 @@ const draw = (page: Page, list: Item[], chosen: string | null) => page.evaluate(
 }, [list, chosen, TODAY] as const);
 const toMonth = async (page: Page) => { await page.evaluate(() => { const m = document.querySelector('.month')!; const h = document.querySelector('.topbar')!.getBoundingClientRect().height; window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - h - 4); }); await page.waitForTimeout(300); };
 
-for (const [name, list, on] of [['lua-all', FOUR, null], ['lua-one', FOUR, 'g']] as [string, Item[], string | null][]) test(name, async ({ page }) => {
-  await open(page, list);
-  await page.waitForTimeout(300);
-  console.log('CASE', name, JSON.stringify(await draw(page, list, on)));
-  await toMonth(page);
-  await page.screenshot({ path: `shots/t-${name}.png` });
-});
-async function progress(page: Page, list: Item[]) {
-  await open(page, list);
-  await page.locator('.tabs .tab').nth(1).click();
-  await page.getByRole('button', { name: 'התקדמות' }).or(page.getByRole('tab', { name: 'התקדמות' })).first().click();
-  await expect(page.locator('.track-row').first()).toBeVisible();
-  await page.waitForTimeout(300);
-}
-/** The only thing added to today's page: the switch between its cards and a month. */
-const addSwitch = (page: Page, month: boolean) => page.evaluate((on) => {
-  const box = document.createElement('div'); box.className = 'segmented wide'; box.setAttribute('role', 'group');
-  box.innerHTML = `<button aria-pressed="${!on}">לפי מסלול</button><button aria-pressed="${on}">לוח חודשי</button>`;
-  document.querySelector('.page-head')!.after(box);
-}, month);
-test('progress today, untouched', async ({ page }) => { await progress(page, FOUR); await page.screenshot({ path: 'shots/t-prog-now.png' }); });
-test('progress with the switch', async ({ page }) => {
-  await progress(page, FOUR); await addSwitch(page, false); await page.waitForTimeout(200);
-  console.log('CASE switch', await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth));
-  await page.screenshot({ path: 'shots/t-prog-switch.png' });
-});
-for (const on of ['m', null]) test(`progress month ${on}`, async ({ page }) => {
-  // The real month card, taken from the calendar page with its circles, is put in place of the cards.
-  await open(page, FOUR);
-  const month = await page.evaluate(() => document.querySelector('.month')!.outerHTML);
-  const squares: Record<string, Record<string, string>> = {};
-  await page.locator('.tabs .tab').nth(1).click();
-  await page.getByRole('button', { name: 'התקדמות' }).or(page.getByRole('tab', { name: 'התקדמות' })).first().click();
-  if (on) {
-    const item = FOUR.find((x) => x.track.id === on)!;
-    await page.locator('.track-row', { hasText: item.track.title }).click();
-    await expect(page.locator('.heatmap')).toBeVisible();
-    const states = await page.locator('.heatmap .hm').evaluateAll((all) => all.map((s) => /hm-(\w+)/.exec(s.className)?.[1] ?? 'off'));
-    squares[on] = Object.fromEntries(states.map((x, i) => [new Date(Date.parse(`${TODAY}T00:00:00Z`) + (i - states.length + 1) * 864e5).toISOString().slice(0, 10), x]));
-    await page.getByRole('button', { name: 'כל המסלולים' }).click();
-  }
-  await expect(page.locator('.track-row').first()).toBeVisible();
-  await addSwitch(page, true);
-  await page.evaluate((html) => {
-    const stack = document.querySelector('.page-head')!.parentElement!;
-    for (const x of stack.querySelectorAll<HTMLElement>('.summary-card, .track-row')) x.style.display = 'none';
-    stack.insertAdjacentHTML('beforeend', html);
-    const m = stack.querySelector('.month')!;
-    m.querySelector('.month-head button')!.remove();
-    // The calendar page marks a chosen day; here only today is marked, by its square.
-    m.querySelector('.is-selected')?.classList.remove('is-selected');
-  }, month);
-  const out = await page.evaluate(([items, chosen, states, today]) => {
-    const bar = document.createElement('div'); bar.className = 'track-filter';
-    bar.innerHTML = [`<button aria-pressed="${!chosen}"><span>הכול</span></button>`, ...items.map((x) => `<button aria-pressed="${x.track.id === chosen}" style="--track:${x.track.color}"><i></i><span>${x.track.title}</span></button>`)].join('');
-    document.querySelector('.month .month-controls')!.after(bar);
-    const wide: string[] = [];
-    if (chosen) {
-      const item = items.find((x) => x.track.id === chosen)!;
-      for (const cell of document.querySelectorAll<HTMLElement>('.month .cell')) {
-        const date = cell.dataset['date']!;
-        cell.querySelector('.dots')!.remove();
-        const state = date > today ? 'off' : states[chosen]?.[date] ?? 'off';
-        cell.classList.add('one', 'prog', `p-${state}`);
-        const text = date > today || state === 'off' ? '' : item.days[date]?.forms[0] ?? '';
-        if (!text) continue;
-        const s = document.createElement('span'); s.className = 'ref'; s.textContent = text; cell.append(s);
-        if (s.scrollWidth > cell.clientWidth) { s.style.fontSize = '.62rem'; if (s.scrollWidth > cell.clientWidth) wide.push(text); }
-      }
-    }
-    const legend = document.createElement('p'); legend.className = 'muted small'; legend.style.margin = '0 0 6px';
-    legend.textContent = chosen ? 'ירוק = למדת, מסגרת אדומה = לא למדת' : 'עיגול מלא = למדת, עיגול ריק = עוד לא';
-    bar.after(legend);
-    return { wide, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-  }, [FOUR, on, squares, TODAY] as const);
-  console.log('CASE month', on, JSON.stringify(out));
+
+// The whole page in one tall screen, first exactly as the app is, then with the buttons.
+for (const [name, on] of [['now', undefined], ['all', null], ['one', 'g']] as [string, string | null | undefined][]) test(`full ${name}`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page, FOUR, 'normal', on !== undefined);
+  await page.addStyleTag({ content: '.shell { padding-bottom: 0 !important; }' });
+  const report = on === undefined ? null : await draw(page, FOUR, on);
+  const height = await page.evaluate(() => Math.ceil(document.querySelector('.month')!.getBoundingClientRect().bottom + window.scrollY) + 100);
+  await page.setViewportSize({ width: 390, height });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `shots/t-prog-month${on ? '' : '-all'}.png` });
+  await page.waitForTimeout(400);
+  console.log('CASE full', name, height, JSON.stringify(report), JSON.stringify(await page.evaluate(() => ({ month: document.querySelector('.month')!.getBoundingClientRect().top, sessions: document.querySelectorAll('.session').length, grid: document.querySelector('.month .grid')!.getBoundingClientRect().top }))));
+  await page.screenshot({ path: `shots/u-${name}.png` });
 });
