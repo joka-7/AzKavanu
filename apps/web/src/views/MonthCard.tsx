@@ -352,7 +352,7 @@ export function MonthCard({ today, selected, anchor, onSelect, onAnchor, onToday
 
 /** The width of the longest part that cannot be broken over two lines, in the size of its letters: a day is as narrow as it is. */
 function longestPart(text: string): number {
-  const width = (part: string) => part.length * 0.62 - (part.match(/[:.,וין׳״'"]/g)?.length ?? 0) * 0.3 + (part.match(/[שמםט]/g)?.length ?? 0) * 0.15;
+  const width = (part: string) => part.length * 0.68 - (part.match(/[:.,וין׳״'"]/g)?.length ?? 0) * 0.3 + (part.match(/[שמםט]/g)?.length ?? 0) * 0.15;
   return Math.max(...text.split(/(?<=[ –])/).map((part) => width(part.trim())));
 }
 
