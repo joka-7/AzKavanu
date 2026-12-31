@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { GroupManager, MemoryDrive, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccessTokenSource } from '../../src/platform/googleAuth';
 import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
@@ -516,10 +516,11 @@ describe('GroupsView joining a group that approves its members', () => {
     await settle();
     fireEvent.change(screen.getByRole('textbox', { name: 'Your phone number, so the organizer can tell it is you' }), { target: { value: '050-123-4567' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
-    await settle();
-    await dana.groups.sync();
 
-    expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+    await waitFor(async () => {
+      await dana.groups.sync();
+      expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+    });
   });
 });
 
