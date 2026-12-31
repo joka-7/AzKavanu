@@ -12,7 +12,7 @@ const quietNotifier: Notifier = {
   windowDays: 2,
   permission: async () => 'default',
   requestPermission: async () => 'default',
-  reconcile: async () => {},
+  reconcile: async () => {}, exactTiming: async () => true, allowExactTiming: async () => true, sendTest: async () => {},
 };
 
 /** Real repository and sync controller over memory, with Google sign-in not configured. */

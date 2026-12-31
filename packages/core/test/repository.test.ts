@@ -164,7 +164,8 @@ describe('parseDoc and the tracks document version', () => {
     ['tracks at 3', 'tracks', 3, true],
     ['tracks at 4', 'tracks', 4, true],
     ['tracks at 5', 'tracks', 5, true],
-    ['tracks at 6', 'tracks', 6, false],
+    ['tracks at 6', 'tracks', 6, true],
+    ['tracks at 7', 'tracks', 7, false],
     ['settings at 2', 'settings', 2, false],
     ['progress at 2', 'progress-2026', 2, false],
   ])('%s', (_label, name, version, accepted) => {

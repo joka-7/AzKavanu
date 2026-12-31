@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
+import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, SHARED_REVIEW_ORDER, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceLocale } from '../../src/deviceLanguage';
@@ -38,6 +38,51 @@ describe('CalendarView', () => {
     const label = cell(/\s12 novembre 2026/).textContent ?? '';
 
     expect(label).toMatch(/, 2 Kislev 5787, /);
+  });
+
+  describe('the Talmud with reviews', () => {
+    async function openDay(date: string, locale: 'en' | 'he' = 'en') {
+      const services = await testServices();
+      await setDeviceLocale(services.repo, locale);
+      const schedule = { kind: 'talmudReviews' as const, startDate: '2026-12-31', order: SHARED_REVIEW_ORDER };
+      const { id } = await services.repo.saveTrack({ title: 'Gemara', color: '#27408b', schedule, link: { provider: 'builtin' }, reminders: [], archived: false });
+      renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} initialDate={date} />);
+      const session = document.querySelector<HTMLElement>('.session');
+      if (!session) throw new Error('No session on that day');
+      return { repo: services.repo, id, session, parts: [...session.querySelectorAll('.session-parts li')].map((li) => [...li.children].map((x) => x.textContent)) };
+    }
+
+    it.each([
+      ['2026-12-31', [['Review of the previous daf', '50'], ['The new daf', '51'], ['Review of the new daf', '51']]],
+      ['2027-01-18', [['Review of the previous dapim', '42–45'], ['4 dapim to review today', '46–49']]],
+    ])('lists what to go over on %s, in order', async (date, expected) => {
+      expect((await openDay(date)).parts).toEqual(expected);
+    });
+
+    it.each([
+      ['2027-01-01', /same dapim are reviewed again/],
+      ['2027-04-16', /The rest of the week’s dapim/],
+    ])('says on Friday %s what Shabbat goes over', async (date, note) => {
+      expect(within((await openDay(date)).session).getByText(note)).toBeTruthy();
+    });
+
+    it('marks the days of review, and only them', async () => {
+      expect(within((await openDay('2027-01-18')).session).getByText('Days of review')).toBeTruthy();
+      cleanup();
+      expect(within((await openDay('2026-12-31')).session).queryByText('Days of review')).toBeNull();
+    });
+
+    it('marks the whole day done with one tap', async () => {
+      const { repo, id } = await openDay('2026-12-31');
+
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /: Gemara$/, pressed: false })));
+
+      expect(repo.isDone(id, '2026-12-31')).toBe(true);
+    });
+
+    it('reads in Hebrew', async () => {
+      expect((await openDay('2026-12-31', 'he')).parts).toEqual([['חזרה על הדף הקודם', 'נ׳'], ['הדף החדש', 'נ״א'], ['חזרה על הדף החדש', 'נ״א']]);
+    });
   });
 
   it('starts on the day it is given, not on today', async () => {

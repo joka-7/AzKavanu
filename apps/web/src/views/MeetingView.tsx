@@ -9,16 +9,22 @@ import { PendingMembers } from './PendingMembers';
 import { describeError } from '../errors';
 import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
+import { dayInZone, useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { whatsappGroupLink, withoutWhatsappGroupLink } from '../platform/share';
+import { DateInput } from './DateInput';
 import { Icon } from './Icon';
+import { MeetingReminder } from './MeetingReminder';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
 import { DurationField } from './DurationField';
 import { TimeField } from './TimeField';
 import { WhenFields } from './WhenFields';
 import { describeRecurrence } from '../describe';
 import { dayStartsToStore, firstMeetingDate, meetingRecurrenceFromWhen, whenFromMeeting, type WhenKind, type WhenValue } from '../when';
+
+/** How long before a meeting its calendar file alerts. */
+const MEETING_ALARM_MINUTES = 30;
 
 const MEETING_WHENS: readonly WhenKind[] = ['none', 'daily', 'weekly', 'monthly'];
 
@@ -43,7 +49,7 @@ function calendarSpecs(group: MeetingGroup, now: number): EventSpec[] {
     description: [meeting.note, where].filter(Boolean).join('\n'),
     ...(where && /^https?:\/\//.test(where) ? { url: where } : {}),
     durationMin: meeting.durationMinutes,
-    alarmMinutes: 30,
+    alarmMinutes: MEETING_ALARM_MINUTES,
   };
   const rec = meeting.recurrence;
   if (!rec) {
@@ -178,9 +184,8 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
           <legend>{t.pollTimesLegend}</legend>
           {slots.map((slot, i) => (
             <div key={slot.key} className="slot-row">
-              <input
+              <DateInput
                 required
-                type="date"
                 aria-label={`${t.meetingDate}, ${t.pollTimeN(i + 1)}`}
                 value={slot.date}
                 onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))}
@@ -207,7 +212,7 @@ export function CreateMeetingPanel({ onDone, initial }: { onDone: () => void; in
         <>
           <label className="field narrow">
             <span>{when.when === 'none' ? t.meetingDate : t.meetingFirstDate}</span>
-            <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput required value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} anchorDate={date} />
         </>
@@ -305,7 +310,7 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
         <>
           <label className="field narrow">
             <span>{when.when === 'none' ? t.meetingDate : t.meetingFirstDate}</span>
-            <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput required value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <WhenFields value={when} onChange={(patch) => setWhen({ ...when, ...patch })} kinds={MEETING_WHENS} timeOptional={false} hebrewMonths={false} timeLabel={t.meetingTime} anchorDate={date} />
         </>
@@ -354,7 +359,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const chatLink = whatsappGroupLink(`${meeting.note ?? ''} ${meeting.where ?? ''}`);
   // A repeating meeting shows its next occurrence, and what it repeats on.
   const nextAt = nextMeetingStart(meeting, Date.now());
-  const when = new Intl.DateTimeFormat(intlFor(locale), {
+  const withHebrew = useWithHebrewDate();
+  const startsAt = nextAt ?? meetingStart(meeting);
+  const when = withHebrew(new Intl.DateTimeFormat(intlFor(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -362,7 +369,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
     hour: '2-digit',
     minute: '2-digit',
     timeZone: meeting.timeZone,
-  }).format(new Date(nextAt ?? meetingStart(meeting)));
+  }).format(new Date(startsAt)), dayInZone(startsAt, meeting.timeZone));
   const polling = meeting.options !== undefined && meeting.chosen === undefined;
   // Members of an owner-only meeting answer blind: only the organizer's device can read the answers.
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
@@ -524,6 +531,8 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         )}
       </div>
 
+      {!polling && nextAt !== null && <MeetingReminder groupId={group.id} />}
+      {!polling && <p className="muted small">{isNative ? t.nativeAlarmNote : t.meetingAlarmNote(MEETING_ALARM_MINUTES)}</p>}
       {notice && <p className="done-note" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <SealKeyBackup group={group} groups={groups} />
@@ -564,6 +573,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
   const { locale, t } = useLocale();
   const { meeting } = group;
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
+  const withHebrew = useWithHebrewDate();
   const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone });
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
   const saved = group.members.find((m) => m.isMe)?.votes ?? {};
@@ -604,7 +614,7 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
           <ul className="access-list">
             {(meeting.options ?? []).map((o) => {
               const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
-              const label = format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt })));
+              const label = withHebrew(format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt }))), o.startsAt.slice(0, 10), { year: false });
               return (
                 <li key={o.id}>
                   <div role="group" aria-label={label}>

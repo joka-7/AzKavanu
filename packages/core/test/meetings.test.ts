@@ -4,7 +4,7 @@ import {
   MEETING_GROUP_SCHEMA_VERSION,
   MEETING_POLL_SCHEMA_VERSION,
   RECURRING_MEETING_SCHEMA_VERSION,
-  SIYUM_GROUP_SCHEMA_VERSION,
+  REVIEWS_GROUP_SCHEMA_VERSION,
   MAX_MEETING_OPTIONS,
   MemoryGroupFiles,
   MemoryStore,
@@ -215,7 +215,7 @@ describe('meeting group files', () => {
   });
 
   it('refuses a file newer than the poll version', () => {
-    expect(() => parseGroupDoc(doc(SIYUM_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(REVIEWS_GROUP_SCHEMA_VERSION + 1, valid))).toThrow(SchemaTooNewError);
   });
 
   it.each([

@@ -3,7 +3,7 @@ import {
   ImportError,
   MemoryStore,
   Repository,
-  TRACK_EARLIER_SCHEMA_VERSION,
+  TRACK_REVIEWS_SCHEMA_VERSION,
   TRACK_STEPS_SCHEMA_VERSION,
   SchemaTooNewError,
   importPath,
@@ -232,7 +232,7 @@ describe('tracks with steps and the document version', () => {
 
     expect(doc.schemaVersion).toBe(TRACK_STEPS_SCHEMA_VERSION);
     expect(parseDoc('tracks', doc).records[pathTrackId('p1')]).toMatchObject({ steps: [{ title: 'Basics' }, { title: 'Loops' }, { title: 'Functions' }] });
-    expect(() => parseDoc('tracks', { ...doc, schemaVersion: TRACK_EARLIER_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
+    expect(() => parseDoc('tracks', { ...doc, schemaVersion: TRACK_REVIEWS_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
   });
 
   it('leaves a document of tracks without steps at its old version, and still reads it', async () => {

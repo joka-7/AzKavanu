@@ -9,6 +9,7 @@ import {
   MemoryGroupFiles,
   MemoryStore,
   Repository,
+  SHARED_REVIEW_ORDER,
   SchemaTooNewError,
   TEXT_GROUP_SCHEMA_VERSION,
   WebCryptoSealer,
@@ -19,7 +20,7 @@ import {
   PRIVATE_GROUP_SCHEMA_VERSION,
   APPROVAL_GROUP_SCHEMA_VERSION,
   CALL_LINK_GROUP_SCHEMA_VERSION,
-  SIYUM_GROUP_SCHEMA_VERSION,
+  REVIEWS_GROUP_SCHEMA_VERSION,
   recordMessage,
   addDays,
   planToEdit,
@@ -266,6 +267,21 @@ describe('groups that follow a text only newer apps know', () => {
     expect(written.schemaVersion).toBe(TEXT_GROUP_SCHEMA_VERSION);
   });
 
+  it('writes a group of the Talmud with reviews at a version of its own, also when the owner moves a group to it', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await user('Dana', files);
+    const reviews = { kind: 'talmudReviews', startDate: '2026-12-31', order: SHARED_REVIEW_ORDER } as const;
+    const track = await dana.repo.saveTrack({ ...daf, schedule: reviews });
+    const moved = await dana.repo.saveTrack(daf);
+    const made = await dana.groups.createGroup({ name: 'Reviews', displayName: 'Dana', trackId: track.id });
+    const later = await dana.groups.createGroup({ name: 'Daf', displayName: 'Dana', trackId: moved.id });
+    await dana.repo.saveTrack({ ...daf, id: moved.id, schedule: reviews });
+    await dana.groups.updatePlan(later);
+
+    const versions = [made, later].map((id) => (files.files.get(dana.repo.memberships()[id]!.driveFileId)!.content as { schemaVersion: number }).schemaVersion);
+    expect(versions).toEqual([REVIEWS_GROUP_SCHEMA_VERSION, REVIEWS_GROUP_SCHEMA_VERSION]);
+  });
+
   it('keeps a Talmud group at the old version', async () => {
     const { files, fileId } = await setup();
     expect((files.files.get(fileId)!.content as { schemaVersion: number }).schemaVersion).toBe(4);
@@ -397,7 +413,7 @@ describe('group document versions', () => {
   });
 
   it('refuses a file newer than this client understands', () => {
-    expect(() => parseGroupDoc(doc(SIYUM_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
+    expect(() => parseGroupDoc(doc(REVIEWS_GROUP_SCHEMA_VERSION + 1))).toThrow(SchemaTooNewError);
   });
 
   describe('owner-only groups', () => {
@@ -946,7 +962,7 @@ describe('member approval in groups with a size limit', () => {
       const { files, fileId } = await approving();
       const parsed = parseGroupDoc(await files.download(fileId));
       expect(parsed.schemaVersion).toBe(APPROVAL_GROUP_SCHEMA_VERSION);
-      expect(() => parseGroupDoc({ ...parsed, schemaVersion: SIYUM_GROUP_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
+      expect(() => parseGroupDoc({ ...parsed, schemaVersion: REVIEWS_GROUP_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
 
       const open = await setup();
       expect((await open.dana.groups.peek(open.fileId)).approval).toBe(false);

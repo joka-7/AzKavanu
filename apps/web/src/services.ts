@@ -6,13 +6,12 @@ import {
   WebCryptoSealer,
   WebCryptoSigner,
   defaultsForLanguage,
-  planReminders,
   toISODate,
   type DrivePort,
   type LocalStorePort,
   type SyncReport,
 } from '@kavanu/core';
-import { pinDeviceLocale, deviceLocale } from './deviceLanguage';
+import { pinDeviceLocale } from './deviceLanguage';
 import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platform/googleAuth';
 import { GoogleDrive } from './platform/googleDrive';
 import { GoogleGroupFiles } from './platform/googleGroupFiles';
@@ -20,6 +19,7 @@ import { openLocalStore } from './platform/idbStore';
 import { prefs } from './platform/prefs';
 import { NativeGoogleAuth } from './platform/nativeGoogleAuth';
 import { createNotifier, isNative, type Notifier } from './platform/notifications';
+import { plannedReminders } from './reminderPlan';
 
 export type SyncStatus =
   | { state: 'unconfigured' }
@@ -81,7 +81,8 @@ export class SyncController {
   /** Drive permission id of the connected account, once known. */
   accountId: string | null = null;
   private debounce: number | undefined;
-  private running = false;
+  /** The sync under way, so an action that needs its result can wait for it. */
+  private running: Promise<void> | null = null;
   private renewing = false;
   /** A renewal in progress, shared so a tap and the Reconnect button never open two Google windows. */
   private renewal: Promise<void> | null = null;
@@ -252,13 +253,22 @@ export class SyncController {
     if (!this.engine || !this.drive || !this.connected || this.running) return;
     if (this.status.state === 'accountMismatch') return;
     if (!navigator.onLine) return this.set({ state: 'offline' });
-    this.running = true;
     this.set({ state: 'syncing' });
-    try {
-      await this.attempt(isNative);
-    } finally {
-      this.running = false;
-    }
+    this.running = this.attempt(isNative).finally(() => {
+      this.running = null;
+    });
+    await this.running;
+  }
+
+  /**
+   * Settles once a sync that began after this call has ended, so what the person's other devices saved
+   * is here. A sync already under way may have read Drive too early, so it is waited for and followed by
+   * another. Like `syncNow` it never rejects: a failed sync shows in the status and the caller goes on.
+   */
+  async caughtUp(): Promise<void> {
+    await this.renewed();
+    await this.running;
+    await this.syncNow();
   }
 
   private async attempt(retryOnAuth: boolean): Promise<void> {
@@ -444,31 +454,27 @@ export async function createServices(): Promise<Services> {
     // Stored from the first run on, so a later change to the defaults never changes a person's language.
     await repo.seedSetting('locale', defaults.locale);
   }
+  const auth = createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined);
+  const sync = new SyncController(repo, store, auth ? googleRemote(repo, store, auth) : null);
+  await sync.groups?.load();
+  // After the groups are loaded: a plan without them would cancel the meeting reminders already set on Android.
   const notifier = createNotifier();
   let replanTimer: number | undefined;
   const replanReminders = () => {
     // Coalesce bursts of changes into one pass over the OS scheduler.
     clearTimeout(replanTimer);
     replanTimer = window.setTimeout(() => {
-      void notifier.reconcile(
-        planReminders(repo.tracks(), repo.context, new Date(), {
-          windowDays: notifier.windowDays,
-          locale: deviceLocale(repo),
-          quietOnRestDays: repo.setting('quietOnRestDays', false),
-        }),
-      );
+      void notifier.reconcile(plannedReminders(repo, sync.groups?.groups() ?? [], new Date(), notifier.windowDays));
     }, 250);
   };
   repo.subscribe(replanReminders);
+  sync.groups?.subscribe(replanReminders);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') replanReminders();
   });
   window.setInterval(replanReminders, 60 * 60_000);
   replanReminders();
 
-  const auth = createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined);
-  const sync = new SyncController(repo, store, auth ? googleRemote(repo, store, auth) : null);
-  await sync.groups?.load();
   void sync.resume();
 
   return { repo, sync, notifier, persistent, replanReminders };

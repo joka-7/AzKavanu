@@ -61,7 +61,28 @@ Shulchan Arukh, the `LISTED_TEXTS`). The version only rises, so an older app ref
 and keeps syncing instead of dropping the track.
 A shared group file whose plan follows such a text is written at group version 8 (`TEXT_GROUP_SCHEMA_VERSION`) for the same reason, and an owner-only group at version 9 (`PRIVATE_GROUP_SCHEMA_VERSION`). Once raised, a version is never lowered, even if the track is later deleted.
 
-Version 5 (`TRACK_EARLIER_SCHEMA_VERSION`) is a track whose plan was changed on the way, see below.
+Version 5 (`TRACK_EARLIER_SCHEMA_VERSION`) is a track whose plan was changed on the way, and version 6
+(`TRACK_REVIEWS_SCHEMA_VERSION`) a track of the Talmud with built-in reviews; both are described below. A group with such
+a plan is written at group version 14 (`REVIEWS_GROUP_SCHEMA_VERSION`).
+
+### The Talmud with built-in reviews (`talmudReviews.ts`)
+
+A `talmudReviews` schedule holds the person's first day (`startDate`) and the `order` they follow: the Sunday it began and
+the tractate it began with. Someone who joins the order under way (`SHARED_REVIEW_ORDER`) has a later `startDate`, so the
+days before it are neither offered nor missed. Everything else is worked out from the date.
+
+- **A block** is 20 dapim: four weeks of a new daf Sunday to Thursday, then a week that reviews four a day. Every weekday
+  first goes over the dapim of the weekday before, across blocks and tractates.
+- **Friday and Shabbat** each go over all the week's dapim, or in a week with review days share them, Friday the larger half
+  (`ReviewDay.weekend`).
+- **The end of a tractate:** the 1 to 19 dapim left after the full blocks join the 20 before them, which then get no review
+  week of their own. Their review starts the weekday after the last daf and takes the rest of that week and one more week, or
+  two from 9 dapim on and for 5 (`closingReviewDays`), which keeps it at two to four dapim a day.
+- **A tractate shorter than 20 dapim** joins the one before it (`reviewVolumes`): Horayot with Avodah Zarah, and Kinnim,
+  Tamid and Middot with Meilah. After Niddah the order goes back to Berachot.
+
+`reviewDays(count)` is the plan of a volume as a list of days, kept once computed, and `reviewDayOn` finds the day of a date.
+`sessionOn` turns it into a session whose `parts` say what to go over and in which order. A day is marked done as a whole.
 
 ### Changing a track under way (`replan.ts`, `schedule.ts`)
 
@@ -93,6 +114,10 @@ links instead of invented ones. It carries nothing from the repository. `askAi` 
 `AiUnavailableError` without the providers' own messages, since those can quote a key. Without a key, the panel copies
 the same request and opens a chat app at its plain address (a request in the address would stay in the browser's
 history), and the user pastes the reply back.
+
+`AiSettings` is the key screen, `ModelPicker` from `modeldispatcher-react-ui` with this app's words around it. In
+Settings it is folded under a row that counts the saved keys (`aiKeyCount`), and it also asks which free chat to offer
+first; that box comes first while there is no key. With a key saved, the steps to add another are folded.
 
 `parseTrackProposal` finds the first JSON object in the reply that parses. What the track is and when it is studied must be valid,
 or it throws `TrackProposalError`; an optional value that makes no sense is dropped, as is a link that is not `http(s)`.
@@ -463,12 +488,26 @@ With the `quietOnRestDays` setting on, a reminder on Shabbat or a holiday, or fr
 (`isRestTime` in `restDays.ts`), is left out. The app does not know where the person is, so it uses that fixed
 hour, and the evening a rest day ends in is quiet too.
 
+A track with a time can be reminded at its start or any number of minutes or hours before (`LeadPicker`,
+`reminderLead.ts`): the form works the clock time out and store that in the rule, so the shape is unchanged and
+the lead is read back from the difference. A lead that would reach the day before stops at 00:00.
+
 A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on other weekdays, and an absent or empty list means every study day. On a weekday some rule names, only the rules naming it fire: a Friday rule replaces the every-day rule that day (`rulesFor` in `reminders.ts`), so "20:00 daily, 14:00 on Fridays" gives one reminder a Friday. `Repository.addReminder(trackId, time, onlyIfNotDone, days)` treats the same time with different weekdays as a different reminder. `days` is optional, so older documents stay valid and `SCHEMA_VERSION` is unchanged.
 
 | Notifier | `background` | `windowDays` | Mechanism |
 |---|---|---|---|
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |
 | native (Capacitor) | true | 90, at most 400 reminders | `@capacitor/local-notifications`; the id is a hash of the whole reminder, so only changed ones are set again |
+
+The native notifier sets every alarm again on the first plan after the app starts, and again when the exact-alarm
+permission changes: the plugin's `getPending` reads its own stored list, which keeps reminders whose alarm Android has
+dropped. It asks for exact alarms only while Android allows them (`exactTiming`). Asking without the permission
+opens a system screen and holds the call until the person returns from it, and all later plans with it; without
+the permission alarms are inexact and may come late. `WebNotifier` shows a reminder whose time passed while the browser held its timer back.
+
+`ReminderStatus` (Settings, "Reminders on this device") shows the permission, the next reminder within 14 days
+(`plannedReminders` in `reminderPlan.ts`, the same plan the notifier gets), the exact-time warning with a button to
+the system's screen, a trial reminder after a minute (`sendTest`), and what to check when none arrive.
 
 ## The tab bar and its sections (`App.tsx`, `ScreenSwitch.tsx`)
 
@@ -501,6 +540,7 @@ is on the screen where it opened.
 
 `sectionFinish(track, date, ctx)` gives the tractate or book studied on a day and the day it ends if every session is
 kept: the last day with the same name in a cycle that has tractates, or the sessions left in the curriculum's section.
+With built-in reviews it is the day of the tractate's last new daf, and null in the reviews after it.
 It is null for a track with no fixed days or no sections. The day page and the Progress screen show it.
 
 ## Web composition (`apps/web/src/services.ts`)
@@ -540,7 +580,9 @@ Google as `login_hint`, so its window closes by itself without the account choos
 scopes (never the token) are kept in `localStorage` so a restart knows groups are allowed. A tap
 and the Reconnect button share one renewal, and after the person closes Google's window, taps
 stop renewing until they press Reconnect. A Groups action tapped at that moment awaits
-`SyncController.renewed()` first, so it runs with the new token instead of failing once. A renewal that was waiting on Google when Disconnect
+`SyncController.renewed()` first, so it runs with the new token instead of failing once. Joining from a link awaits
+`SyncController.caughtUp()`, a sync that began after the tap, so a membership saved on the person's other device is found
+and kept instead of joining a second time. A renewal that was waiting on Google when Disconnect
 was pressed signs out again instead of reconnecting. Google's sign-in script is loaded at startup when Drive
 is connected, so the gesture is not lost waiting for it. The Google adapters are built in
 `googleRemote()` and passed to `SyncController` as a `Remote`; tests pass in-memory ones.
@@ -573,6 +615,28 @@ time, sharing a length: one calendar file (`eventsIcs`), or one Android insert s
 (`addEventsToCalendar`, shared with meetings), plus one Google Calendar link per time in a browser, since a link carries one event. One event per day needs a
 file, so the Android app offers only the repeating event; those per-day events can be limited to
 chosen weekdays.
+
+The alert (`EventSpec.alarmMinutes`, a `VALARM`) reaches a calendar only through the file. A Google Calendar
+link cannot carry one, so Google uses the person's default, and Android's insert screen takes none; the panels
+say so and point to the app's own reminders. A meeting's file alerts 30 minutes before.
+
+A meeting can also be reminded by the app: `MeetingReminder` saves the lead (`reminderLeadSchema`: a
+number of minutes, hours, days, weeks or months, subtracted by the calendar in `momentBefore`) as the synced setting
+`meetingReminder:<groupId>`, never in the group file, so other members do not see it. `meetingNotifications`
+leaves out meetings answered "no", and `planMeetingReminders` (core) turns the rest into notifications beside the
+tracks' own, with the same quiet on rest days. It plans from the copies of the groups on this device, so a meeting
+moved by its owner is reminded at the new time only after this device has synced.
+
+## Dates and appearance
+
+`hebrewDate.ts` writes the Hebrew date beside Gregorian ones (finish dates, meetings, Progress) when the synced
+`hebrewDates` setting is on, which it is by default in Hebrew. `DateInput` puts it under a date field, which
+browsers show in the Gregorian calendar only. It is the Hebrew date of the day itself, so a meeting after sunset
+shows the date before the one that has begun.
+
+`theme.ts` applies the light or dark choice, kept per device in `localStorage` (`azk.theme`). The dark colours
+stay in the stylesheet's `prefers-color-scheme: dark` rules; a choice switches those rules on or off.
+`SettingsView` hides the texts marked `settings-explain` until the person turns explanations on.
 
 ## Errors
 

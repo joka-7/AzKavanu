@@ -186,4 +186,19 @@ describe('ProgressView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
     expect(screen.getByText('Exam in 8 days')).toBeTruthy();
   });
+
+  it.each([
+    { hebrewDates: true, week: /^Week of .*\(.*Cheshvan\)/, finish: / 2026 \(8th of Kislev, 5787\)/ },
+    { hebrewDates: false, week: /^Week of [^(]*$/, finish: / ends on 18 November 2026(?! \()/ },
+  ])('writes Hebrew dates beside Gregorian ones as set: $hebrewDates', async ({ hebrewDates, week, finish }) => {
+    const services = await testServices();
+    await services.repo.setSetting('hebrewDates', hebrewDates);
+    const track = await services.repo.saveTrack(daf);
+    await services.repo.setDone(track.id, '2026-11-05', true);
+    renderWith(services, <ProgressView onOpenDay={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/ }));
+
+    expect(document.body.textContent).toMatch(finish);
+    expect(screen.getAllByText(week).length).toBeGreaterThan(0);
+  });
 });

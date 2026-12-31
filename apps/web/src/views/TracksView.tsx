@@ -8,6 +8,7 @@ import {
   changesFrom,
   planToEdit,
   replan,
+  reviewVolumes,
   scheduleSchema,
   MAX_LINK_LENGTH,
   safe,
@@ -32,6 +33,11 @@ import { describeError } from '../errors';
 import { ensurePermission } from '../platform/notifications';
 import { AiTrackPanel } from './AiTrackPanel';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
+import { MoreOptionsSummary } from './MoreOptionsSummary';
+import { SAME_DAY_UNITS, leadMinutes, minutesBefore, minutesBetween, minutesToLead } from '../reminderLead';
+import { DateInput } from './DateInput';
+import { ReviewsFields, reviewsSchedule, reviewsValue, type ReviewsValue } from './ReviewsFields';
+import { LeadPicker } from './LeadPicker';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
@@ -53,7 +59,7 @@ const AT_START = 'at-start';
 /** The repeats a track can have. */
 const WHENS: readonly WhenKind[] = ['daily', 'weekly', 'monthly', 'perWeek', 'perMonth'];
 
-interface Draft extends WhenValue {
+interface Draft extends WhenValue, ReviewsValue {
   id?: string;
   title: string;
   /** Suggested title, used when the field is left empty. */
@@ -69,7 +75,6 @@ interface Draft extends WhenValue {
   onlySection: boolean;
   /** The last unit to study, where that is not the end of `section`: a part taken in a group can stop anywhere. */
   until: string;
-  startDate: string;
   /** Form only: the day a change to a track already under way takes effect, from which its pace is worked out. */
   changesFrom: string;
   unitLabel: string;
@@ -85,6 +90,8 @@ interface Draft extends WhenValue {
   urlTemplate: string;
   notes: string;
   remindAtStart: boolean;
+  /** Minutes before the session that its reminder comes. */
+  remindLead: number;
   /** `key` exists only in the form, to keep each row's identity while rows are removed. */
   extraLinks: { key: string; label: string; urlTemplate: string }[];
   /** The named units of a track that has its own list of them, such as a learning path. */
@@ -105,6 +112,9 @@ function blankDraft(count: number): Draft {
     onlySection: false,
     until: '',
     startDate: toISODate(new Date()),
+    reviewsFrom: 'shared',
+    reviewsTractate: reviewVolumes()[0]?.sections[0]?.name ?? '',
+    joinedOn: '',
     changesFrom: '',
     unitLabel: '',
     startUnit: '1',
@@ -127,6 +137,7 @@ function blankDraft(count: number): Draft {
     timed: false,
     timeStart: '20:00',
     remindAtStart: true,
+    remindLead: 0,
     extraLinks: [],
     steps: [],
     reminders: [],
@@ -150,7 +161,10 @@ function toDraft(t: UnsavedTrack & { id?: string }, doneDates: readonly string[]
     d.timeStart = t.time.start;
     d.perDay = t.time.dayStarts !== undefined;
     d.dayStarts = { ...t.time.dayStarts };
-    d.remindAtStart = t.reminders.some((r) => r.id.startsWith(AT_START));
+    const atStart = t.reminders.find((r) => r.id.startsWith(AT_START));
+    d.remindAtStart = atStart !== undefined;
+    // A weekday's own reminder carries that day's start in its id.
+    if (atStart) d.remindLead = minutesBetween(atStart.time, atStart.id.slice(AT_START.length + 1) || t.time.start);
   }
   d.extraLinks = (t.extraLinks ?? []).map((l) => ({ ...l, key: crypto.randomUUID() }));
   d.steps = (t.steps ?? []).map((s) => ({ key: crypto.randomUUID(), title: s.title, url: s.url ?? '' }));
@@ -171,6 +185,7 @@ function toDraft(t: UnsavedTrack & { id?: string }, doneDates: readonly string[]
     d.cycle = s.cycle;
     return d;
   }
+  if (s.kind === 'talmudReviews') return Object.assign(d, { material: 'reviews' }, reviewsValue(s));
   if (s.kind === 'freeform') {
     d.startDate = s.startDate;
     d.material = 'none';
@@ -230,8 +245,8 @@ function startReminders(d: Draft): ReminderRule[] {
   const byTime = new Map<string, number[]>();
   for (const [day, start] of Object.entries(own)) byTime.set(start, [...(byTime.get(start) ?? []), Number(day)]);
   return [
-    ...(ownDays.length === 0 || usual.length > 0 ? [withDays({ id: AT_START, time: d.timeStart, onlyIfNotDone: true }, usual)] : []),
-    ...[...byTime].map(([start, days]) => withDays({ id: `${AT_START}:${start}`, time: start, onlyIfNotDone: true }, days)),
+    ...(ownDays.length === 0 || usual.length > 0 ? [withDays({ id: AT_START, time: minutesBefore(d.timeStart, d.remindLead), onlyIfNotDone: true }, usual)] : []),
+    ...[...byTime].map(([start, days]) => withDays({ id: `${AT_START}:${start}`, time: minutesBefore(start, d.remindLead), onlyIfNotDone: true }, days)),
   ];
 }
 
@@ -239,7 +254,7 @@ function toInput(d: Draft): TrackInput {
   const recurrence = toRecurrence(d);
   const flexible = recurrence.type === 'flexible';
   const template = d.urlTemplate.trim();
-  const hasBuiltin = d.material === 'cycle' || curriculumOf(d.material) !== 'custom';
+  const hasBuiltin = d.material === 'cycle' || d.material === 'reviews' || curriculumOf(d.material) !== 'custom';
   const extra = d.extraLinks
     .map((l) => ({ label: l.label.trim(), urlTemplate: l.urlTemplate.trim() }))
     .filter((l) => l.label && l.urlTemplate);
@@ -247,6 +262,8 @@ function toInput(d: Draft): TrackInput {
   let schedule: TrackInput['schedule'];
   if (d.material === 'cycle') {
     schedule = { kind: 'fixedCycle', cycle: d.cycle, ...(recurrence.type === 'daily' ? {} : { recurrence }) };
+  } else if (d.material === 'reviews') {
+    schedule = reviewsSchedule(d, toISODate(new Date()));
   } else if (d.material === 'none') {
     schedule = { kind: 'freeform', startDate: d.startDate, recurrence };
   } else {
@@ -399,6 +416,9 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       d.material = 'cycle';
       d.cycle = pick.cycle;
       d.defaultTitle = cycles[pick.cycle];
+    } else if (pick.kind === 'reviews') {
+      d.material = 'reviews';
+      d.defaultTitle = t.pReviews;
     } else {
       const { curriculum, section } = pick.ref;
       d.material = curriculum;
@@ -505,9 +525,9 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             {query.trim() && (
               <ul className="suggestions" aria-label={t.suggestions}>
                 {suggestionsFor(query, locale, t).map((s) => (
-                  <li key={s.pick.kind === 'cycle' ? s.pick.cycle : `${s.pick.ref.curriculum}/${s.pick.ref.section ?? ''}`}>
+                  <li key={s.pick.kind === 'cycle' ? s.pick.cycle : s.pick.kind === 'reviews' ? 'reviews' : `${s.pick.ref.curriculum}/${s.pick.ref.section ?? ''}`}>
                     <button type="button" className="preset" onClick={() => startFromPick(s.pick)}>
-                      {s.label} <small className="muted">{s.pick.kind === 'cycle' ? t.kindCycle : t.kindOwnPace}</small>
+                      {s.label} <small className="muted">{s.pick.kind === 'cycle' ? t.kindCycle : s.pick.kind === 'reviews' ? t.whenDaily : t.kindOwnPace}</small>
                     </button>
                   </li>
                 ))}
@@ -576,8 +596,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     const flexible = draft.when === 'perWeek' || draft.when === 'perMonth';
     /** A new track with its own list of steps: the list says what is studied, so there is no material to choose. */
     const listed = !draft.id && draft.steps.length > 0;
-    const sequential = draft.material !== 'cycle' && draft.material !== 'none';
-    const hasBuiltin = draft.material === 'cycle' || !!curriculum;
+    const sequential = draft.material !== 'cycle' && draft.material !== 'reviews' && draft.material !== 'none';
+    const hasBuiltin = draft.material === 'cycle' || draft.material === 'reviews' || !!curriculum;
     const chosenSection = curriculum?.sections.find((x) => x.name === draft.section) ?? curriculum?.sections[0];
     const sectionStart = chosenSection?.start ?? 1;
     const sectionCount = chosenSection?.count ?? 0;
@@ -587,6 +607,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     const materials: [Material, string][] = draft.judaism
       ? [
           ['cycle', t.matCycle],
+          ['reviews', t.matReviews],
           ['talmud', t.matTalmud],
           ['mishnah', t.matMishnah],
           ['yerushalmi', t.matText(textName('yerushalmi', locale, t))],
@@ -651,7 +672,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options are the keys of `materials`
               const material = e.target.value as Material;
               const c = getCurriculum(curriculumOf(material));
-              set({ material, section: c?.sections[0]?.name ?? '', unitInSection: '1', onlySection: false, until: '' });
+              set({ material, section: c?.sections[0]?.name ?? '', unitInSection: '1', onlySection: false, until: '', ...(material === 'reviews' ? { when: 'daily' as const } : {}) });
             }}
           >
             {materials.map(([k, label]) => (
@@ -662,6 +683,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </select>
         </label>
         )}
+
+        {draft.material === 'reviews' && <ReviewsFields value={draft} onChange={set} today={todayIso} />}
 
         {draft.material === 'cycle' && (
           <label className="field">
@@ -820,7 +843,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         {draft.material === 'units' && (draft.totalUnits.trim() || draft.goal === 'exam' || draft.finishBy) && (
           <label className="field narrow">
             <span>{draft.goal === 'exam' ? t.examDate : t.finishBy}</span>
-            <input type="date" min={paceFrom(draft)} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
+            <DateInput min={paceFrom(draft)} value={draft.finishBy} onChange={(e) => set({ finishBy: e.target.value })} />
             {typeof finishPace(draft) === 'number' && <small className="muted">{t.paceHint(finishPace(draft) ?? 0)}</small>}
           </label>
         )}
@@ -829,12 +852,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
 
         <section className="form-section">
           <h3>{t.formSchedule}</h3>
-        <WhenFields value={draft} onChange={set} kinds={WHENS} timeOptional hebrewMonths />
+        <WhenFields value={draft} onChange={set} kinds={draft.material === 'reviews' ? [] : WHENS} timeOptional hebrewMonths />
 
-        {draft.material !== 'cycle' && (
+        {draft.material !== 'cycle' && draft.material !== 'reviews' && (
           <label className="field narrow">
             <span>{t.startDate}</span>
-            <input type="date" required value={draft.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+            <DateInput required value={draft.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </label>
         )}
 
@@ -843,6 +866,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}
             {t.remindAtStart}
           </label>
+        )}
+        {draft.timed && !flexible && draft.remindAtStart && (
+          <>
+            <LeadPicker label={t.remindWhen} units={SAME_DAY_UNITS} initial={minutesToLead(draft.remindLead)} onChange={(lead) => set({ remindLead: lead ? leadMinutes(lead) : 0 })} />
+            {draft.remindLead > 0 && <p className="muted small" role="status">{t.remindComesAt(minutesBefore(draft.timeStart, draft.remindLead))}</p>}
+          </>
         )}
 
         {sequential && !flexible && (
@@ -864,7 +893,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         </section>
 
         <details className="form-more" ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = "1"; el.open = hasMoreFields(draft); } }}>
-          <summary>{t.moreOptions}</summary>
+          <MoreOptionsSummary inside={t.moreInTrack} />
         <label className="field narrow">
           <span>{t.minutesPerSession}</span>
           <input type="number" min={1} max={600} value={draft.sessionMinutes} onChange={(e) => set({ sessionMinutes: e.target.value })} />

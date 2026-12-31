@@ -16,11 +16,13 @@ import {
   trackingSince,
   type ISODate,
   type Repository,
+  type SessionPart,
   type StudyTrack,
 } from '@kavanu/core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useGroups, useLocale, useRepo } from '../context';
-import { intlFor, type Locale } from '../i18n';
+import { hebrewDateText, useWithHebrewDate } from '../hebrewDate';
+import { intlFor } from '../i18n';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { isNative } from '../platform/notifications';
 import { DayMeetings, meetingsOnDay } from './DayMeetings';
@@ -55,6 +57,22 @@ function appLinkLabel(t: { openInShasRadar: string; openInOtVaOt: string; openIn
       return t.openInOtVaOt;
     case 'helechVaRuach':
       return t.openInHelechVaRuach;
+  }
+}
+
+/** What one part of a day with built-in reviews is, in words. */
+function partLabel(t: ReturnType<typeof useLocale>['t'], { role, count }: SessionPart): string {
+  switch (role) {
+    case 'previous':
+      return t.partPrevious(count);
+    case 'new':
+      return t.partNew;
+    case 'again':
+      return t.partAgain;
+    case 'review':
+      return t.partReview(count);
+    case 'week':
+      return t.partWeek;
   }
 }
 
@@ -131,18 +149,6 @@ function sameDayOfMonth(date: ISODate, month: MonthModel, step: 1 | -1, hebrew: 
   return addDays(first, Math.min(dayOf(date), dayOf(last)) - 1);
 }
 
-/** A Hebrew date in the reader's language. hebcal has no French, and its English ordinals ("2nd of Kislev") do not belong in a French sentence. */
-function hebrewDateText(hd: HDate, locale: Locale): string {
-  switch (locale) {
-    case 'he':
-      return hd.renderGematriya(true);
-    case 'en':
-      return hd.render('en');
-    case 'fr':
-      return `${hd.getDate()} ${hd.getMonthName()} ${hd.getFullYear()}`;
-  }
-}
-
 /** The day a key moves the grid to from `date`, or null for a key the grid does not handle. */
 function keyTarget(key: string, date: ISODate, forward: 1 | -1, month: MonthModel, hebrew: boolean): ISODate | null {
   switch (key) {
@@ -176,6 +182,7 @@ interface CalendarViewProps {
 export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: CalendarViewProps) {
   const repo = useRepo();
   const { locale, t } = useLocale();
+  const withHebrew = useWithHebrewDate();
   const [panel, setPanel] = useState<{ trackId: string; kind: 'link' | 'remind' | 'note' } | null>(null);
   /** The study whose secondary actions (link, reminder, calendar) are showing. */
   const [moreFor, setMoreFor] = useState<string | null>(null);
@@ -263,7 +270,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
   const gregorianText = new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long', year: 'numeric' }).format(
     toLocalDate(selected),
   );
-  const hebrewText = hebrewDateText(selectedHd, locale);
+  const hebrewText = hebrewDateText(selected, locale);
   const selectedOther = hebrew ? gregorianText : hebrewText;
   const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', defaultsForLanguage(navigator.language).israel)) ?? [])
     .map((ev) => ev.render(locale === 'he' ? 'he' : 'en'))
@@ -372,6 +379,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                           {groupName}
                         </span>
                       )}
+                      {s.reviewing && <span className="chip chip-review">{t.reviewsChip}</span>}
                       {run > 1 && <span className="chip chip-streak">{t.streak(run)}</span>}
                       {track.time && (
                         <span className="chip" dir="ltr">
@@ -380,6 +388,17 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                       )}
                     </div>
                     <span className="session-title">{(locale === 'he' && s.labelHe) || s.label}</span>
+                    {s.parts && (
+                      <ul className="session-parts">
+                        {s.parts.map((part) => (
+                          <li key={part.role} className={part.role === 'new' || part.role === 'review' ? 'main-part' : undefined}>
+                            <span>{partLabel(t, part)}</span>
+                            <span className="part-place">{locale === 'he' ? part.labelHe : part.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {s.weekend && dayOfWeek(selected) === 5 && <span className="session-notes">{s.weekend === 'same' ? t.weekendSame : t.weekendSplit}</span>}
                     {quota && (
                       <span className={quota.done >= quota.target ? 'session-streak' : 'session-quota'}>
                         {t.quota(quota.done, quota.target, quota.per)}
@@ -388,7 +407,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                     {finish && section && finished && <span className="session-streak">{t.sectionDone(section)}</span>}
                     {finish && section && !finished && selected >= today && (
                       <span className="session-quota">
-                        {t.sectionEnds(section, new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long' }).format(toLocalDate(finish.date)))}
+                        {t.sectionEnds(section, withHebrew(new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long' }).format(toLocalDate(finish.date)), finish.date, { year: false }))}
                       </span>
                     )}
                     {track.notes && <span className="session-notes">{track.notes}</span>}
@@ -610,7 +629,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                 if (date === selected) classes.push('is-selected');
                 const label = [
                   dayLabel.format(toLocalDate(date)),
-                  hebrewDateText(hd, locale),
+                  hebrewDateText(date, locale),
                   daySessions.length > 0 ? t.doneOf(dayDone, daySessions.length) : meetingCount === 0 && t.dayNothing,
                   meetingCount > 0 && t.dayMeetingCount(meetingCount),
                 ].filter(Boolean).join(', ');

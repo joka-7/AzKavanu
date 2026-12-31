@@ -4,6 +4,7 @@ import {
   Repository,
   SchemaTooNewError,
   TRACK_EARLIER_SCHEMA_VERSION,
+  TRACK_REVIEWS_SCHEMA_VERSION,
   addDays,
   adoptPlan,
   getCurriculum,
@@ -198,6 +199,6 @@ describe('a track saved by an earlier version', () => {
     expect(repo.session(after, TODAY)).toMatchObject({ firstUnit: bavaMetzia.start + 7, lastUnit: bavaMetzia.start + 8 });
     // An older app would drop the earlier plan and jump, so it must refuse the document.
     expect(repo.getDoc('tracks').schemaVersion).toBe(TRACK_EARLIER_SCHEMA_VERSION);
-    expect(() => parseDoc('tracks', { ...saved, schemaVersion: TRACK_EARLIER_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
+    expect(() => parseDoc('tracks', { ...saved, schemaVersion: TRACK_REVIEWS_SCHEMA_VERSION + 1 })).toThrow(SchemaTooNewError);
   });
 });

@@ -104,7 +104,7 @@ test('the introduction opens on a first visit, not again after it is closed, and
   const intro = page.getByRole('dialog', { name: 'How the app works' });
   await page.goto('/');
   await expect(intro.getByText('1 of 5')).toBeVisible();
-  for (const [step, heading] of [[2, 'December|January|February|March|April|May|June|July|August|September|October|November'], [3, 'Tracks'], [4, 'Meetings'], [5, 'Language']] as const) {
+  for (const [step, heading] of [[2, 'December|January|February|March|April|May|June|July|August|September|October|November'], [3, 'Tracks'], [4, 'Meetings'], [5, 'Display']] as const) {
     await intro.getByRole('button', { name: 'Next' }).click();
     await expect(intro.getByText(`${step} of 5`)).toBeVisible();
     // The app under it is inert, so its headings are found by their text and not by their role.

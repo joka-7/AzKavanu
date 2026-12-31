@@ -3,7 +3,8 @@ import type { strings } from './i18n';
 
 type T = (typeof strings)['en'];
 
-export type Material = 'cycle' | Exclude<CurriculumId, 'custom'> | 'units' | 'none';
+/** `reviews` is the Talmud with built-in reviews, which has a schedule of its own. */
+export type Material = 'cycle' | 'reviews' | Exclude<CurriculumId, 'custom'> | 'units' | 'none';
 export type When = 'daily' | 'weekly' | 'monthly' | 'perWeek' | 'perMonth';
 
 /** Starting values for the track form; everything stays editable afterwards. */
@@ -52,6 +53,7 @@ const JUDAISM: PresetGroup[] = [
     title: (t) => t.catTalmud,
     presets: [
       cycle('dafYomi'),
+      { key: 'reviews', label: (t) => t.pReviews, material: 'reviews', when: 'daily' },
       { key: 'talmudOwn', label: (t) => t.pTalmudOwn, material: 'talmud', when: 'perWeek', times: 2 },
       cycle('dirshuAmudYomi'),
       cycle('dafWeekly'),
@@ -174,5 +176,5 @@ export const CATEGORIES: Category[] = [
 ];
 
 export function curriculumOf(material: Material): CurriculumId {
-  return material === 'cycle' || material === 'units' || material === 'none' ? 'custom' : material;
+  return material === 'cycle' || material === 'reviews' || material === 'units' || material === 'none' ? 'custom' : material;
 }

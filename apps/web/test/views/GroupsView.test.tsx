@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
+import { GroupManager, MemoryDrive, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSealer, WebCryptoSigner, type TrackInput } from '@kavanu/core';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AccessTokenSource } from '../../src/platform/googleAuth';
+import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
 import { SyncController } from '../../src/services';
+import { meetingLead, meetingNotifications } from '../../src/meetingReminders';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
 import { answerConfirm, renderWith, setTime, testServices, timeOf } from '../services';
@@ -514,10 +516,11 @@ describe('GroupsView joining a group that approves its members', () => {
     await settle();
     fireEvent.change(screen.getByRole('textbox', { name: 'Your phone number, so the organizer can tell it is you' }), { target: { value: '050-123-4567' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
-    await settle();
-    await dana.groups.sync();
 
-    expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+    await waitFor(async () => {
+      await dana.groups.sync();
+      expect(dana.groups.groups()[0]!.pending).toEqual([expect.objectContaining({ displayName: 'Eli', contact: '050-123-4567' })]);
+    });
   });
 });
 
@@ -557,6 +560,55 @@ describe('GroupsView joining from a link without the owner key', () => {
     await settle();
 
     expect(Object.keys(eli.repo.memberships())).toHaveLength(1);
+  });
+});
+
+describe('GroupsView joining on a second device of the same person', () => {
+  beforeEach(() => localStorage.setItem('kavanu.driveConnected', '1'));
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  const signedIn: AccessTokenSource = {
+    getAccessToken: async () => 'token',
+    renew: async () => 'token',
+    needsRenewal: () => false,
+    setAccountHint: () => {},
+    preload: () => {},
+    invalidate: () => {},
+    signOut: async () => {},
+    hasGroupAccess: () => true,
+    requestGroupAccess: async () => true,
+  };
+
+  async function device(name: string, files: MemoryGroupFiles, drive: MemoryDrive) {
+    const p = await person(name, files);
+    const account = Object.assign(drive, { account: async () => ({ id: 'eli', email: 'eli@example.org' }) });
+    const sync = new SyncController(p.repo, p.store, { auth: signedIn, drive: account, groups: p.groups, groupFiles: new GoogleGroupFiles(async () => 'unused') });
+    return { ...p, sync };
+  }
+
+  it('stays the same member when the phone joined and this device has not synced since', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    const id = await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id });
+    const { driveFileId: fileId, ownerKey } = dana.repo.memberships()[id]!;
+    const elisDrive = new MemoryDrive();
+    const phone = await device('Eli', files, elisDrive);
+    await phone.groups.joinGroup({ fileId, displayName: 'Eli', trackId: null, ownerKey: ownerKey! });
+    await phone.sync.syncNow();
+    const laptop = await device('Eli-laptop', files, elisDrive);
+    renderWith(await testServices({ repo: laptop.repo, sync: laptop.sync }), <GroupsView kind="study" join={{ fileId, ownerKey: ownerKey! }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await settle();
+    await dana.groups.sync();
+
+    expect(laptop.repo.memberships()[id]!.memberId).toBe(phone.repo.memberships()[id]!.memberId);
+    expect(dana.groups.groups()[0]!.members).toHaveLength(2);
   });
 });
 
@@ -634,6 +686,28 @@ describe('GroupsView meetings', () => {
     expect(decodeURIComponent(share)).toContain('Zoom opens at 19:25');
     expect(decodeURIComponent(share)).toContain('Join my meeting "Study evening"');
     expect(decodeURIComponent(share)).not.toContain('study group');
+  });
+
+  it('reminds of a meeting as chosen, unless the person answered no', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const id = await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30' });
+    const planned = () => meetingNotifications(dana.repo, dana.groups.groups(), new Date('2099-11-16T00:00:00Z'), 14);
+    await showMeetings(dana);
+    expect(planned()).toEqual([]);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Remind me of the meeting' }), { target: { value: 'before' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), { target: { value: '1' } });
+    await settle();
+    expect(meetingLead(dana.repo, id)).toEqual({ amount: 1, unit: 'minutes' });
+    expect(planned()).toMatchObject([{ title: 'Study evening', fireAt: Date.parse('2099-11-17T19:29+02:00') }]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Unit of time' }), { target: { value: 'hours' } });
+    await settle();
+    expect(planned()).toMatchObject([{ fireAt: Date.parse('2099-11-17T18:30+02:00') }]);
+    expect(screen.getByRole('alert').textContent).toContain('it will not arrive');
+
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    await settle();
+    expect(planned()).toEqual([]);
   });
 
   it('shows no join button when the note holds no WhatsApp group link', async () => {

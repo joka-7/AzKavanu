@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   shots:
-    name: Tour pictures (temporary)
+    name: Pictures (temporary)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -17,13 +17,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install chromium
-      - run: |
-          python3 -m http.server 5055 -d apps/hub >/dev/null 2>&1 &
-          sleep 1
-          npx playwright test tour.spec.ts --project phone --trace off
+      - run: npx playwright test reviews-shots.spec.ts --project phone --trace off
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f shots
-          git commit -qm "chore: pictures of the tour, not for merging"
+          git commit -qm "chore: pictures of the reviews track, not for merging"
           git push origin HEAD:shots/tour

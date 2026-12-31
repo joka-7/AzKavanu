@@ -8,6 +8,7 @@ import { followAppLinks } from './platform/appLinks';
 import { isNative } from './platform/notifications';
 import { ConfirmProvider } from './confirm';
 import { createServices } from './services';
+import { applyTheme } from './theme';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/heebo/wght.css';
 import '@fontsource-variable/noto-serif-hebrew/wght.css';
@@ -31,6 +32,8 @@ if (!isNative) {
 }
 
 if (isNative) followAppLinks();
+
+applyTheme();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('index.html has no #root element');

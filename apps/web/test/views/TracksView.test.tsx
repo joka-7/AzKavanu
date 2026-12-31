@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { getCurriculum, importPath, parsePathExport } from '@kavanu/core';
+import { SHARED_REVIEW_ORDER, getCurriculum, importPath, parsePathExport, toISODate } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
 import { answerConfirm, renderWith, setTime, testServices } from '../services';
@@ -38,6 +38,69 @@ describe('TracksView', () => {
 
     expect(base.repo.tracks()).toHaveLength(1);
     expect(calls).toBe(asked);
+  });
+
+  describe('the Talmud with reviews', () => {
+    async function openReviews() {
+      const services = await testServices();
+      renderWith(services, <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Judaism' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Gemara with reviews' }));
+      return services;
+    }
+
+    it('joins the current order from today, with nothing else to choose', async () => {
+      const { repo } = await openReviews();
+      expect(screen.queryByRole('group', { name: 'When' })).toBeNull();
+
+      await submit();
+
+      const today = toISODate(new Date());
+      expect(repo.tracks()[0]).toMatchObject({ title: 'Gemara with reviews', schedule: { kind: 'talmudReviews', startDate: today, order: SHARED_REVIEW_ORDER }, link: { provider: 'builtin' } });
+    });
+
+    it('starts a chosen tractate on the Sunday after a chosen date, and opens again as it was saved', async () => {
+      const { repo } = await openReviews();
+      fireEvent.click(screen.getByRole('radio', { name: /Start on a date of my own/ }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'Tractate' }), { target: { value: 'Makkot' } });
+      fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: '2027-01-06' } });
+      expect(screen.getByText(/always starts on a Sunday: 10 January 2027/)).toBeTruthy();
+
+      await submit();
+
+      const schedule = { kind: 'talmudReviews', startDate: '2027-01-10', order: { date: '2027-01-10', tractate: 'Makkot' } };
+      expect(repo.tracks()[0]?.schedule).toEqual(schedule);
+      fireEvent.click(screen.getByRole('button', { name: /^Edit/ }));
+      expect(screen.getByRole<HTMLInputElement>('radio', { name: /Start on a date of my own/ }).checked).toBe(true);
+      await submit();
+      expect(repo.tracks()[0]?.schedule).toEqual(schedule);
+    });
+
+    it('keeps the day it was joined when only its name is edited', async () => {
+      const services = await testServices();
+      const schedule = { kind: 'talmudReviews' as const, startDate: '2026-12-31', order: SHARED_REVIEW_ORDER };
+      await services.repo.saveTrack({ title: 'Gemara', color: '#27408b', schedule, link: { provider: 'builtin' }, reminders: [], archived: false });
+      renderWith(services, <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: /^Edit/ }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mine' } });
+
+      await submit();
+
+      expect(services.repo.tracks()[0]).toMatchObject({ title: 'Mine', schedule });
+    });
+
+    it('is found by its name in the search', async () => {
+      const services = await testServices();
+      renderWith(services, <TracksView />);
+      fireEvent.click(screen.getByRole('button', { name: 'New track' }));
+      fireEvent.change(screen.getByRole('searchbox', { name: 'What do you want to study?' }), { target: { value: 'gemara with' } });
+      fireEvent.click(screen.getByRole('button', { name: /Gemara with reviews/ }));
+
+      await submit();
+
+      expect(services.repo.tracks()[0]?.schedule.kind).toBe('talmudReviews');
+    });
   });
 
   describe('searching for what to study', () => {
@@ -237,6 +300,7 @@ describe('TracksView', () => {
 
     expect(options).toEqual([
       'An established cycle',
+      'Talmud, a daf a day with reviews',
       'Talmud, daf by daf',
       'Mishnah, one by one',
       'Jerusalem Talmud, at my own pace',

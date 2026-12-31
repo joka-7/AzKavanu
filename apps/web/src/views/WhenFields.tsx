@@ -17,7 +17,7 @@ function anchoredDays(kind: WhenKind, anchorDate: string | undefined): Partial<W
 interface Props {
   value: WhenValue;
   onChange: (patch: Partial<WhenValue>) => void;
-  /** Which repeats are offered, in this order. */
+  /** Which repeats are offered, in this order; none when the study itself says on which days it is. */
   kinds: readonly WhenKind[];
   /** True for a track, where "any time of day" is an answer; a meeting always has a time. */
   timeOptional: boolean;
@@ -45,16 +45,18 @@ export function WhenFields({ value, onChange, kinds, timeOptional, hebrewMonths,
   const showTime = value.timed || !timeOptional;
   return (
     <>
-      <fieldset className="field">
-        <legend>{t.when}</legend>
-        <div className="presets" role="group" aria-label={t.when}>
-          {kinds.map((k) => (
-            <button type="button" key={k} className="preset" aria-pressed={value.when === k} onClick={() => onChange({ when: k, ...anchoredDays(k, anchorDate) })}>
-              {labels[k]}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {kinds.length > 0 && (
+        <fieldset className="field">
+          <legend>{t.when}</legend>
+          <div className="presets" role="group" aria-label={t.when}>
+            {kinds.map((k) => (
+              <button type="button" key={k} className="preset" aria-pressed={value.when === k} onClick={() => onChange({ when: k, ...anchoredDays(k, anchorDate) })}>
+                {labels[k]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {value.when === 'weekly' && (
         <div className="days" role="group" aria-label={t.whenWeekly}>
