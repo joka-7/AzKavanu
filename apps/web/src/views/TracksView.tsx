@@ -34,12 +34,13 @@ import { ensurePermission } from '../platform/notifications';
 import { AiTrackPanel } from './AiTrackPanel';
 import { ReminderOrCalendar } from './ReminderOrCalendar';
 import { MoreOptionsSummary } from './MoreOptionsSummary';
-import { SAME_DAY_UNITS, leadMinutes, minutesBefore, minutesBetween, minutesToLead } from '../reminderLead';
+import { AT_START, SAME_DAY_UNITS, isAtStart, leadMinutes, minutesBefore, minutesBetween, minutesToLead } from '../reminderLead';
 import { DateInput } from './DateInput';
 import { ReviewsFields, reviewsSchedule, reviewsValue, type ReviewsValue } from './ReviewsFields';
 import { LeadPicker } from './LeadPicker';
 import { Icon } from './Icon';
 import { WeekdayPicker } from './WeekdayPicker';
+import { savedHours } from '../savedHours';
 import { CATEGORIES, curriculumOf, type Category, type Material, type Preset } from '../presets';
 import { TimeField } from './TimeField';
 import { WhenFields } from './WhenFields';
@@ -52,9 +53,6 @@ export const COLORS = ['#3f4eb5', '#256858', '#1d69a6', '#436a3e', '#c05621', '#
 function withDays({ days: _previous, ...rule }: ReminderRule, days: readonly number[]): ReminderRule {
   return days.length ? { ...rule, days: [...days] } : rule;
 }
-
-/** Id of the reminder that is tied to the session's start time. */
-const AT_START = 'at-start';
 
 /** The repeats a track can have. */
 const WHENS: readonly WhenKind[] = ['daily', 'weekly', 'monthly', 'perWeek', 'perMonth'];
@@ -92,6 +90,8 @@ interface Draft extends WhenValue, ReviewsValue {
   remindAtStart: boolean;
   /** Minutes before the session that its reminder comes. */
   remindLead: number;
+  /** Form only, in a browser: open the calendar once the track is saved. */
+  addToCalendar: boolean;
   /** `key` exists only in the form, to keep each row's identity while rows are removed. */
   extraLinks: { key: string; label: string; urlTemplate: string }[];
   /** The named units of a track that has its own list of them, such as a learning path. */
@@ -138,6 +138,7 @@ function blankDraft(count: number): Draft {
     timeStart: '20:00',
     remindAtStart: true,
     remindLead: 0,
+    addToCalendar: true,
     extraLinks: [],
     steps: [],
     reminders: [],
@@ -155,13 +156,13 @@ function toDraft(t: UnsavedTrack & { id?: string }, doneDates: readonly string[]
   if (t.id) d.id = t.id;
   d.title = t.title;
   d.color = t.color;
-  d.reminders = t.reminders.filter((r) => !r.id.startsWith(AT_START));
+  d.reminders = t.reminders.filter((r) => !isAtStart(r));
   d.timed = !!t.time;
   if (t.time) {
     d.timeStart = t.time.start;
     d.perDay = t.time.dayStarts !== undefined;
     d.dayStarts = { ...t.time.dayStarts };
-    const atStart = t.reminders.find((r) => r.id.startsWith(AT_START));
+    const atStart = t.reminders.find(isAtStart);
     d.remindAtStart = atStart !== undefined;
     // A weekday's own reminder carries that day's start in its id.
     if (atStart) d.remindLead = minutesBetween(atStart.time, atStart.id.slice(AT_START.length + 1) || t.time.start);
@@ -217,8 +218,11 @@ function toDraft(t: UnsavedTrack & { id?: string }, doneDates: readonly string[]
 }
 
 // Optional fields stay folded away unless the track already uses one of them.
-const hasMoreFields = (d: Draft): boolean =>
-  Boolean(d.sessionMinutes.trim() || d.urlTemplate.trim() || d.extraLinks.length || d.notes.trim() || d.reminders.length);
+const hasMoreFields = (d: Draft, withReminders: boolean): boolean =>
+  Boolean(d.sessionMinutes.trim() || d.urlTemplate.trim() || d.extraLinks.length || d.notes.trim() || (withReminders && d.reminders.length));
+
+/** A number of times a week or month, on no fixed days. */
+const isFlexible = (d: Draft): boolean => d.when === 'perWeek' || d.when === 'perMonth';
 
 const withJudaism = (d: Draft): Draft => ({ ...d, judaism: isJudaism(d) });
 
@@ -236,6 +240,19 @@ function finishPace(d: Draft): number | null | undefined {
   const remaining = int(d.totalUnits, 1) - int(d.startUnit, 1) + 1;
   return remaining < 1 ? undefined : unitsPerSessionToFinish(remaining, toRecurrence(d), paceFrom(d), d.finishBy);
 }
+
+/**
+ * What a browser saves as the reminders of a track, which it neither shows nor offers: the ones it already has, for the
+ * person's Android app. Only those tied to the start of the study follow it, when this edit moves it.
+ */
+function keptReminders(track: StudyTrack | undefined, opened: Draft | null, d: Draft): ReminderRule[] {
+  if (!track || !opened || !track.reminders.some(isAtStart)) return [...(track?.reminders ?? [])];
+  const moved = JSON.stringify(startsOf(opened)) !== JSON.stringify(startsOf(d));
+  return moved ? startsOf(d).concat(d.reminders) : [...track.reminders];
+}
+
+/** The reminders tied to the start of the study, as the form has it: none for a study at any time of day. */
+const startsOf = (d: Draft): ReminderRule[] => (d.timed && d.remindAtStart ? startReminders(d) : []);
 
 /** One reminder at the usual start, and one per weekday that starts at its own time, so that day is reminded at its own time. */
 function startReminders(d: Draft): ReminderRule[] {
@@ -298,7 +315,7 @@ function toInput(d: Draft): TrackInput {
     color: d.color,
     archived: false,
     reminders: [
-      ...(d.timed && d.remindAtStart ? startReminders(d) : []),
+      ...startsOf(d),
       ...d.reminders,
     ],
     ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
@@ -450,18 +467,22 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     setQuery('');
   };
 
+  /** In a browser the calendar does the reminding, so the form of a study at a fixed time offers it; a group form asks about the calendar by itself. */
+  const offersCalendar = (d: Draft) => !notifier && !onSaved && d.timed && !isFlexible(d);
+
   const save = async () => {
     if (!draft) return;
     try {
       if (finishPace(draft) === null) return setError(t.errPace);
-      const input = toInput(draft);
+      const track = draft.id ? repo.track(draft.id) : undefined;
+      const input = notifier ? toInput(draft) : { ...toInput(draft), reminders: keptReminders(track, opened, draft) };
       if (!input.title) return setError(t.errTitleRequired);
       // Asked while the tap still counts as the person's own action; the track is saved whatever they answer.
-      if (input.reminders.length) void ensurePermission(notifier).then(replanReminders);
-      const track = draft.id ? repo.track(draft.id) : undefined;
+      if (notifier && input.reminders.length) void ensurePermission(notifier).then(replanReminders);
       const saved = await repo.saveTrack(track && opened ? { ...input, schedule: editedSchedule(track, opened, input.schedule, repo.doneDates(track.id)) } : input);
       setDraft(null);
       setError(null);
+      if (offersCalendar(draft) && draft.addToCalendar) setCalendarFor(saved);
       onSaved?.(saved.id);
     } catch (err) {
       // A form value the track schema refuses; the raw validation text means nothing to the reader.
@@ -593,7 +614,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
 
   if (draft) {
     const curriculum = getCurriculum(curriculumOf(draft.material));
-    const flexible = draft.when === 'perWeek' || draft.when === 'perMonth';
+    const flexible = isFlexible(draft);
     /** A new track with its own list of steps: the list says what is studied, so there is no material to choose. */
     const listed = !draft.id && draft.steps.length > 0;
     const sequential = draft.material !== 'cycle' && draft.material !== 'reviews' && draft.material !== 'none';
@@ -861,13 +882,19 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           </label>
         )}
 
-        {draft.timed && !flexible && (
+        {offersCalendar(draft) && (
+          <label className="choice">
+            <input type="checkbox" checked={draft.addToCalendar} onChange={(e) => set({ addToCalendar: e.target.checked })} />{' '}
+            {t.calendarAfterSave}
+          </label>
+        )}
+        {notifier && draft.timed && !flexible && (
           <label className="choice">
             <input type="checkbox" checked={draft.remindAtStart} onChange={(e) => set({ remindAtStart: e.target.checked })} />{' '}
             {t.remindAtStart}
           </label>
         )}
-        {draft.timed && !flexible && draft.remindAtStart && (
+        {notifier && draft.timed && !flexible && draft.remindAtStart && (
           <>
             <LeadPicker label={t.remindWhen} units={SAME_DAY_UNITS} initial={minutesToLead(draft.remindLead)} onChange={(lead) => set({ remindLead: lead ? leadMinutes(lead) : 0 })} />
             {draft.remindLead > 0 && <p className="muted small" role="status">{t.remindComesAt(minutesBefore(draft.timeStart, draft.remindLead))}</p>}
@@ -892,8 +919,8 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
 
         </section>
 
-        <details className="form-more" ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = "1"; el.open = hasMoreFields(draft); } }}>
-          <MoreOptionsSummary inside={t.moreInTrack} />
+        <details className="form-more" ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = "1"; el.open = hasMoreFields(draft, notifier !== null); } }}>
+          <MoreOptionsSummary inside={notifier ? t.moreInTrackNative : t.moreInTrack} />
         <label className="field narrow">
           <span>{t.minutesPerSession}</span>
           <input type="number" min={1} max={600} value={draft.sessionMinutes} onChange={(e) => set({ sessionMinutes: e.target.value })} />
@@ -958,50 +985,52 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           <textarea rows={2} maxLength={500} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
         </label>
 
-        <fieldset className="field">
-          <legend>{t.reminders}</legend>
-          {draft.reminders.map((r, i) => (
-            <div className="reminder" key={r.id}>
-              <TimeField
-                label={t.reminders}
-                value={r.time}
-                onChange={(v) => set({ reminders: draft.reminders.map((x, j) => (j === i ? { ...x, time: v } : x)) })}
-              />
-              <label>
-                <input
-                  type="checkbox"
-                  checked={r.onlyIfNotDone}
-                  onChange={(e) =>
-                    set({ reminders: draft.reminders.map((x, j) => (j === i ? { ...x, onlyIfNotDone: e.target.checked } : x)) })
-                  }
-                />{' '}
-                {t.onlyIfNotDone}
-              </label>
-              <WeekdayPicker
-                selected={r.days ?? []}
-                onChange={(days) => set({ reminders: draft.reminders.map((x, j) => (j === i ? withDays(x, days) : x)) })}
-              />
-              <button type="button" className="btn" onClick={() => set({ reminders: draft.reminders.filter((_, j) => j !== i) })}>
-                <Icon name="trash" />
-                {t.removeReminder}
+        {notifier && (
+          <fieldset className="field">
+            <legend>{t.reminders}</legend>
+            {draft.reminders.map((r, i) => (
+              <div className="reminder" key={r.id}>
+                <TimeField
+                  label={t.reminders}
+                  value={r.time}
+                  onChange={(v) => set({ reminders: draft.reminders.map((x, j) => (j === i ? { ...x, time: v } : x)) })}
+                />
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={r.onlyIfNotDone}
+                    onChange={(e) =>
+                      set({ reminders: draft.reminders.map((x, j) => (j === i ? { ...x, onlyIfNotDone: e.target.checked } : x)) })
+                    }
+                  />{' '}
+                  {t.onlyIfNotDone}
+                </label>
+                <WeekdayPicker
+                  selected={r.days ?? []}
+                  onChange={(days) => set({ reminders: draft.reminders.map((x, j) => (j === i ? withDays(x, days) : x)) })}
+                />
+                <button type="button" className="btn" onClick={() => set({ reminders: draft.reminders.filter((_, j) => j !== i) })}>
+                  <Icon name="trash" />
+                  {t.removeReminder}
+                </button>
+              </div>
+            ))}
+            {draft.reminders.length < 10 && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  set({
+                    reminders: [...draft.reminders, { id: `r_${crypto.randomUUID().slice(0, 8)}`, time: '20:00', onlyIfNotDone: true }],
+                  })
+                }
+              >
+                <Icon name="plus" />
+                {t.addReminder}
               </button>
-            </div>
-          ))}
-          {draft.reminders.length < 10 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                set({
-                  reminders: [...draft.reminders, { id: `r_${crypto.randomUUID().slice(0, 8)}`, time: '20:00', onlyIfNotDone: true }],
-                })
-              }
-            >
-              <Icon name="plus" />
-              {t.addReminder}
-            </button>
-          )}
-        </fieldset>
+            )}
+          </fieldset>
+        )}
 
         </details>
 
@@ -1077,7 +1106,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
         <ul className="track-list">
           {tracks.map((tr) => {
             const current = repo.session(tr, todayIso);
-            const times = tr.reminders.map((r) => r.time).sort().join(', ');
+            const times = (notifier ? tr.reminders.map((r) => r.time).sort() : savedHours(tr)).join(', ');
             return (
               <li key={tr.id} style={{ '--track': tr.color }}>
                 <div className="track-text">
@@ -1089,16 +1118,16 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
                       <span className="unit">{(locale === 'he' && current.labelHe) || current.label}</span>
                     </span>
                   )}
-                  {times && <span className="chip">{t.reminderChip(times)}</span>}
+                  {notifier && times && <span className="chip">{t.reminderChip(times)}</span>}
                   {tr.sessionMinutes && <span className="chip">{t.minutesChip(tr.sessionMinutes)}</span>}
                   {tr.goal && <span className="chip">{t.goalCountdown(tr.goal.kind, diffDays(tr.goal.date, todayIso))}</span>}
                   {tr.notes && <span className="muted small">{tr.notes}</span>}
                   <button type="button" className="session-link" onClick={() => setCalendarFor(tr)}>
-                    <Icon name="bell" />
-                    {t.remindersAndCalendar}
+                    <Icon name={notifier ? 'bell' : 'calendar'} />
+                    {notifier ? t.remindersAndCalendar : times ? `${t.addToCalendarBtn} · ${times}` : t.addToCalendarBtn}
                   </button>
                 </div>
-                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => openDraft(withJudaism(toDraft(tr, repo.doneDates(tr.id))))}>
+                <button className="more-btn" aria-label={`${t.edit}: ${tr.title}`} onClick={() => openDraft({ ...withJudaism(toDraft(tr, repo.doneDates(tr.id))), addToCalendar: false })}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
                   </svg>
@@ -1111,7 +1140,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
       {archived.length > 0 && (
         <details className="about">
           <summary>{t.archivedTracks(archived.length)}</summary>
-          <p className="muted small">{t.archivedHint}</p>
+          <p className="muted small">{notifier ? t.archivedHintNative : t.archivedHint}</p>
           <ul className="access-list">
             {archived.map((tr) => (
               <li key={tr.id}>

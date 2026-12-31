@@ -366,7 +366,7 @@ const COMING = 'coming';
 export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (withdrawn: boolean) => void }) {
   const confirm = useConfirm();
   const groups = useGroupManager();
-  const { sync } = useServices();
+  const { sync, notifier } = useServices();
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -517,18 +517,23 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         </label>
       )}
       <div className="actions group-actions meeting-actions">
-        {!polling && (
+        {!polling && isNative && (
+          <button className="btn primary" onClick={() => void addToCalendar()}>
+            <Icon name="calendar" />
+            {t.meetingCalendar}
+          </button>
+        )}
+        {!polling && !isNative && (
           <>
-            <button className="btn primary" onClick={() => void addToCalendar()}>
-              <Icon name="calendar" />
-              {t.meetingCalendar}
+            {specs.map((spec) => (
+              <a key={spec.uid} className="btn primary" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
+                <Icon name="calendar" />
+                {specs.length === 1 ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
+              </a>
+            ))}
+            <button className="btn" title={t.calendarFileHint} onClick={() => void addToCalendar()}>
+              {t.calendarFile}
             </button>
-            {!isNative &&
-              specs.map((spec) => (
-                <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
-                  {specs.length === 1 ? t.meetingGoogleCalendar : `${t.meetingGoogleCalendar} · ${spec.start}`}
-                </a>
-              ))}
           </>
         )}
         {owner && (
@@ -552,7 +557,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         )}
       </div>
 
-      {!polling && nextAt !== null && <MeetingReminder groupId={group.id} />}
+      {!polling && nextAt !== null && notifier && <MeetingReminder notifier={notifier} groupId={group.id} />}
       {!polling && <p className="muted small">{isNative ? t.nativeAlarmNote : t.meetingAlarmNote(MEETING_ALARM_MINUTES)}</p>}
       {notice && <p className="done-note" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}

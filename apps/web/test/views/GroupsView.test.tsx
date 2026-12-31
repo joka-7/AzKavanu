@@ -4,11 +4,11 @@ import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testi
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccessTokenSource } from '../../src/platform/googleAuth';
 import { GoogleGroupFiles } from '../../src/platform/googleGroupFiles';
-import { SyncController } from '../../src/services';
-import { meetingLead, meetingNotifications } from '../../src/meetingReminders';
+import { SyncController, type Services } from '../../src/services';
+import { meetingLead, meetingNotifications, setMeetingLead } from '../../src/meetingReminders';
 import { GroupsView } from '../../src/views/GroupsView';
 import { ServicesContext } from '../../src/context';
-import { answerConfirm, renderWith, setTime, testServices, timeOf } from '../services';
+import { answerConfirm, quietNotifier, renderWith, setTime, testServices, timeOf } from '../services';
 
 const TODAY = '2026-11-12';
 const daf: TrackInput = { title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false };
@@ -44,12 +44,12 @@ async function person(name: string, files: MemoryGroupFiles) {
 const STUDY_TAB = <GroupsView kind="study" join={null} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />;
 const MEETINGS_TAB = <GroupsView kind="meetings" joinedMeeting={null} meetingDraft={null} onMeetingDraftHandled={() => {}} onOpenSettings={() => {}} />;
 
-async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles, tab = STUDY_TAB) {
+async function show(p: Awaited<ReturnType<typeof person>>, files?: MemoryGroupFiles, tab = STUDY_TAB, notifier: Services['notifier'] = null) {
   const sync = new ConnectedSync(p.repo, p.store, null);
   sync.groups = p.groups;
   // The panel shares and lists people through the Google adapter; the in-memory files stand in for it.
   if (files) sync.groupFiles = Object.assign(files, { peopleWithAccess: async () => [] }) as unknown as GoogleGroupFiles;
-  renderWith(await testServices({ repo: p.repo, sync }), tab);
+  renderWith(await testServices({ repo: p.repo, sync, notifier }), tab);
 }
 
 const showMeetings = (p: Awaited<ReturnType<typeof person>>) => show(p, undefined, MEETINGS_TAB);
@@ -748,7 +748,7 @@ describe('GroupsView meetings', () => {
     const dana = await person('Dana', new MemoryGroupFiles());
     const id = await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30' });
     const planned = () => meetingNotifications(dana.repo, dana.groups.groups(), new Date('2099-11-16T00:00:00Z'), 14);
-    await showMeetings(dana);
+    await show(dana, undefined, MEETINGS_TAB, quietNotifier);
     expect(planned()).toEqual([]);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Remind me of the meeting' }), { target: { value: 'before' } });
@@ -764,6 +764,18 @@ describe('GroupsView meetings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'No' }));
     await settle();
     expect(planned()).toEqual([]);
+  });
+
+  it('offers Google Calendar first in a browser, and keeps the reminder saved for the Android app without showing it', async () => {
+    const dana = await person('Dana', new MemoryGroupFiles());
+    const id = await dana.groups.createMeeting({ ...meeting, startsAt: '2099-11-17T19:30' });
+    await setMeetingLead(dana.repo, id, { amount: 1, unit: 'hours' });
+    await showMeetings(dana);
+
+    expect(screen.getByRole('link', { name: 'Open in Google Calendar' }).className).toContain('primary');
+    expect(screen.getByRole('button', { name: 'File for another calendar' }).className).not.toContain('primary');
+    expect(screen.queryByRole('combobox', { name: 'Remind me of the meeting' })).toBeNull();
+    expect(meetingLead(dana.repo, id)).toEqual({ amount: 1, unit: 'hours' });
   });
 
   it('shows no join button when the note holds no WhatsApp group link', async () => {

@@ -27,11 +27,10 @@ export interface PlanOptions {
 }
 
 /**
- * The rules that apply on a date. A rule limited to weekdays replaces the every-day rules on those
+ * The rules that apply on a weekday (0 = Sunday). A rule limited to weekdays replaces the every-day rules on those
  * days, so "20:00 daily, but 14:00 on Fridays" fires once on a Friday, not twice.
  */
-function rulesFor(rules: readonly ReminderRule[], date: string): ReminderRule[] {
-  const weekday = dayOfWeek(date);
+export function rulesOnWeekday(rules: readonly ReminderRule[], weekday: number): ReminderRule[] {
   const chosen = rules.filter((r) => r.days?.length && r.days.includes(weekday));
   return chosen.length > 0 ? chosen : rules.filter((r) => !r.days?.length);
 }
@@ -62,7 +61,7 @@ export function planReminders(
       const quota = periodProgress(track.schedule, date, ctx.doneDates);
       if (quota && quota.done >= quota.target) continue;
       const done = isDoneOn(ctx.doneDates, date);
-      for (const rule of rulesFor(track.reminders, date)) {
+      for (const rule of rulesOnWeekday(track.reminders, dayOfWeek(date))) {
         if (rule.onlyIfNotDone && done) continue;
         if (opts.quietOnRestDays && isRestTime(date, rule.time, ctx.israel ?? true)) continue;
         const [h, m] = rule.time.split(':').map(Number);

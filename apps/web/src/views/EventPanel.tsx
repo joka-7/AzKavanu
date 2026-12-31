@@ -18,11 +18,13 @@ import { describeError } from '../errors';
 import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
 import { useLocale } from '../context';
+import { furtherHours, onWeekdays, whenFromReminders } from '../savedHours';
 import { DurationField } from './DurationField';
 import { MoreOptionsSummary } from './MoreOptionsSummary';
 import { Sheet } from './Sheet';
 import { WhenFields } from './WhenFields';
 import { DateInput } from './DateInput';
+import { Icon } from './Icon';
 import { LeadPicker } from './LeadPicker';
 import { leadMinutes } from '../reminderLead';
 import { dayStartsToStore, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
@@ -75,14 +77,17 @@ export function EventPanel({
   const [title, setTitle] = useState(defaultTitle ?? track.title);
   const [first, setFirst] = useState<ISODate>(date);
   // The track's own repeat to begin with; a number of times a week has no fixed days, so it starts as this weekday.
-  const [when, setWhen] = useState<WhenValue>(() => ({
+  const [openedWith] = useState<WhenValue>(() => ({
     ...whenFromRecurrence(ownRecurrence),
     ...(ownRecurrence.type === 'flexible' ? { when: 'weekly' as const, daysOfWeek: [dow] } : {}),
     timed: true,
     timeStart: track.time?.start ?? track.reminders[0]?.time ?? '20:00',
     perDay: track.time?.dayStarts !== undefined,
     dayStarts: { ...track.time?.dayStarts },
+    // In a browser this event is the reminder, so it takes over the hours that were saved as reminders.
+    ...(isNative ? {} : whenFromReminders(track, dow)),
   }));
+  const [when, setWhen] = useState(openedWith);
   const [lengthMin, setLengthMin] = useState(String(track.sessionMinutes ?? 30));
   const [every, setEvery] = useState('1');
   const [endType, setEndType] = useState<EventEnd['type']>('never');
@@ -112,18 +117,26 @@ export function EventPanel({
   const durationMin = Math.min(1440, Math.max(1, Math.floor(Number(lengthMin)) || 30));
   // Each distinct start time becomes one event, on the weekdays that use it.
   const ownStarts = dayStartsToStore({ ...when, daysOfWeek: weekdays }) ?? {};
+  const startOn = (day: number) => ownStarts[String(day)] ?? when.timeStart;
+  // Every other hour saved as a reminder gets an event too; an hour changed in the form does not come back beside the new one.
+  const further = isNative ? new Map<string, number[]>() : furtherHours(track, (day) => [openedWith.dayStarts[String(day)] ?? openedWith.timeStart, startOn(day)]);
   const weekdaysByStart = new Map<string, number[]>();
   if (repeat.freq === 'weekly') {
     for (const day of weekdays) {
-      const start = ownStarts[String(day)] ?? when.timeStart;
+      const start = startOn(day);
       weekdaysByStart.set(start, [...(weekdaysByStart.get(start) ?? []), day]);
     }
-  } else {
-    weekdaysByStart.set(when.timeStart, []);
+    for (const [start, days] of further) {
+      const chosen = days.filter((day) => weekdays.includes(day));
+      if (chosen.length > 0) weekdaysByStart.set(start, [...(weekdaysByStart.get(start) ?? []), ...chosen]);
+    }
   }
-  const specs: EventSpec[] = [...weekdaysByStart].map(([start, startDays]) => {
-    const own: EventRepeat = repeat.freq === 'weekly' ? { ...repeat, days: startDays } : repeat;
-    const date0 = repeat.freq === 'weekly' ? firstOn(first, startDays) : first;
+  const starts: { start: string; repeat: EventRepeat }[] =
+    repeat.freq === 'weekly'
+      ? [...weekdaysByStart].map(([start, days]) => ({ start, repeat: { ...repeat, days } }))
+      : [{ start: when.timeStart, repeat }, ...[...further].map(([start, days]) => ({ start, repeat: onWeekdays(repeat, days) }))];
+  const specs: EventSpec[] = starts.map(({ start, repeat: own }) => {
+    const date0 = own.freq === 'weekly' ? firstOn(first, own.days ?? []) : first;
     return {
       uid: `${track.id}|${date0}|${start}`,
       title: title.trim() || track.title,
@@ -211,8 +224,17 @@ export function EventPanel({
         <p className="muted small">{t.nativeAlarmNote} {t.alarmUseReminder}</p>
       ) : (
         <>
-          <LeadPicker label={t.eventAlarm} noneLabel={t.alarmNone} units={ALARM_UNITS} initial={alarm} onChange={setAlarm} />
-          <p className="muted small">{t.googleAlertNote} {t.alarmUseReminder}</p>
+          {/* A link carries one event, so several times get one link each. */}
+          <div className="actions tight google-calendar">
+            {specs.map((spec) => (
+              <a key={spec.uid} className="btn primary" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer">
+                <Icon name="calendar" />
+                {specs.length === 1 ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
+              </a>
+            ))}
+          </div>
+          <p className="muted small">{t.googleAlertNote}</p>
+          <LeadPicker label={t.fileAlarm} noneLabel={t.alarmNone} units={ALARM_UNITS} initial={alarm} onChange={setAlarm} />
         </>
       )}
 
@@ -220,19 +242,12 @@ export function EventPanel({
       <div className="actions tight">
         <button
           type="button"
-          className="btn primary"
-          title={isNative ? undefined : t.addToMyCalendarHint}
+          className={isNative ? 'btn primary' : 'btn'}
+          title={isNative ? undefined : t.calendarFileHint}
           onClick={() => void addEventsToCalendar(specs).catch((err: unknown) => setMessage(err instanceof NoCalendarAppError ? t.noCalendarApp : describeError(err, t)))}
         >
-          {t.addToMyCalendar}
+          {isNative ? t.addToMyCalendar : t.calendarFile}
         </button>
-        {/* In a browser the calendar file is the only way into the device's calendar, so Google Calendar is offered too. A link carries one event, so several times get one link each. */}
-        {!isNative &&
-          specs.map((spec) => (
-            <a key={spec.uid} className="btn" href={googleCalendarUrl(spec)} target="_blank" rel="noopener noreferrer" title={t.googleAlertNote}>
-              {specs.length === 1 ? t.openGoogleCalendar : `${t.openGoogleCalendar} · ${spec.start}`}
-            </a>
-          ))}
         <button type="button" className="btn" onClick={onClose}>
           {closeLabel ?? t.cancel}
         </button>

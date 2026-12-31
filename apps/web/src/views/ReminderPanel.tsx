@@ -1,7 +1,7 @@
 import type { Repository, StudyTrack } from '@kavanu/core';
 import { useState } from 'react';
 import { useLocale, useServices } from '../context';
-import { ensurePermission } from '../platform/notifications';
+import { ensurePermission, type Notifier } from '../platform/notifications';
 import { REMINDER_LEADS, minutesBefore } from '../reminderLead';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
@@ -9,8 +9,8 @@ import { TimeField } from './TimeField';
 import { WeekdayPicker } from './WeekdayPicker';
 
 /** A repeating reminder from the app for one track: a time, whether to skip it once the day is done, and which days. */
-export function ReminderPanel({ repo, track, onClose }: { repo: Repository; track: StudyTrack; onClose: () => void }) {
-  const { notifier, replanReminders } = useServices();
+export function ReminderPanel({ notifier, repo, track, onClose }: { notifier: Notifier; repo: Repository; track: StudyTrack; onClose: () => void }) {
+  const { replanReminders } = useServices();
   const { t } = useLocale();
   const start = track.time?.start;
   const [time, setTime] = useState(start ?? '20:00');
@@ -50,7 +50,6 @@ export function ReminderPanel({ repo, track, onClose }: { repo: Repository; trac
           <input type="checkbox" checked={onlyIfNotDone} onChange={(e) => setOnlyIfNotDone(e.target.checked)} /> {t.onlyIfNotDone}
         </label>
         <WeekdayPicker selected={days} onChange={setDays} />
-        {!notifier.background && <span className="muted small">{t.browserReminderNote}</span>}
         {saved && (saved.arrives ? <span role="status">{t.reminderSaved(saved.time)}</span> : <span className="error" role="alert">{t.reminderSavedBlocked}</span>)}
         <div className="actions tight">
           <button className="btn primary"><Icon name="check" />{t.save}</button>

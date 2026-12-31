@@ -17,7 +17,7 @@ function savedStudy() {
   const track = (id: string, title: string, n: number, schedule: object, more: object = {}) => ({ id, title, color: '#27408b', schedule, link: { provider: 'builtin' }, reminders: [], archived: false, deleted: false, hlc: hlc(n), ...more });
   const daily = { recurrence: { type: 'daily' }, unitLabel: '', advance: 'completion' };
   const bavaMetzia = track('own', 'בבא מציעא', 1, { kind: 'sequential', startDate: iso(7), curriculum: 'talmud', startUnit: 1518, unitsPerSession: 1, ...daily });
-  const cycle = track('cycle', 'Daf Yomi', 2, { kind: 'fixedCycle', cycle: 'dafYomi' }, { time: { start: '20:00' }, sessionMinutes: 45, notes: 'With the morning group' });
+  const cycle = track('cycle', 'Daf Yomi', 2, { kind: 'fixedCycle', cycle: 'dafYomi' }, { time: { start: '20:00' }, reminders: [{ id: 'at-start', time: '20:00', onlyIfNotDone: true }, { id: 'r_1', time: '07:00', onlyIfNotDone: true }], sessionMinutes: 45, notes: 'With the morning group' });
   const lessons = track('lessons', 'Apprentissage hebdomadaire', 3, { kind: 'sequential', startDate: iso(20), curriculum: 'custom', startUnit: 1, totalUnits: 40, unitsPerSession: 1, unitLabel: 'Leçon', recurrence: { type: 'weekly', daysOfWeek: [0, 1, 2, 3, 4] }, advance: 'calendar' }, { goal: { date: iso(-60), kind: 'exam' }, link: { provider: 'none' } });
   // A review day whatever today is: the order began 29 days ago, so its fifth week is on now.
   const reviews = track('reviews', 'גמרא עם חזרות', 4, { kind: 'talmudReviews', startDate: iso(29), order: { date: iso(29), tractate: 'Avodah Zarah' } });
@@ -96,6 +96,9 @@ for (const [language, code] of LANGUAGES) {
     await tab(1);
     await expect(page.locator('.track-list li').first()).toBeVisible();
     await look('tracks');
+    await press(page.locator('.track-list .session-link', { hasText: '20:00' }));
+    await look('add to calendar');
+    await press(page.locator('.sheet-head .btn'));
     await press(page.locator('.track-list li', { hasText: 'בבא מציעא' }).locator('.more-btn'));
     await press(page.locator('.form-more summary'));
     await look('edit a tractate');

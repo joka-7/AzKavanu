@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { SHARED_REVIEW_ORDER, getCurriculum, importPath, parsePathExport, toISODate } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TracksView } from '../../src/views/TracksView';
-import { answerConfirm, renderWith, setTime, testServices } from '../services';
+import type { Services } from '../../src/services';
+import { answerConfirm, quietNotifier, renderWith, setTime, testServices } from '../services';
 
-async function openNewTrackForm() {
-  const services = await testServices();
+async function openNewTrackForm(overrides: Partial<Services> = {}) {
+  const services = await testServices(overrides);
   renderWith(services, <TracksView />);
   fireEvent.click(screen.getByRole('button', { name: 'New track' }));
   fireEvent.click(screen.getByRole('button', { name: /Something else/ }));
@@ -27,7 +28,7 @@ describe('TracksView', () => {
   ])('$name', async ({ timed, asked }) => {
     let calls = 0;
     const base = await testServices();
-    const notifier = { ...base.notifier, requestPermission: async () => (calls++, 'denied' as const) };
+    const notifier = { ...quietNotifier, requestPermission: async () => (calls++, 'denied' as const) };
     renderWith({ ...base, notifier }, <TracksView />);
     fireEvent.click(screen.getByRole('button', { name: 'New track' }));
     fireEvent.click(screen.getByRole('button', { name: /Something else/ }));
@@ -192,18 +193,46 @@ describe('TracksView', () => {
     expect(repo.tracks()).toHaveLength(0);
   });
 
-  it('offers a reminder or a calendar event from the row of a saved track, as the day page does', async () => {
-    const services = await testServices();
+  it.each([
+    { name: 'a reminder or a calendar event in the Android app', notifier: quietNotifier, offered: 'Reminder or calendar' },
+    { name: 'the calendar in a browser', notifier: null, offered: 'Add to calendar' },
+  ])('offers $name from the row of a saved track, as the day page does', async ({ notifier, offered }) => {
+    const services = await testServices({ notifier });
     await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false });
     renderWith(services, <TracksView />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reminder or calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: offered }));
 
-    expect(screen.getByRole('dialog', { name: 'Reminder or calendar' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: offered })).toBeTruthy();
+  });
+
+  it('shows the saved hours on the calendar button in a browser', async () => {
+    const services = await testServices();
+    const reminders = ['20:00', '07:00'].map((time) => ({ id: time, time, onlyIfNotDone: true }));
+    await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders, archived: false });
+    renderWith(services, <TracksView />);
+
+    expect(screen.getByRole('button', { name: 'Add to calendar · 07:00, 20:00' })).toBeTruthy();
+  });
+
+  it.each([
+    { name: 'opens the calendar after saving a study at a fixed time', untick: false, dialogs: 1 },
+    { name: 'leaves the calendar out when the person unticks it', untick: true, dialogs: 0 },
+  ])('$name in a browser, with no reminder of the app', async ({ untick, dialogs }) => {
+    const { repo } = await openNewTrackForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Guitar' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Time of day' }), { target: { value: 'fixed' } });
+    expect(screen.queryByRole('checkbox', { name: 'Remind me to study' })).toBeNull();
+    if (untick) fireEvent.click(screen.getByRole('checkbox', { name: 'Add to calendar after saving' }));
+
+    await submit();
+
+    expect(repo.tracks()[0]).toMatchObject({ time: { start: '20:00' }, reminders: [] });
+    expect(screen.queryAllByRole('dialog', { name: 'Add to calendar' })).toHaveLength(dialogs);
   });
 
   it('names what each Remove button removes, for a reminder and for an extra link', async () => {
-    await openNewTrackForm();
+    await openNewTrackForm({ notifier: quietNotifier });
 
     fireEvent.click(screen.getByRole('button', { name: 'Add reminder' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
@@ -227,7 +256,7 @@ describe('TracksView', () => {
   });
 
   it('gives a weekday its own start time, and reminds at that time on that day', async () => {
-    const { repo } = await openNewTrackForm();
+    const { repo } = await openNewTrackForm({ notifier: quietNotifier });
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mishna' } });
     fireEvent.click(screen.getByRole('button', { name: 'Every week' }));
     fireEvent.change(screen.getByLabelText('Time of day'), { target: { value: 'fixed' } });
