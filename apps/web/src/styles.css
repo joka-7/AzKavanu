@@ -651,11 +651,8 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
   max-width: none;
 }
 .stack .md-picker :is(.md-select, .md-input, .md-add-btn) { min-height: 44px; }
-.stack .md-picker .md-remove-btn { width: 44px; height: 44px; }
-.stack .md-picker .md-add-provider { flex-wrap: wrap; }
 .stack .md-picker .md-link-btn { min-height: 32px; }
 .ai-entry { width: 100%; margin-bottom: 14px; }
-.stack .md-picker .md-add-provider .md-select { flex-basis: 10rem; }
 
 /* The two screens of one section, side by side; each says what it is for. */
 .screen-switch { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 40rem; margin: 0 auto 19px; }
@@ -710,3 +707,52 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .siyum-part[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .siyum-scope { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; }
 .siyum-scope legend { grid-column: 1 / -1; }
+
+/* The settings, in the shape Shas Radar's have: a heading over each group, and a line between settings. */
+.settings-group { margin: 0 4px 6px; font-family: var(--font-sans); font-size: 0.95rem; color: var(--accent); }
+.settings-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.settings-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; text-align: start; }
+button.settings-row, label.settings-row { cursor: pointer; }
+button.settings-row:hover { background: var(--surface-2); }
+button.settings-row:focus-visible { outline-offset: -3px; }
+.settings-stack { flex-direction: column; align-items: stretch; gap: 8px; padding-block: 12px; }
+.settings-block { padding: 12px 14px; }
+.settings-block > :first-child { margin-top: 0; }
+.settings-block > :last-child { margin-bottom: 0; }
+.settings-card > * + *:not(.settings-block > *), .settings .app-list > li + li { border-top: 1px solid var(--line); }
+.settings-words { flex: 1; min-width: 0; }
+.settings-words small { display: block; font-weight: 400; line-height: 1.45; color: var(--muted); }
+.settings:not(.show-explain) .settings-explain { display: none; }
+.settings-go::after { content: ''; flex: none; width: 9px; height: 9px; margin-inline-start: auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+[dir='rtl'] .settings-go::after { transform: rotate(135deg); }
+.settings-switch { appearance: none; position: relative; flex: none; width: 46px; height: 28px; margin: 0; cursor: pointer; background: var(--surface-2); border: 2px solid var(--muted); border-radius: 99px; transition: background 0.15s; }
+.settings-switch::after { content: ''; position: absolute; top: 4px; inset-inline-start: 4px; width: 16px; height: 16px; background: var(--muted); border-radius: 50%; transition: inset-inline-start 0.15s; }
+.settings-switch:checked { background: var(--accent); border-color: var(--accent); }
+.settings-switch:checked::after { inset-inline-start: 22px; background: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { .settings-switch, .settings-switch::after { transition: none; } }
+.settings .app-list { gap: 0; }
+.settings .app-list a { border: 0; border-radius: 0; padding: 10px 14px; }
+
+.form-more > summary small, .more > summary small { display: block; font-weight: 400; color: var(--muted); }
+.hebrew-date { display: block; }
+.settings-fold > summary { list-style: none; cursor: pointer; }
+.settings-fold > summary::-webkit-details-marker { display: none; }
+.settings-fold > summary::after, [dir='rtl'] .settings-fold > summary::after { transform: translateY(-3px) rotate(45deg); }
+.settings-fold[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+
+/* AI keys. The shared picker has its own row for the free chat and its own link to the glossary; this app shows both elsewhere. */
+.ai-keys h3 { margin: 0; font-size: 1.05rem; color: var(--text); }
+.ai-keys .md-picker > .md-disclosure:has(+ .md-glossary-link), .ai-keys .md-glossary-link { display: none; }
+.ai-keys.key-form-hidden :is(.md-key-form, .md-picker > .md-heading:first-child) { display: none; }
+.free-chat { display: grid; gap: 8px; padding: 12px; background: color-mix(in srgb, var(--ok) 10%, var(--surface)); border: 1px solid var(--ok); border-radius: var(--radius); }
+.free-chat p { margin: 0; }
+.free-chats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 8px; }
+.free-chats button { min-height: 44px; padding: 4px 8px; font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--ok); border-radius: var(--radius-sm); cursor: pointer; }
+.free-chats button[aria-pressed='true'] { background: var(--ok); color: var(--surface); }
+.key-explained dt { font-weight: 600; }
+.key-explained dd { margin: 0 0 8px; }
+
+.lead-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.lead-picker > select { flex: 1 1 7rem; min-width: 0; }
+.lead-picker > select:first-child { flex-basis: 100%; }
+.lead-picker > input { flex: 0 1 5rem; min-width: 4rem; }

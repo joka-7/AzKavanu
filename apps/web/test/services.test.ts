@@ -278,6 +278,48 @@ describe('SyncController.renewOnGesture', () => {
     await expect(sync.renewed()).resolves.toBeUndefined();
   });
 
+  it.each([
+    ['none is running', false],
+    ['one that already read Drive is running', true],
+  ])('caughtUp() brings what another device just saved when %s', async (_name, running) => {
+    localStorage.setItem('kavanu.driveConnected', '1');
+    const drive = Object.assign(new MemoryDrive(), { account: async () => ({ id: 'me', email: 'me@example.org' }) });
+    const device = async (id: string) => {
+      const store = new MemoryStore();
+      const repo = new Repository(store, id);
+      await repo.load();
+      const auth = new FakeAuth(['grant']);
+      await auth.renew();
+      const groups = new GroupManager(repo, store, new MemoryGroupFiles(), new WebCryptoSigner(store), () => '2026-11-12');
+      return { repo, sync: new SyncController(repo, store, { auth, drive, groups, groupFiles: new GoogleGroupFiles(async () => 'unused') }) };
+    };
+    const phone = await device('phone');
+    const laptop = await device('laptop');
+    await phone.repo.setSetting('displayName', 'Eli');
+    let release = () => {};
+    if (running) {
+      const list = drive.list.bind(drive);
+      let listed = () => {};
+      const read = new Promise<void>((resolve) => (listed = resolve));
+      drive.list = async () => {
+        drive.list = list;
+        const early = await list();
+        listed();
+        await new Promise<void>((resolve) => (release = resolve));
+        return early;
+      };
+      void laptop.sync.syncNow();
+      await read;
+    }
+    await phone.sync.syncNow();
+
+    const done = laptop.sync.caughtUp();
+    release();
+    await done;
+
+    expect(laptop.repo.setting('displayName', '')).toBe('Eli');
+  });
+
   it('opens one window when the tap lands on the button that asks for group access', async () => {
     const auth = new FakeAuth(['grant', 'grant']);
     auth.windowMs = 10;

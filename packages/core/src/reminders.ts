@@ -11,6 +11,10 @@ export interface DesiredNotification {
   title: string;
   body: string;
   url: string | null;
+}
+
+/** A reminder of one study day of a track. */
+export interface TrackNotification extends DesiredNotification {
   trackId: string;
   date: string;
 }
@@ -41,11 +45,11 @@ export function planReminders(
   contextFor: (trackId: string) => ScheduleContext,
   now: Date,
   opts: PlanOptions = {},
-): DesiredNotification[] {
+): TrackNotification[] {
   const windowDays = opts.windowDays ?? 14;
   const he = opts.locale === 'he';
   const today = toISODate(now);
-  const out: DesiredNotification[] = [];
+  const out: TrackNotification[] = [];
 
   for (const track of tracks) {
     if (track.deleted || track.archived || track.reminders.length === 0) continue;

@@ -36,6 +36,8 @@ export type AiChatId = ExternalChatProviderId;
 export const loadAiConfig = (): AiConfig => loadConfig(storage, CONFIG_KEYS);
 export const saveAiConfig = (config: AiConfig): void => saveConfig(config, storage, CONFIG_KEYS);
 export const isAiReady = (config: AiConfig): boolean => isConfigReady(config);
+/** How many saved keys there are; a model on the person's own computer needs none and counts as one. */
+export const aiKeyCount = (config: AiConfig): number => config.providers.reduce((sum, p) => sum + (p.provider === 'ollama' ? 1 : p.apiKeys.length), 0);
 export const loadAiChat = (): AiChatId | null => loadExternalChatFavorite(storage, AI_CHAT_KEY);
 export const saveAiChat = (id: AiChatId | null): void => saveExternalChatFavorite(id, storage, AI_CHAT_KEY);
 

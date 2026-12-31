@@ -364,15 +364,19 @@ AzKavanu/
 │       │   │   ├── AiSettings.tsx
 │       │   │   ├── AiTrackPanel.tsx
 │       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── DateInput.tsx
 │       │   │   ├── DayMeetings.tsx
 │       │   │   ├── DurationField.tsx
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── Icon.tsx
 │       │   │   ├── KeyMissingNotice.tsx
+│       │   │   ├── LeadPicker.tsx
 │       │   │   ├── LearnedBefore.tsx
 │       │   │   ├── Linkified.tsx
+│       │   │   ├── MeetingReminder.tsx
 │       │   │   ├── MeetingView.tsx
+│       │   │   ├── MoreOptionsSummary.tsx
 │       │   │   ├── NoteWithChat.tsx
 │       │   │   ├── PassphraseForm.tsx
 │       │   │   ├── PathImport.tsx
@@ -380,6 +384,7 @@ AzKavanu/
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── ReminderOrCalendar.tsx
 │       │   │   ├── ReminderPanel.tsx
+│       │   │   ├── ReminderStatus.tsx
 │       │   │   ├── SealKeyBackup.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
@@ -408,16 +413,21 @@ AzKavanu/
 │       │   ├── deviceLanguage.ts
 │       │   ├── download.ts                       # Hands the browser a file to save (exports, calendar files)
 │       │   ├── errors.ts                         # Turns each known sync, Drive and group error into a translated sentence
+│       │   ├── hebrewDate.ts
 │       │   ├── i18n.fr.ts
 │       │   ├── i18n.ts                           # Every user-facing string, in English and Hebrew, and the language switch
 │       │   ├── inviteLink.ts
 │       │   ├── joinLink.ts                       # Reads an invitation link's #join= hash: Drive file id and the owner's key
 │       │   ├── main.tsx                          # Entry point: creates the services and renders the app
 │       │   ├── materialSearch.ts
+│       │   ├── meetingReminders.ts
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── readJsonFile.ts
+│       │   ├── reminderLead.ts
+│       │   ├── reminderPlan.ts
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
+│       │   ├── theme.ts
 │       │   ├── useModal.ts
 │       │   ├── useToday.ts
 │       │   ├── vite-env.d.ts
@@ -442,12 +452,14 @@ AzKavanu/
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── Icon.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
+│       │   │   ├── LeadPicker.test.tsx
 │       │   │   ├── LearnedBefore.test.tsx
 │       │   │   ├── Linkified.test.tsx
 │       │   │   ├── PathImport.test.tsx
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── ReminderOrCalendar.test.tsx
 │       │   │   ├── ReminderPanel.test.tsx
+│       │   │   ├── ReminderStatus.test.tsx
 │       │   │   ├── SealKeyBackup.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx
@@ -468,12 +480,15 @@ AzKavanu/
 │       │   ├── confirm.test.tsx
 │       │   ├── deviceLanguage.test.ts
 │       │   ├── errors.test.ts
+│       │   ├── hebrewDate.test.ts
 │       │   ├── hub.test.ts                       # Checks that the apps page links to the addresses Az Kavanu links to
 │       │   ├── i18n.test.ts
 │       │   ├── joinLink.test.ts
 │       │   ├── readJsonFile.test.ts
+│       │   ├── reminderLead.test.ts
 │       │   ├── services.test.ts
-│       │   └── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
+│       │   ├── services.tsx                      # Test services: real Repository and SyncController over memory, rendered in…
+│       │   └── theme.test.ts
 │       ├── .env.example                          # Google client ID, API key and app id (build-time, not secret)
 │       ├── capacitor.config.ts                   # Android app id (app.kavanu), name and web build folder
 │       ├── index.html
@@ -532,12 +547,14 @@ AzKavanu/
 │       │   ├── materialsData.ts
 │       │   ├── meeting.ts
 │       │   ├── meetingLink.ts
+│       │   ├── meetingReminders.ts
 │       │   ├── memory.ts                         # In-memory store, Drive and group-file doubles for tests
 │       │   ├── model.ts                          # Zod schemas and types for every document; parseDoc, parseGroupDoc
 │       │   ├── passphrase.ts
 │       │   ├── pathImport.ts
 │       │   ├── ports.ts                          # DrivePort and LocalStorePort interfaces
 │       │   ├── progress.ts
+│       │   ├── reminderLead.ts
 │       │   ├── reminders.ts                      # PlanReminders: the notifications wanted in the coming window
 │       │   ├── replan.ts
 │       │   ├── repository.ts                     # Repository: the local replica, writes stamped with HLCs, dirty tracking
@@ -560,9 +577,11 @@ AzKavanu/
 │       │   ├── materials.test.ts
 │       │   ├── meeting.test.ts
 │       │   ├── meetingLink.test.ts
+│       │   ├── meetingReminders.test.ts
 │       │   ├── meetings.test.ts
 │       │   ├── pathImport.test.ts
 │       │   ├── progress.test.ts
+│       │   ├── reminderLead.test.ts
 │       │   ├── replan.test.ts
 │       │   ├── repository.test.ts
 │       │   ├── restDays.test.ts

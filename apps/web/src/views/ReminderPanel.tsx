@@ -2,6 +2,7 @@ import type { Repository, StudyTrack } from '@kavanu/core';
 import { useState } from 'react';
 import { useLocale, useServices } from '../context';
 import { ensurePermission } from '../platform/notifications';
+import { REMINDER_LEADS, minutesBefore } from '../reminderLead';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 import { TimeField } from './TimeField';
@@ -11,7 +12,8 @@ import { WeekdayPicker } from './WeekdayPicker';
 export function ReminderPanel({ repo, track, onClose }: { repo: Repository; track: StudyTrack; onClose: () => void }) {
   const { notifier, replanReminders } = useServices();
   const { t } = useLocale();
-  const [time, setTime] = useState(track.time?.start ?? '20:00');
+  const start = track.time?.start;
+  const [time, setTime] = useState(start ?? '20:00');
   const [onlyIfNotDone, setOnlyIfNotDone] = useState(true);
   const [days, setDays] = useState<number[]>([]);
   const [saved, setSaved] = useState<{ time: string; arrives: boolean } | null>(null);
@@ -35,6 +37,15 @@ export function ReminderPanel({ repo, track, onClose }: { repo: Repository; trac
           <span>{t.reminderAt}</span>
           <TimeField label={t.reminderAt} value={time} onChange={setTime} />
         </div>
+        {start !== undefined && (
+          <div className="days" role="group" aria-label={t.remindWhen}>
+            {REMINDER_LEADS.map((lead) => (
+              <button type="button" key={lead} className="day-toggle" aria-pressed={time === minutesBefore(start, lead)} onClick={() => setTime(minutesBefore(start, lead))}>
+                {lead === 0 ? t.alarmAtStart : t.alarmMin(lead)}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="choice">
           <input type="checkbox" checked={onlyIfNotDone} onChange={(e) => setOnlyIfNotDone(e.target.checked)} /> {t.onlyIfNotDone}
         </label>

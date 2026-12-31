@@ -10,6 +10,7 @@ import {
   type ISODate,
   type Repository,
   type StudyTrack,
+  type ReminderLead,
 } from '@kavanu/core';
 import { useState } from 'react';
 import { addEventsToCalendar } from '../calendarFile';
@@ -18,8 +19,12 @@ import { NoCalendarAppError } from '../platform/deviceCalendar';
 import { isNative } from '../platform/notifications';
 import { useLocale } from '../context';
 import { DurationField } from './DurationField';
+import { MoreOptionsSummary } from './MoreOptionsSummary';
 import { Sheet } from './Sheet';
 import { WhenFields } from './WhenFields';
+import { DateInput } from './DateInput';
+import { LeadPicker } from './LeadPicker';
+import { leadMinutes } from '../reminderLead';
 import { dayStartsToStore, whenFromRecurrence, type WhenKind, type WhenValue } from '../when';
 
 /** The first day on or after `from` that falls on one of the weekdays, so a weekly event never starts on a day it skips. */
@@ -36,6 +41,9 @@ const EVENT_WHENS: readonly WhenKind[] = ['none', 'daily', 'weekly', 'monthly'];
 
 /** The largest "every N" offered. */
 const MAX_INTERVAL = 30;
+
+/** A calendar file counts back a fixed time, so a month, whose length varies, is not offered. */
+const ALARM_UNITS = ['minutes', 'hours', 'days', 'weeks'] as const;
 
 /** Add one study to the user's own calendar, with details, a repeat rule and an alert. */
 export function EventPanel({
@@ -83,7 +91,7 @@ export function EventPanel({
   const [details, setDetails] = useState(defaultDetails ?? track.notes ?? '');
   // null = automatic: a link to one day's page only makes sense on an event that does not repeat.
   const [linkChoice, setLinkChoice] = useState<boolean | null>(null);
-  const [alarm, setAlarm] = useState('15');
+  const [alarm, setAlarm] = useState<ReminderLead | null>({ amount: 15, unit: 'minutes' });
   const [message, setMessage] = useState<string | null>(null);
 
   const repeatEnd: EventEnd = endType === 'until' ? { type: 'until', date: until } : endType === 'count' ? { type: 'count', count: Math.max(1, Math.floor(Number(count)) || 1) } : { type: 'never' };
@@ -100,7 +108,7 @@ export function EventPanel({
           : { freq: 'none', end: { type: 'never' } };
   const repeats = repeat.freq !== 'none';
   const withLink = linkChoice ?? !repeats;
-  const alarmMinutes = alarm === 'none' ? null : Number(alarm);
+  const alarmMinutes = alarm && leadMinutes(alarm);
   const durationMin = Math.min(1440, Math.max(1, Math.floor(Number(lengthMin)) || 30));
   // Each distinct start time becomes one event, on the weekdays that use it.
   const ownStarts = dayStartsToStore({ ...when, daysOfWeek: weekdays }) ?? {};
@@ -146,7 +154,7 @@ export function EventPanel({
           </label>
         )}
           <details className="more">
-            <summary>{t.moreOptions}</summary>
+            <MoreOptionsSummary inside={t.moreInEvent} />
             <div className="more-body">
               <label className="field">
                 <span>{t.eventTitle}</span>
@@ -154,7 +162,7 @@ export function EventPanel({
               </label>
               <label className="field narrow">
                 <span>{t.eventDate}</span>
-                <input type="date" required value={first} onChange={(e) => setFirst(e.target.value)} />
+                <DateInput required value={first} onChange={(e) => setFirst(e.target.value)} />
               </label>
               {repeats && (
                 <>
@@ -173,7 +181,7 @@ export function EventPanel({
                   {endType === 'until' && (
                     <label className="field narrow">
                       <span>{t.endOn}</span>
-                      <input type="date" required value={until} min={first} onChange={(e) => setUntil(e.target.value)} />
+                      <DateInput required value={until} min={first} onChange={(e) => setUntil(e.target.value)} />
                     </label>
                   )}
                   {endType === 'count' && (
@@ -200,24 +208,15 @@ export function EventPanel({
 
       {/* Android's new-event screen takes no alert, so the person picks it there. */}
       {isNative ? (
-        <p className="muted small">{t.nativeAlarmNote}</p>
+        <p className="muted small">{t.nativeAlarmNote} {t.alarmUseReminder}</p>
       ) : (
-        <label className="field narrow">
-          <span>{t.eventAlarm}</span>
-          <select value={alarm} onChange={(e) => setAlarm(e.target.value)}>
-            <option value="none">{t.alarmNone}</option>
-            <option value="0">{t.alarmAtStart}</option>
-            {[10, 15, 30, 60].map((n) => (
-              <option key={n} value={n}>
-                {t.alarmMin(n)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <>
+          <LeadPicker label={t.eventAlarm} noneLabel={t.alarmNone} units={ALARM_UNITS} initial={alarm} onChange={setAlarm} />
+          <p className="muted small">{t.googleAlertNote} {t.alarmUseReminder}</p>
+        </>
       )}
 
       {message && <span role="status">{message}</span>}
-      {!isNative && <span className="muted small">{t.googleAlertNote}</span>}
       <div className="actions tight">
         <button
           type="button"

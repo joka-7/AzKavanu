@@ -4,7 +4,7 @@ import { MemoryStore, Repository, formatHlc } from '@kavanu/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceLocale } from '../../src/deviceLanguage';
 import { SettingsView } from '../../src/views/SettingsView';
-import { saveAiConfig, isAiReady, loadAiConfig } from '../../src/platform/ai';
+import { aiChats, saveAiConfig, isAiReady, loadAiChat, loadAiConfig } from '../../src/platform/ai';
 import { answerConfirm, renderWith, testServices } from '../services';
 
 const track = {
@@ -116,6 +116,54 @@ describe('SettingsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fix the dates' }));
     await answerConfirm(true);
     expect(fixDates).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the longer explanations hidden until they are asked for', async () => {
+    const { container } = renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
+    const screenClasses = () => container.querySelector('.settings')!.classList;
+    expect(screenClasses().contains('show-explain')).toBe(false);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show explanations of the settings' }));
+
+    expect(screenClasses().contains('show-explain')).toBe(true);
+  });
+
+  it('lets the person choose the dark colours', async () => {
+    renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('aria-pressed')).toBe('true');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'As on this device' }));
+  });
+
+  it('turns the Hebrew date on, and remembers it', async () => {
+    const services = await testServices();
+    renderWith(services, <SettingsView onOpenIntro={() => undefined} />);
+    const toggle = screen.getByRole<HTMLInputElement>('switch', { name: /Also show the Hebrew date/ });
+    expect(toggle.checked).toBe(false);
+
+    await act(async () => void fireEvent.click(toggle));
+
+    expect(services.repo.setting('hebrewDates', false)).toBe(true);
+  });
+
+  it.each([
+    { name: 'no key', apiKeys: [], says: 'No key saved', form: true },
+    { name: 'two keys', apiKeys: ['test-key-1', 'test-key-2'], says: '2 keys saved', form: false },
+  ])('with $name, says so and folds the steps for another key away: $form', async ({ apiKeys, says, form }) => {
+    saveAiConfig({ providers: apiKeys.length ? [{ provider: 'openai', model: 'gpt', apiKeys }] : [], ollamaUrl: '' });
+    const { container } = renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
+    expect(screen.getByText(says)).toBeTruthy();
+    expect(container.querySelector('.key-form-hidden') === null).toBe(form);
+
+    if (!form) fireEvent.click(screen.getByRole('button', { name: 'Add a key' }));
+    expect(container.querySelector('.key-form-hidden')).toBeNull();
+  });
+
+  it('remembers the free chat to offer first', async () => {
+    renderWith(await testServices(), <SettingsView onOpenIntro={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Claude' }));
+    expect(aiChats(loadAiChat())[0]!.id).toBe('claude');
   });
 
   it('offers the introduction', async () => {

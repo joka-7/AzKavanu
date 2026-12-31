@@ -2,6 +2,7 @@ import { HDate } from '@hebcal/core';
 import { diffDays, groupByHebrewMonth, groupByWeek, sectionFinish, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useRepo } from '../context';
+import { useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
 import { useToday } from '../useToday';
 import { LearnedBefore, learnsByDate } from './LearnedBefore';
@@ -26,6 +27,13 @@ const monthLabel = (date: ISODate, locale: string) =>
   locale === 'he'
     ? new HDate(at(date)).renderGematriya(true).split(' ').slice(1).join(' ')
     : formatter(locale, 'hebrew', { month: 'long', year: 'numeric' }).format(at(date));
+
+/** A day in the chosen calendar; a Gregorian one is followed by its Hebrew date when the person wants both. */
+function useDayText(calendar: Calendar): (date: ISODate) => string {
+  const { locale } = useLocale();
+  const withHebrew = useWithHebrewDate();
+  return (date) => (calendar === 'hebrew' ? dayLabel(date, locale, calendar) : withHebrew(dayLabel(date, locale, calendar), date, { year: false }));
+}
 
 interface CellProps {
   day: Day;
@@ -96,9 +104,10 @@ function DayInfo({ track, day, calendar, onOpenDay }: { track: StudyTrack; day: 
   const { locale, t } = useLocale();
   const state = stateLabel(day.state, t);
   const unit = unitOf(repo.session(track, day.date), locale);
+  const dayText = useDayText(calendar);
   return (
     <div className="day-info" role="status">
-      <strong>{dayLabel(day.date, locale, calendar)}</strong>
+      <strong>{dayText(day.date)}</strong>
       <span className="muted small">{unit ? `${state} · ${unit}` : state}</span>
       <button className="btn" onClick={() => onOpenDay(day.date)}>
         {t.openDay}
@@ -112,6 +121,7 @@ function CatchUp({ track, missed, calendar, onOpenDay }: { track: StudyTrack; mi
   const repo = useRepo();
   const { locale, t } = useLocale();
   const weeks = groupByWeek(missed);
+  const dayText = useDayText(calendar);
 
   const markWeekDone = async (dates: readonly ISODate[]) => {
     for (const date of dates) await repo.setDone(track.id, date, true);
@@ -128,13 +138,13 @@ function CatchUp({ track, missed, calendar, onOpenDay }: { track: StudyTrack; mi
           {weeks.map((week, i) => (
             <details key={week.weekStart} className="missed-week" open={i === 0}>
               <summary>
-                {t.weekOf(dayLabel(week.weekStart, locale, calendar))} · {t.missedBadge(week.dates.length)}
+                {t.weekOf(dayText(week.weekStart))} · {t.missedBadge(week.dates.length)}
               </summary>
               <ul className="access-list">
                 {week.dates.map((date) => (
                   <li key={date}>
                     <span>
-                      {dayLabel(date, locale, calendar)}
+                      {dayText(date)}
                       <span className="muted small"> · {unitOf(repo.session(track, date), locale)}</span>
                     </span>
                     <span className="actions tight">
@@ -172,9 +182,10 @@ function Goal({ track, today }: { track: StudyTrack; today: ISODate }) {
 function Finish({ track, today }: { track: StudyTrack; today: ISODate }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
+  const withHebrew = useWithHebrewDate();
   const finish = sectionFinish(track, today, repo.context(track.id));
   if (!finish) return null;
-  const date = new Intl.DateTimeFormat(intlFor(locale), { day: 'numeric', month: 'long', year: 'numeric' }).format(at(finish.date));
+  const date = withHebrew(new Intl.DateTimeFormat(intlFor(locale), { day: 'numeric', month: 'long', year: 'numeric' }).format(at(finish.date)), finish.date);
   return <p className="muted small">{t.sectionEnds(locale === 'he' ? finish.sectionHe : finish.section, date)}</p>;
 }
 
