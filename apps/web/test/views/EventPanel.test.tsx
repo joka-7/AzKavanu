@@ -82,12 +82,10 @@ describe('EventPanel', () => {
 
     const events = calendarFile().split('BEGIN:VEVENT').slice(1);
     expect(events).toHaveLength(2);
-    const sunday = events.find((l) => l.includes('T0930')) ?? '';
-    const others = events.find((l) => l.includes('T2000')) ?? '';
+    const sunday = events.find((l) => l.includes('DTSTART:20261115T0930')) ?? '';
+    const others = events.find((l) => l.includes('DTSTART:20261112T2000')) ?? '';
     expect(sunday).toContain('BYDAY=SU');
-    expect(sunday).toContain('20261115T0930');
     expect(others).toContain('BYDAY=TH');
-    expect(others).toContain('20261112T2000');
   });
 
   it('writes the call link of a group into the event, so the calendar can open it', async () => {
