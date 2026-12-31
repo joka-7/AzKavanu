@@ -9,7 +9,9 @@ interface Day { label: string; forms: string[]; book: string }
 interface Item { track: { id: string; title: string; color: string }; days: Record<string, Day> }
 const ALL = JSON.parse(readFileSync('e2e/tracks.json', 'utf8')) as Item[];
 for (const item of ALL) for (const day of Object.values(item.days)) day.forms = day.forms.map((f) => f.replace(/^(\S+):(\S+)–\1:(\S+)$/, '$1:$2–$3'));
+for (const day of Object.values(ALL[0]!.days)) day.forms = [...new Set([day.forms[0]!, day.forms[0]!.split('–')[0]!])];
 const FOUR = ALL.slice(0, 4);
+ALL.at(-1)!.track.color = '#6b7280';
 const TODAY = '2027-01-26';
 const hlc = `${'1'.padStart(15, '0')}-00000-seed`;
 const MISSED: Record<string, string[]> = { g: ['2027-01-13', '2027-01-20', TODAY], m: ['2027-01-12', '2027-01-16', '2027-01-21', TODAY], h: ['2027-01-10', '2027-01-19', '2027-01-24'], e: ['2027-01-14', TODAY], r: ['2027-01-15', TODAY], t: [TODAY] };
@@ -116,6 +118,8 @@ const draw = (page: Page, list: Item[], chosen: string | null) => page.evaluate(
       if (day.book && day.book !== book) { const name = document.createElement('small'); name.textContent = day.book; s.prepend(name); }
       book = day.book;
       cell.append(s);
+      if (s.scrollWidth > s.clientWidth) s.style.fontSize = '.62rem';
+      if (s.scrollWidth > s.clientWidth) miss.push(day.forms[0]!);
       continue;
     }
     cell.classList.add('many');
