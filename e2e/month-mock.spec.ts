@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { connectFakeDrive } from './fake-drive';
 
 test.skip(({ isMobile }) => !isMobile, 'phone pictures');
-test.use({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const DAPIM = JSON.parse(readFileSync('e2e/dapim.json', 'utf8')) as Record<string, string>;
 const hlc = (n: number) => `${String(n).padStart(15, '0')}-00000-seed`;
 const TODAY = '2027-01-26';
@@ -60,7 +60,9 @@ async function open(page: Page, list: Parameters<typeof docs>[0], size?: string,
     .cell .daf.filled { background: var(--track); color: #fff; }
     .cell.other .daf { opacity: .55; }
     .month .cell.one { padding-inline: 0; }
-    .month-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; }
+    .month .cell.one.is-selected { box-shadow: none; } .month .cell.one.is-selected::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: inherit; pointer-events: none; }
+    .month .cell.one.is-selected .daf { width: calc(100% - 8px); letter-spacing: -.01em; }
+    .month-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; } .month-legend strong { color: var(--text); font-weight: 600; }
     .month-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .month-legend i { width: 22px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--track) 13%, var(--surface)); }
     .month-legend i.filled { background: var(--track); }
@@ -68,9 +70,9 @@ async function open(page: Page, list: Parameters<typeof docs>[0], size?: string,
     .pm-title { margin: 0 0 8px; font: 600 1.1rem var(--font-serif); text-align: center; }
     .pm { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
     .pm .weekday { padding: 2px 0; }
-    .pm-day { display: grid; align-content: center; justify-items: center; min-height: 50px; border-radius: 8px; line-height: 1.25; background: none; border: 1px solid transparent; }
+    .pm-day { display: grid; align-content: center; justify-items: center; min-height: 50px; padding: 0; border-radius: 8px; line-height: 1.25; background: none; border: 1px solid transparent; }
     .pm-day b { font: 500 .72rem/1.3 var(--font-sans); color: var(--muted); }
-    .pm-day strong { font: 600 .82rem/1.3 var(--font-sans); }
+    .pm-day strong { font: 600 .78rem/1.3 var(--font-sans); white-space: nowrap; }
     .pm-day.done { background: var(--ok); color: #fff; } .pm-day.done b { color: #fff; opacity: .9; }
     .pm-day.missed { border: 1.5px solid var(--danger); } .pm-day.due { border: 2px solid var(--ok); }
   ` });
@@ -121,8 +123,8 @@ const filter = (page: Page, list: Chip[], chosen: string | null, dapim: Record<s
   }
   const legend = document.createElement('p');
   legend.className = 'muted small month-legend'; legend.style.setProperty('--track', track.color);
-  legend.innerHTML = '<span>בכל יום רואים את הדפים שלו.</span><span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
-  document.querySelector('.month')!.append(legend);
+  legend.innerHTML = '<span><strong>סנהדרין</strong>, הדף של כל יום</span><span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
+  document.querySelector('.track-filter')!.after(legend);
   return { cell: cells[8]!.clientWidth, wide };
 }, [list, chosen, dapim, gereshayim] as const);
 const toMonth = (page: Page) => page.evaluate(() => { const m = document.querySelector('.month')!; const h = document.querySelector('.topbar')!.getBoundingClientRect().height; window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - h - 4); });
@@ -156,7 +158,7 @@ test('progress', async ({ page }) => {
   await open(page, FOUR);
   await page.locator('.tabs .tab').nth(1).click();
   await page.getByRole('button', { name: 'התקדמות' }).or(page.getByRole('tab', { name: 'התקדמות' })).first().click();
-  await page.locator('.track-row').first().click();
+  await page.locator('.track-row', { hasText: 'גמרא' }).click();
   await expect(page.locator('.heatmap')).toBeVisible();
   await page.screenshot({ path: 'shots/m-progress-now.png' });
   await page.evaluate(([dapim, today]) => {
@@ -172,7 +174,7 @@ test('progress', async ({ page }) => {
     for (let n = 1; n <= 30; n++) {
       const date = plus(first, n - 1);
       const s = date > today ? 'off' : state.get(date) ?? 'off';
-      cells.push(`<button class="pm-day ${s}"><b>${letters[n]}</b>${date > today ? '' : `<strong>${(dapim[date] ?? '').replaceAll(/[״׳]/g, '')}</strong>`}</button>`);
+      cells.push(`<button class="pm-day ${s}"><b>${letters[n]!.length === 1 ? `${letters[n]}׳` : `${letters[n]![0]}״${letters[n]![1]}`}</b>${date > today ? '' : `<strong>${(dapim[date] ?? '').replaceAll(/[״׳]/g, '')}</strong>`}</button>`);
     }
     const box = document.createElement('div');
     box.innerHTML = `<div class="pm-head"><div class="segmented" role="group"><button aria-pressed="true">חודש</button><button aria-pressed="false">שנה</button></div>
@@ -183,7 +185,7 @@ test('progress', async ({ page }) => {
   await page.waitForTimeout(300);
   console.log('PROGRESS', await wide(page), JSON.stringify(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pm-day')].filter((c) => c.scrollWidth > c.clientWidth || (c.querySelector('strong')?.getClientRects().length ?? 1) > 1).map((c) => c.textContent))));
   await page.screenshot({ path: 'shots/m-progress.png' });
-  await page.evaluate(() => { const c = document.querySelector('.progress-card')!; window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - document.querySelector('.topbar')!.getBoundingClientRect().height - 60); });
+  await page.evaluate(() => { const c = document.querySelector('.progress-card')!; window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - document.querySelector('.topbar')!.getBoundingClientRect().height - 12); });
   await page.waitForTimeout(200);
   await page.screenshot({ path: 'shots/m-progress-2.png' });
 });
