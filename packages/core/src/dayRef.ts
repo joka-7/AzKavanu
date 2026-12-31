@@ -34,7 +34,7 @@ function refIn(piece: string, locale: RefLocale): string | undefined {
 }
 
 /** A label's parts: the runs of a day of reviews, two books on one day, or the two tracks of the Kitzur in Adar II. */
-const pieces = (label: string): string[] => label.replaceAll(/ \([^)]*\)/g, '').split(/, | \/ | – (?=\D)|-(?=[A-Z][a-z])/);
+const pieces = (label: string): string[] => label.replaceAll(/ \([^()]*\)/g, '').split(/, | \/ | – (?=\D)|-(?=[A-Z][a-z])/);
 
 /**
  * The day's material in short, without the name of its book. A lesson of the learner's own list is its number there,
@@ -70,7 +70,7 @@ export function dayBook(track: Pick<StudyTrack, 'schedule'>, session: Session, l
     return label.slice(0, REF.exec(label)?.index ?? 0).replace(/^(?:Chazarah|Kitzur Shulchan Arukh) ?/, '').replace(/ Seder$/, '').trim() || undefined;
   }
   if (refIn(first, locale) === undefined && refIn(session.label, locale) === undefined) return undefined;
-  const [he = ''] = plain(session.labelHe ?? '').replaceAll(/ \([^)]*\)/g, '').split(' / ');
+  const [he = ''] = plain(session.labelHe ?? '').replaceAll(/ \([^()]*\)/g, '').split(' / ');
   const name = /^(.*?) (?:(?:דף|פרק|ס׳) |\d)/.exec(he)?.[1] ?? he.slice(0, Math.max(0, he.lastIndexOf(' ')));
   return name.replace(/^חזרה /, '').trim() || undefined;
 }
