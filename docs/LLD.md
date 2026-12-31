@@ -278,7 +278,7 @@ stay at 6. While no time is chosen `meeting.startsAt` is the earliest option. Ea
 the answers in `answers:<groupId>` (`setVote`); votes for ids that are no longer options are not shown or republished. The
 owner's `chooseTime` sets `meeting.chosen` and `startsAt` to that option; `parseGroupDoc` refuses a `chosen`
 that is not an option or whose start differs, and duplicate option ids. From then on it is an ordinary
-meeting answered with `rsvp`. While voting, the card names under each time who answered what (`VoteNames`), also to a member who has
+meeting answered with `rsvp`. While voting, the card shows under each time how many gave each answer and who they are (`VoteNames`), also to a member who has
 finished; in an organizer-only meeting only the organizer sees names. Answers are saved one after another in a queue
 (`useAnswerQueue`), so quick taps are all kept. Moving a poll before choosing is refused; moving a chosen one drops the options.
 

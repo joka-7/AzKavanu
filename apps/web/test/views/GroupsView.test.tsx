@@ -1006,7 +1006,7 @@ describe('GroupsView meeting with several times', () => {
       expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2);
     });
 
-    /** Each time's answers as "Yes: Dana, Eli", in the order shown. */
+    /** Each time's answers as "Yes (2)Dana, Eli", in the order shown. */
     const answers = () => [...document.querySelectorAll('.votes')].map((dl) => [...dl.children].map((row) => row.textContent));
 
     it('shows under each time who answered what, to the organizer and to a member who finished', async () => {
@@ -1018,13 +1018,13 @@ describe('GroupsView meeting with several times', () => {
       await eli.groups.sync();
 
       await showMeetings(dana);
-      expect(answers()).toEqual([['✓ YesDana, Eli'], ['✗ NoEli']]);
+      expect(answers()).toEqual([['✓ Yes (2)Dana, Eli'], ['✗ No (1)Eli']]);
       cleanup();
 
       await showMeetings(eli);
       expect(screen.queryAllByRole('button', { name: 'Yes' })).toHaveLength(0);
       expect(within(screen.getByRole('list', { name: 'What everyone answered' })).getAllByRole('listitem')).toHaveLength(2);
-      expect(answers()).toEqual([['✓ YesEli, Dana'], ['✗ NoEli']]);
+      expect(answers()).toEqual([['✓ Yes (2)Eli, Dana'], ['✗ No (1)Eli']]);
     });
 
     it('keeps every answer when several are tapped quickly, the last one for a time tapped twice', async () => {

@@ -594,7 +594,7 @@ const ANSWER_MARKS: readonly (readonly [RsvpAnswer, string])[] = [
   ['no', '✗'],
 ];
 
-/** Who gave which answer to one time, the yeses first; an answer nobody gave is left out. */
+/** Who gave which answer to one time and how many they are, the yeses first; an answer nobody gave is left out. */
 function VoteNames({ members, answerOf }: { members: readonly MemberView[]; answerOf: (m: MemberView) => RsvpAnswer | undefined }) {
   const { t } = useLocale();
   const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
@@ -605,7 +605,7 @@ function VoteNames({ members, answerOf }: { members: readonly MemberView[]; answ
       {rows.map((r) => (
         <div key={r.answer} data-answer={r.answer}>
           <dt>
-            <span aria-hidden="true">{r.mark}</span> {answerLabel[r.answer]}
+            <span aria-hidden="true">{r.mark}</span> {answerLabel[r.answer]} ({r.who.length})
           </dt>
           <dd>
             {r.who.map((m, i) => (
