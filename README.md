@@ -21,10 +21,11 @@ Implemented (architecture phases 1a and 1b):
 
 - Study tracks from a catalogue or your own:
   - about 20 established cycles (Daf Yomi, Mishna Yomi, Daf Yomi B'Halacha, Kitzur, Rambam, Nach Yomi, 929, Tehillim, Tanya and more) and the weekly parasha
+  - Gemara with reviews: a new daf Sunday to Thursday, the week's dapim on Friday and Shabbat, and a week of review after every 20, joining the current order or from a date of your own
   - Talmud daf by daf or Mishnah one by one at your own pace, from any tractate
   - numbered units (chapters, simanim, lessons) or plain counted sessions for anything else: a language, exam preparation, a book, a discussion
 - Flexible timing: every day, chosen weekdays, chosen days of the month, or a number of times per week or month on whichever days you choose. Own-pace tracks advance only when a session is marked done.
-- Calendar in Hebrew or Gregorian months with per-day check-off, holidays and streaks; schedules can use days of the Hebrew month
+- Calendar in Hebrew or Gregorian months with per-day check-off, holidays and streaks; the month can show one track alone, with what it studies on each day; schedules can use days of the Hebrew month
 - Daily links: built-in Sefaria links for the fixed cycles, URL templates for everything else
 - Local-first storage in IndexedDB, installable as a PWA, English, Hebrew (RTL) and French
 - Google Drive sync into the hidden app-data folder, with per-record merge between devices
@@ -44,7 +45,7 @@ Implemented (architecture phases 1a and 1b):
 
 - Finishing a text together: a group divides the Mishnah or the Talmud Bavli or Yerushalmi (all of it, an order or chosen tractates), Tanakh, Psalms on its own, the Rambam or the Shulchan Arukh, with an optional target date and dedication. Each member takes a tractate or some chapters, which become a track paced to the date, and the group shows what is free, taken and learned (`packages/core/src/siyum.ts`, `apps/web/src/views/SiyumView.tsx`). Who took what is seen by the organizer only (the default), by everyone, or is not kept at all when the organizer hands parts out
 - Meetings: under Together, beside the study groups, a gathering with a date, time (kept in its own time zone), an optional repeat (every day, chosen weekdays with a time of their own on some, chosen dates of the month; `nextMeetingStart`), length, place or call link and note, shared as a signed group file. The owner can instead suggest up to 10 times; members vote yes, maybe or no on each and the owner chooses one (`setVote`, `chooseTime`). The calendar lists a meeting on its day and marks it in the month, once its time is set. Members answer yes, no or maybe, everyone in the meeting sees the answers, and the meeting can be added to the device's calendar in the device's own time zone (`GroupManager.createMeeting`, `setRsvp`, `apps/web/src/views/MeetingView.tsx`). A link can open Az Kavanu with a meeting filled in, `#meeting=1&name=…&start=…&tz=…&dur=…`, which only pre-fills the new-meeting form (`parseMeetingLink`, `packages/core/src/meetingLink.ts`); the person still taps Create.
-- A Progress screen, under My study: each track's streak, the days done in the last 30, a year heat map and a catch-up list of days missed in the last two weeks, each with a button to mark it done; missed days count only from the track's start or first day done. A deleted track can be brought back with Undo
+- A Progress screen, under My study: each track's streak, the days done in the last 30, a year heat map, a month with what was studied on each day, and a catch-up list of days missed in the last two weeks, each with a button to mark it done; missed days count only from the track's start or first day done. A deleted track can be brought back with Undo
 - Notes: a track's note shows on its card; a day can have a note of its own, which only you see; the owner of a group can edit the group's note, which members see after their next sync
 - Invitations: an email-only group (Google account emails the owner adds) is worded the same in both group types; the owner can add a note to an invitation and send it to a phone number through the phone's own SMS or WhatsApp (the number is never stored or sent by the app)
 - An About card in Settings introduces the app in English and Hebrew

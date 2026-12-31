@@ -1,6 +1,7 @@
 import { getCurriculum } from './curricula';
 import { addDays, type ISODate } from './dates';
-import type { FixedCycle, StudyTrack } from './model';
+import type { FixedCycle, StudyTrack, TalmudReviewsSchedule } from './model';
+import { reviewDayOn } from './talmudReviews';
 import { occurrence, sessionOn, walkOn, type ScheduleContext, type Session } from './schedule';
 
 /** When the tractate or book a day belongs to is finished at the track's pace. */
@@ -38,6 +39,7 @@ export function sectionFinish(track: StudyTrack, date: ISODate, ctx: ScheduleCon
   if (!session || session.optional) return null;
   const s = track.schedule;
   if (s.kind === 'fixedCycle') return SECTIONED_CYCLES.has(s.cycle) ? cycleFinish(track, session, ctx) : null;
+  if (s.kind === 'talmudReviews') return reviewsFinish(s, date);
   const plan = s.kind === 'sequential' ? walkOn(s, date) : null;
   if (!plan || session.firstUnit === undefined) return null;
   const { firstUnit } = session;
@@ -64,6 +66,21 @@ function cycleFinish(track: StudyTrack, session: Session, ctx: ScheduleContext):
     if (!next) continue;
     if (sectionOf(next.label) !== section) return { section, sectionHe: sectionHeOf(session), date: last };
     last = date;
+  }
+  return null;
+}
+
+/** The day the tractate being learned gets its last new daf; null in the days of review after that. */
+function reviewsFinish(s: TalmudReviewsSchedule, date: ISODate): SectionFinish | null {
+  const now = reviewDayOn(s, date);
+  const unit = now && now.volume.start + now.day.learned - 1;
+  const section = now?.volume.sections.find((x) => unit !== null && unit >= x.start && unit < x.start + x.count);
+  if (!now || !section) return null;
+  const last = section.start + section.count - now.volume.start;
+  if (now.day.learned === last && now.day.role !== 'new') return null;
+  for (let i = 0; i <= LOOKAHEAD_DAYS; i++) {
+    const on = addDays(date, i);
+    if ((reviewDayOn(s, on)?.day.learned ?? 0) >= last) return { section: section.name, sectionHe: section.nameHe, date: on };
   }
   return null;
 }

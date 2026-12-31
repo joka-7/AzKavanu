@@ -1,6 +1,6 @@
 import { gematriya } from '@hebcal/core';
-import { getCurriculum, recurrenceOf, type Recurrence, type Schedule } from '@kavanu/core';
-import { textName } from './materialSearch';
+import { SHARED_REVIEW_ORDER, getCurriculum, recurrenceOf, type Recurrence, type Schedule } from '@kavanu/core';
+import { textName, volumeName } from './materialSearch';
 import { intlFor, type cycleNames, type strings } from './i18n';
 
 type T = (typeof strings)['en'];
@@ -34,6 +34,7 @@ export function describeRecurrence(rec: Recurrence, t: T, locale: string): strin
 
 /** One-line human summary of what a schedule studies and when; `steps` is the length of the track's own list, if it has one. */
 export function describeSchedule(s: Schedule, t: T, cycles: (typeof cycleNames)['en'], locale: string, steps = 0): string {
+  if (s.kind === 'talmudReviews') return t.reviewsSummary(s.order.date === SHARED_REVIEW_ORDER.date && s.order.tractate === SHARED_REVIEW_ORDER.tractate ? null : volumeName(s.order.tractate, locale));
   const rec = recurrenceOf(s);
   const when = describeRecurrence(rec, t, locale);
 

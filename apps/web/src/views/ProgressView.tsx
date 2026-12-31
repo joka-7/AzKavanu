@@ -1,11 +1,12 @@
 import { HDate } from '@hebcal/core';
-import { diffDays, groupByHebrewMonth, groupByWeek, sectionFinish, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
+import { dayStates, diffDays, groupByHebrewMonth, groupByWeek, sectionFinish, trackProgress, type ISODate, type StudyTrack, type TrackProgress } from '@kavanu/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useRepo } from '../context';
 import { useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
 import { useToday } from '../useToday';
 import { LearnedBefore, learnsByDate } from './LearnedBefore';
+import { MonthCard } from './MonthCard';
 
 type Calendar = 'gregorian' | 'hebrew';
 type Day = TrackProgress['days'][number];
@@ -259,11 +260,52 @@ function Summary({ tracks, today }: { tracks: readonly StudyTrack[]; today: ISOD
   );
 }
 
+/** A month of what was studied. A tapped day says in full what it held, which a small square cannot. */
+function MonthProgress({ today, calendar, onOpenDay }: { today: ISODate; calendar: Calendar; onOpenDay: (date: ISODate) => void }) {
+  const repo = useRepo();
+  const { t } = useLocale();
+  const dayText = useDayText(calendar);
+  const [anchor, setAnchor] = useState(today);
+  const [picked, setPicked] = useState<ISODate | null>(null);
+
+  const info = (track: StudyTrack | null) => {
+    if (picked === null) return null;
+    if (track) {
+      const state = dayStates(track.schedule, repo.doneDates(track.id), today, { adopted: repo.adoptedOn(track.id), hasSession: (date) => repo.session(track, date) !== null })(picked);
+      return <DayInfo track={track} day={{ date: picked, state }} calendar={calendar} onOpenDay={onOpenDay} />;
+    }
+    const sessions = repo.sessions(picked).filter((s) => !s.optional || repo.isDone(s.trackId, picked));
+    return (
+      <div className="day-info" role="status">
+        <strong>{dayText(picked)}</strong>
+        <span className="muted small">{sessions.length > 0 ? t.doneOf(sessions.filter((s) => repo.isDone(s.trackId, picked)).length, sessions.length) : t.dayOff}</span>
+        <button className="btn" onClick={() => onOpenDay(picked)}>
+          {t.openDay}
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <MonthCard
+      progress
+      today={today}
+      selected={picked}
+      anchor={anchor}
+      onSelect={setPicked}
+      onAnchor={setAnchor}
+      onToday={() => setAnchor(today)}
+      footer={info}
+    />
+  );
+}
+
 /** Every active track at a glance; opening one shows its year, and the days it missed week by week. */
 export function ProgressView({ onOpenDay }: { onOpenDay: (date: ISODate) => void }) {
   const repo = useRepo();
   const { locale, t } = useLocale();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [look, setLook] = useState<'tracks' | 'month'>('tracks');
   const today = useToday();
   const tracks = repo.tracks().filter((x) => !x.archived);
   const calendar: Calendar = repo.setting('calendar', locale === 'he' ? 'hebrew' : 'gregorian');
@@ -280,9 +322,19 @@ export function ProgressView({ onOpenDay }: { onOpenDay: (date: ISODate) => void
     <div className="stack">
       <div className="page-head">
         <h2>{t.navProgress}</h2>
-        <p className="muted small">{t.progressSubtitle}</p>
+        <p className="muted small">{!open && look === 'month' ? t.progressMonthSubtitle : t.progressSubtitle}</p>
       </div>
-      {!open && <Summary tracks={tracks} today={today} />}
+      {!open && (
+        <div className="segmented wide" role="group" aria-label={t.progressLook}>
+          <button aria-pressed={look === 'tracks'} onClick={() => setLook('tracks')}>
+            {t.progressByTrack}
+          </button>
+          <button aria-pressed={look === 'month'} onClick={() => setLook('month')}>
+            {t.progressByMonth}
+          </button>
+        </div>
+      )}
+      {!open && look === 'tracks' && <Summary tracks={tracks} today={today} />}
       {open ? (
         <>
           <button className="btn" onClick={() => setOpenId(null)}>
@@ -290,6 +342,8 @@ export function ProgressView({ onOpenDay }: { onOpenDay: (date: ISODate) => void
           </button>
           <TrackDetail track={open} today={today} calendar={calendar} onOpenDay={onOpenDay} />
         </>
+      ) : look === 'month' ? (
+        <MonthProgress today={today} calendar={calendar} onOpenDay={onOpenDay} />
       ) : (
         tracks.map((track) => <TrackRow key={track.id} track={track} today={today} onOpen={() => setOpenId(track.id)} />)
       )}

@@ -359,9 +359,10 @@ Common conventions: ids are client-generated UUIDs; `hlc` is a sortable string `
 }
 ```
 
-Three schedule kinds cover the requirements:
+Four schedule kinds cover the requirements:
 
 - `fixedCycle`: the unit for a date is a pure function of the date (Daf Yomi and similar world-wide cycles). Nothing is stored.
+- `talmudReviews`: the Talmud a daf a day with its reviews, in a five-week round. Also a pure function of the date, from the Sunday and the tractate the order began with.
 - `sequential`: walks an ordered curriculum from a start point at N units per session. `pacing: "fixed"` keeps the calendar moving when a day is missed; `"elastic"` makes the next session resume from the last completed unit.
 - `freeform`: recurrence only, no curriculum (Science, History); sessions are numbered.
 

@@ -27,6 +27,12 @@ export const TRACK_STEPS_SCHEMA_VERSION = 4;
  */
 export const TRACK_EARLIER_SCHEMA_VERSION = 5;
 /**
+ * 6 is a tracks document that holds a track of the Talmud with built-in reviews (`schedule.kind: 'talmudReviews'`).
+ * An older app does not know the kind and would find the whole document damaged, so it must refuse it as newer
+ * instead; written only once such a track is saved.
+ */
+export const TRACK_REVIEWS_SCHEMA_VERSION = 6;
+/**
  * Group files have their own version so that an app which predates a kind of group refuses it
  * rather than writing to it as if it were an older kind: 1 is a shared-progress group whose
  * entries are not signed (every group made before signing), 2 a schedule-only group, 3 a
@@ -57,6 +63,8 @@ export const RECURRING_MEETING_SCHEMA_VERSION = 11;
 export const CALL_LINK_GROUP_SCHEMA_VERSION = 12;
 /** 13 is a group that finishes a text together (`meta.siyum` instead of `track`), whose members' sections say which parts they took (`takes`). */
 export const SIYUM_GROUP_SCHEMA_VERSION = 13;
+/** 14 is a group whose plan is the Talmud with built-in reviews; an older app cannot read that schedule, so it must refuse the file. */
+export const REVIEWS_GROUP_SCHEMA_VERSION = 14;
 /** Most candidate times a meeting can list. */
 export const MAX_MEETING_OPTIONS = 10;
 /** The first version whose shared-progress entries are signed. */
@@ -161,9 +169,18 @@ export const scheduleSchema = z.discriminatedUnion('kind', [
   }),
   /** Recurrence only; sessions are simply numbered. */
   z.object({ kind: z.literal('freeform'), startDate: isoDate, recurrence: recurrenceSchema }),
+  /** The Talmud, a daf a day with its reviews (`talmudReviews.ts`), every day of the week. */
+  z.object({
+    kind: z.literal('talmudReviews'),
+    /** The person's first day, which is later than the order's own when they join it under way. */
+    startDate: isoDate,
+    /** The Sunday the order began, and the tractate (as `getCurriculum` names it) it began with. */
+    order: z.object({ date: isoDate, tractate: z.string().min(1).max(40) }),
+  }),
 ]);
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type SequentialSchedule = Extract<Schedule, { kind: 'sequential' }>;
+export type TalmudReviewsSchedule = Extract<Schedule, { kind: 'talmudReviews' }>;
 
 export const linkSchema = z.discriminatedUnion('provider', [
   z.object({ provider: z.literal('none') }),
@@ -474,7 +491,7 @@ const groupDocSchema = z.object({
 /** Validate a shared group file. Its content is written by other people and is never trusted. */
 export function parseGroupDoc(raw: unknown): RecordDoc<GroupRecord> {
   const version = schemaVersionOf(raw);
-  if (typeof version === 'number' && version > SIYUM_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, SIYUM_GROUP_SCHEMA_VERSION);
+  if (typeof version === 'number' && version > REVIEWS_GROUP_SCHEMA_VERSION) throw new SchemaTooNewError('group', version, REVIEWS_GROUP_SCHEMA_VERSION);
   return groupDocSchema.parse(raw);
 }
 
@@ -546,7 +563,7 @@ export function parseDoc(name: string, raw: unknown): RecordDoc {
   const kind = docKind(name);
   if (!kind) throw new Error(`Unknown document: ${name}`);
   const version = schemaVersionOf(raw);
-  const supported = kind === 'tracks' ? TRACK_EARLIER_SCHEMA_VERSION : kind === 'keys' ? LOCKED_KEYS_SCHEMA_VERSION : SCHEMA_VERSION;
+  const supported = kind === 'tracks' ? TRACK_REVIEWS_SCHEMA_VERSION : kind === 'keys' ? LOCKED_KEYS_SCHEMA_VERSION : SCHEMA_VERSION;
   if (typeof version === 'number' && version > supported) throw new SchemaTooNewError(name, version, supported);
   return schemas[kind].parse(raw);
 }

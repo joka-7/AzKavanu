@@ -25,7 +25,8 @@ export interface Curriculum {
   sections: CurriculumSection[];
 }
 
-function hebrewNumber(n: number): string {
+/** A number in Hebrew letters, without the marks: 57 is "נז". */
+export function hebrewNumber(n: number): string {
   return gematriya(n).replace(/[׳״]/g, '');
 }
 

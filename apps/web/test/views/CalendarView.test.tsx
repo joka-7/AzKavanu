@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, WebCryptoSigner, type TrackInput } from '@kavanu/core';
+import { GroupManager, MemoryGroupFiles, MemoryStore, Repository, SHARED_REVIEW_ORDER, WebCryptoSigner, type TrackInput } from '@kavanu/core';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceLocale } from '../../src/deviceLanguage';
@@ -40,6 +40,57 @@ describe('CalendarView', () => {
     expect(label).toMatch(/, 2 Kislev 5787, /);
   });
 
+  describe('the Talmud with reviews', () => {
+    async function openDay(date: string, locale: 'en' | 'he' = 'en') {
+      const services = await testServices();
+      await setDeviceLocale(services.repo, locale);
+      const schedule = { kind: 'talmudReviews' as const, startDate: '2026-12-31', order: SHARED_REVIEW_ORDER };
+      const { id } = await services.repo.saveTrack({ title: 'Gemara', color: '#27408b', schedule, link: { provider: 'builtin' }, reminders: [], archived: false });
+      renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} initialDate={date} />);
+      const session = document.querySelector<HTMLElement>('.session');
+      if (!session) throw new Error('No session on that day');
+      return { repo: services.repo, id, session, parts: [...session.querySelectorAll('.session-parts li')].map((li) => [...li.children].map((x) => x.textContent)) };
+    }
+
+    it.each([
+      ['2026-12-31', [['Review of the previous daf', '50'], ['The new daf', '51'], ['Review of the new daf', '51']]],
+      ['2027-01-18', [['Review of the previous dapim', '42–45'], ['4 dapim to review today', '46–49']]],
+    ])('lists what to go over on %s, in order', async (date, expected) => {
+      expect((await openDay(date)).parts).toEqual(expected);
+    });
+
+    it.each([
+      ['2027-01-01', /same dapim are reviewed again/],
+      ['2027-01-22', /The rest of the week’s dapim/],
+      ['2027-04-16', /the new dapim again and the rest/],
+    ])('says on Friday %s what Shabbat goes over', async (date, note) => {
+      expect(within((await openDay(date)).session).getByText(note)).toBeTruthy();
+    });
+
+    it('marks the days of review, and only them', async () => {
+      const marked: string[] = [];
+      // An ordinary day and Friday, a day of a review week, and the last daf of a tractate with the day and the Friday after it.
+      for (const date of ['2026-12-31', '2027-01-01', '2027-01-18', '2027-04-12', '2027-04-13', '2027-04-16']) {
+        if (within((await openDay(date)).session).queryByText('Days of review')) marked.push(date);
+        cleanup();
+      }
+
+      expect(marked).toEqual(['2027-01-18', '2027-04-13', '2027-04-16']);
+    });
+
+    it('marks the whole day done with one tap', async () => {
+      const { repo, id } = await openDay('2026-12-31');
+
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /: Gemara$/, pressed: false })));
+
+      expect(repo.isDone(id, '2026-12-31')).toBe(true);
+    });
+
+    it('reads in Hebrew', async () => {
+      expect((await openDay('2026-12-31', 'he')).parts).toEqual([['חזרה על הדף הקודם', 'נ׳'], ['הדף החדש', 'נ״א'], ['חזרה על הדף החדש', 'נ״א']]);
+    });
+  });
+
   it('starts on the day it is given, not on today', async () => {
     const services = await testServices();
     await services.repo.setSetting('calendar', 'gregorian');
@@ -74,7 +125,7 @@ describe('CalendarView', () => {
       renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} />);
 
       await nextMorning();
-      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/, pressed: false })));
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Daf Yomi' })));
 
       expect(screen.getByText('Today · Friday')).toBeTruthy();
       expect(services.repo.isDone(track.id, '2026-11-13')).toBe(true);
@@ -233,6 +284,81 @@ describe('CalendarView', () => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Berachot' })));
 
     expect(screen.getByText('You finished Berachot!')).toBeTruthy();
+  });
+
+  describe('the month of one track', () => {
+    const mishnah: TrackInput = { ...daf, title: 'Mishnah', schedule: { kind: 'fixedCycle', cycle: 'mishnaYomi' } };
+    /** What is written on a day, apart from its number. */
+    const written = (name: RegExp) => [...cell(name).querySelectorAll('.day-ref > span')].map((x) => x.textContent);
+
+    async function renderTwo() {
+      const services = await renderCalendar();
+      await act(async () => {
+        const track = await services.repo.saveTrack(daf);
+        await services.repo.setDone(track.id, '2026-11-10', true);
+        await services.repo.saveTrack(mishnah);
+      });
+      return services;
+    }
+    const show = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'What the month shows' })).getByRole('button', { name }));
+
+    it('shows every track as a dot until one is chosen', async () => {
+      await renderTwo();
+
+      expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+      expect(cell(/12 November 2026/).querySelectorAll('.dot')).toHaveLength(2);
+      expect(document.querySelector('.day-ref')).toBeNull();
+    });
+
+    it('writes the chosen track’s material on each day, and leaves the day’s study as it was', async () => {
+      await renderTwo();
+      const studies = document.querySelectorAll('.session').length;
+
+      show('Daf Yomi');
+
+      expect(written(/12 November 2026/)).toEqual(['55']);
+      expect(cell(/10 November 2026/).textContent).toContain('Bechorot 53, Done');
+      expect(cell(/11 November 2026/).textContent).toContain('Bechorot 54, Missed');
+      expect(cell(/Monday, 9 November 2026/).textContent).toContain('nothing scheduled'); // before the track was in use
+      expect([...document.querySelectorAll('.day-ref.filled')].map((x) => x.textContent)).toEqual(['53']);
+      expect(document.querySelector('.month-legend')?.textContent).toMatch(/^Bechorot, Ar\w+, the daf of each day/);
+      expect(document.querySelectorAll('.session')).toHaveLength(studies);
+
+      show('Mishnah');
+      expect(written(/12 November 2026/)[0]).toMatch(/^\d+:\d+–/);
+
+      show('All');
+      expect(cell(/12 November 2026/).querySelectorAll('.dot')).toHaveLength(2);
+    });
+
+    it('keeps a dot for a day that has no short text', async () => {
+      vi.setSystemTime(new Date(2026, 4, 20, 12));
+      const services = await renderCalendar();
+      await act(async () => {
+        const track = await services.repo.saveTrack({ ...daf, title: 'Tanya', schedule: { kind: 'fixedCycle', cycle: 'tanyaYomi' } });
+        await services.repo.setDone(track.id, '2026-05-20', true);
+      });
+
+      show('Tanya');
+
+      expect(written(/20 May 2026/)).toEqual([]);
+      expect(cell(/20 May 2026/).querySelectorAll('.dot.filled')).toHaveLength(1);
+    });
+
+    it('puts the buttons of many tracks away, but never the chosen one', async () => {
+      const services = await renderCalendar();
+      await act(async () => {
+        for (let i = 1; i <= 7; i++) await services.repo.saveTrack({ ...daf, title: `Track ${i}` });
+      });
+      const names = () => within(screen.getByRole('group', { name: 'What the month shows' })).getAllByRole('button').map((x) => x.textContent);
+      expect(names()).toEqual(['All', 'Track 1', 'Track 2', 'Track 3', 'Track 4', '3 more']);
+
+      show('3 more');
+      show('Track 7');
+      show('Fewer');
+
+      expect(names()).toEqual(['All', 'Track 1', 'Track 2', 'Track 3', 'Track 4', 'Track 7', '2 more']);
+    });
   });
 
   describe('what is done with others', () => {

@@ -363,7 +363,7 @@ AzKavanu/
 │       │   ├── views/
 │       │   │   ├── AiSettings.tsx
 │       │   │   ├── AiTrackPanel.tsx
-│       │   │   ├── CalendarView.tsx              # Hebrew or Gregorian month with check-off, holidays and streaks
+│       │   │   ├── CalendarView.tsx              # The day: its date, holidays, and each study with check-off and streak
 │       │   │   ├── DateInput.tsx
 │       │   │   ├── DayMeetings.tsx
 │       │   │   ├── DurationField.tsx
@@ -376,6 +376,7 @@ AzKavanu/
 │       │   │   ├── Linkified.tsx
 │       │   │   ├── MeetingReminder.tsx
 │       │   │   ├── MeetingView.tsx
+│       │   │   ├── MonthCard.tsx                 # Hebrew or Gregorian month, of every track or of one with its material on each…
 │       │   │   ├── MoreOptionsSummary.tsx
 │       │   │   ├── NoteWithChat.tsx
 │       │   │   ├── PassphraseForm.tsx
@@ -385,6 +386,7 @@ AzKavanu/
 │       │   │   ├── ReminderOrCalendar.tsx
 │       │   │   ├── ReminderPanel.tsx
 │       │   │   ├── ReminderStatus.tsx
+│       │   │   ├── ReviewsFields.tsx             # Form part of the Talmud with reviews: join the current order, or a tractate…
 │       │   │   ├── SealKeyBackup.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
@@ -535,6 +537,7 @@ AzKavanu/
 │       │   ├── crdt.ts                           # Per-record last-writer-wins merge of record documents
 │       │   ├── curricula.ts                      # Ordered unit lists: Talmud by daf, Mishnah by mishna
 │       │   ├── dates.ts                          # Calendar-date (YYYY-MM-DD) helpers
+│       │   ├── dayRef.ts                         # A day's material in a few characters, for the month grid
 │       │   ├── dedupe.ts
 │       │   ├── groups.ts                         # GroupManager: shared group files holding a section per member
 │       │   ├── hlc.ts                            # Hybrid logical clock stamps that sort as strings
@@ -566,10 +569,12 @@ AzKavanu/
 │       │   ├── signing.ts
 │       │   ├── siyum.ts
 │       │   ├── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
+│       │   ├── talmudReviews.ts
 │       │   ├── trackProposal.ts
 │       │   └── weekly.ts
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
 │       │   ├── core.test.ts
+│       │   ├── dayRef.test.ts
 │       │   ├── dedupe.test.ts
 │       │   ├── groups.test.ts
 │       │   ├── keyBackup.test.ts
@@ -590,6 +595,7 @@ AzKavanu/
 │       │   ├── signing.test.ts
 │       │   ├── siyum.test.ts
 │       │   ├── sync.test.ts
+│       │   ├── talmudReviews.test.ts
 │       │   ├── trackProposal.test.ts
 │       │   └── weekly.test.ts
 │       ├── package.json

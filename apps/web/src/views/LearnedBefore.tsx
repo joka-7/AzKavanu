@@ -12,6 +12,7 @@ export function learnsByDate(track: StudyTrack): boolean {
   const s = track.schedule;
   if (s.kind === 'freeform') return false;
   if (s.kind === 'sequential') return s.advance === 'calendar' && s.recurrence.type !== 'flexible';
+  if (s.kind === 'talmudReviews') return true;
   return s.recurrence?.type !== 'flexible';
 }
 

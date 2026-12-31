@@ -29,6 +29,22 @@ export function trackingSince(schedule: Schedule, doneDates: readonly ISODate[],
   return [firstDone, start].filter((d): d is ISODate => d !== undefined).sort()[0] ?? today;
 }
 
+interface ProgressOptions {
+  readonly hasSession?: (date: ISODate) => boolean;
+  readonly adopted?: ISODate | undefined;
+}
+
+/** What any one day was for a track. A day still ahead is `off`: nothing can be said of it yet. */
+export function dayStates(schedule: Schedule, doneDates: readonly ISODate[], today: ISODate, { hasSession = () => true, adopted }: ProgressOptions = {}): (date: ISODate) => DayState {
+  const done = new Set(doneDates);
+  const since = trackingSince(schedule, doneDates, today, adopted);
+  return (date) => {
+    if (done.has(date)) return 'done';
+    if (date > today || date < since || occurrence(schedule, date) !== 'fixed' || !hasSession(date)) return 'off';
+    return date === today ? 'due' : 'missed';
+  };
+}
+
 /**
  * How a track has gone, from its schedule and the days marked done. Pure: `today` is passed in.
  * Nothing counts as missed before the track was in use, and `hasSession` (default: every day has one)
@@ -38,15 +54,10 @@ export function trackProgress(
   schedule: Schedule,
   doneDates: readonly ISODate[],
   today: ISODate,
-  { weeks = 53, catchUpDays = 14, hasSession = () => true, adopted }: { weeks?: number; catchUpDays?: number; hasSession?: (date: ISODate) => boolean; adopted?: ISODate | undefined } = {},
+  { weeks = 53, catchUpDays = 14, ...options }: ProgressOptions & { weeks?: number; catchUpDays?: number } = {},
 ): TrackProgress {
   const done = new Set(doneDates);
-  const since = trackingSince(schedule, doneDates, today, adopted);
-  const stateOf = (date: ISODate): DayState => {
-    if (done.has(date)) return 'done';
-    if (date < since || occurrence(schedule, date) !== 'fixed' || !hasSession(date)) return 'off';
-    return date === today ? 'due' : 'missed';
-  };
+  const stateOf = dayStates(schedule, doneDates, today, options);
 
   const days = Array.from({ length: weeks * 7 }, (_, i) => {
     const date = addDays(today, i - (weeks * 7 - 1));
