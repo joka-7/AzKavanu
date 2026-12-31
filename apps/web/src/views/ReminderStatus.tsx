@@ -3,15 +3,15 @@ import { useEffect, useState } from 'react';
 import { useGroups, useLocale, useRepo, useServices } from '../context';
 import { hebrewDateText, useShowHebrewDates } from '../hebrewDate';
 import { intlFor } from '../i18n';
-import type { NotifPermission } from '../platform/notifications';
+import type { NotifPermission, Notifier } from '../platform/notifications';
 import { plannedReminders } from '../reminderPlan';
 
 /** How far ahead the next reminder is looked for, in days. */
 const LOOKAHEAD_DAYS = 14;
 
 /** Whether reminders reach this device, which one is next, and a way to try one. */
-export function ReminderStatus() {
-  const { notifier, replanReminders } = useServices();
+export function ReminderStatus({ notifier }: { notifier: Notifier }) {
+  const { replanReminders } = useServices();
   const repo = useRepo();
   const groups = useGroups();
   const { locale, t } = useLocale();
@@ -33,10 +33,9 @@ export function ReminderStatus() {
   }, [notifier]);
 
   const text = {
-    granted: notifier.background ? t.notifGrantedNative : t.notifGranted,
-    default: notifier.background ? t.notifDefaultNative : t.notifDefault,
-    denied: notifier.background ? t.notifDeniedNative : t.notifDenied,
-    unsupported: t.notifUnsupported,
+    granted: t.notifGranted,
+    default: t.notifDefault,
+    denied: t.notifDenied,
   }[permission];
   const next = plannedReminders(repo, groups?.groups() ?? [], new Date(), LOOKAHEAD_DAYS)[0];
   const describeTime = (at: number) => {
@@ -82,20 +81,18 @@ export function ReminderStatus() {
           <button className="btn" onClick={() => void notifier.sendTest({ title: t.appName, body: t.reminderTestBody }).then(() => setTested(true))}>
             {t.reminderTest}
           </button>
-          {tested && <p role="status">{notifier.background ? t.reminderTestSentNative : t.reminderTestSent}</p>}
+          {tested && <p role="status">{t.reminderTestSent}</p>}
         </>
       )}
-      {permission !== 'unsupported' && (
-        <details className="more">
-          <summary>{t.reminderHelp}</summary>
-          <ul>
-            {(notifier.background ? t.reminderHelpNative : t.reminderHelpWeb).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-            <li>{t.reminderHelpDone}</li>
-          </ul>
-        </details>
-      )}
+      <details className="more">
+        <summary>{t.reminderHelp}</summary>
+        <ul>
+          {t.reminderHelpLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+          <li>{t.reminderHelpDone}</li>
+        </ul>
+      </details>
     </>
   );
 }

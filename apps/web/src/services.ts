@@ -360,7 +360,8 @@ export class SyncController {
 export interface Services {
   repo: Repository;
   sync: SyncController;
-  notifier: Notifier;
+  /** Null in a browser, where the person's own calendar reminds them instead of the app. */
+  notifier: Notifier | null;
   /** False when the device store could not open: everything lives in memory and is lost on reload. */
   persistent: boolean;
   replanReminders: () => void;
@@ -464,6 +465,7 @@ export async function createServices(): Promise<Services> {
   const notifier = createNotifier();
   let replanTimer: number | undefined;
   const replanReminders = () => {
+    if (!notifier) return;
     // Coalesce bursts of changes into one pass over the OS scheduler.
     clearTimeout(replanTimer);
     replanTimer = window.setTimeout(() => {

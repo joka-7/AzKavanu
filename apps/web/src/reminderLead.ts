@@ -1,4 +1,9 @@
-import type { ReminderLead } from '@kavanu/core';
+import type { ReminderLead, ReminderRule } from '@kavanu/core';
+
+/** Id of the reminder that is tied to the session's start time; a weekday's own one adds that day's start. */
+export const AT_START = 'at-start';
+
+export const isAtStart = (rule: Pick<ReminderRule, 'id'>): boolean => rule.id.startsWith(AT_START);
 
 /** The usual times before a session, in minutes, offered beside the clock. */
 export const REMINDER_LEADS: readonly number[] = [0, 10, 15, 30, 60];

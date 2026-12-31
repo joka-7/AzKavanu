@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useEffectEvent, useLayoutEffect, useRef, use
 import { AppUpdateNotice } from './AppUpdateNotice';
 import { backClosedLayer, pushScreen } from './backLayers';
 import { BackupNotice } from './BackupNotice';
+import { CalendarMoveNotice } from './CalendarMoveNotice';
 import { useLocale, useRepo, useServices, useSyncStatus } from './context';
 import { useConfirm } from './confirm';
 import { InstallBanner } from './InstallBanner';
@@ -267,6 +268,7 @@ export function App() {
       <AppUpdateNotice />
       {tab === 'calendar' && !introOpen && <InstallBanner />}
       {tab === 'calendar' && !introOpen && <BackupNotice />}
+      {tab === 'calendar' && !introOpen && <CalendarMoveNotice onOpenTracks={() => goTab('tracks')} onOpenMeetings={() => goTab('meetings')} />}
       {!persistent && (
         <p className="done-note reconnect-note" role="alert">
           {t.storageMemoryOnly}

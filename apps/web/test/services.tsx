@@ -6,21 +6,20 @@ import { ServicesContext } from '../src/context';
 import type { Notifier } from '../src/platform/notifications';
 import { SyncController, type Services } from '../src/services';
 
-/** A notifier that schedules nothing: screens only read its permission. */
-const quietNotifier: Notifier = {
-  background: false,
+/** A notifier that schedules nothing, as on Android: screens only read its permission. */
+export const quietNotifier: Notifier = {
   windowDays: 2,
   permission: async () => 'default',
   requestPermission: async () => 'default',
   reconcile: async () => {}, exactTiming: async () => true, allowExactTiming: async () => true, sendTest: async () => {},
 };
 
-/** Real repository and sync controller over memory, with Google sign-in not configured. */
+/** Real repository and sync controller over memory, in a browser (no notifier), with Google sign-in not configured. */
 export async function testServices(overrides: Partial<Services> = {}): Promise<Services> {
   const store = new MemoryStore();
   const repo = new Repository(store, 'test_device');
   await repo.load();
-  return { repo, sync: new SyncController(repo, store, null), notifier: quietNotifier, persistent: true, replanReminders: () => {}, ...overrides };
+  return { repo, sync: new SyncController(repo, store, null), notifier: null, persistent: true, replanReminders: () => {}, ...overrides };
 }
 
 export function renderWith(services: Services, ui: ReactElement) {

@@ -27,7 +27,6 @@ export default defineConfig({
       workbox: {
         // Only the Latin and Hebrew font subsets are precached; the others stay online-only.
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-{latin,hebrew}-wght-normal*.woff2'],
-        importScripts: ['sw-notify.js'],
       },
       manifest: {
         name: 'Az Kavanu · אז קבענו',

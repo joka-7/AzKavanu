@@ -50,7 +50,7 @@ const APP_LINKS: readonly AppLink[] = [
 export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
   const confirm = useConfirm();
   const repo = useRepo();
-  const { sync } = useServices();
+  const { sync, notifier } = useServices();
   const status = useSyncStatus();
   const { locale, t } = useLocale();
   const installState = useInstallState();
@@ -203,12 +203,10 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
       </section>
 
       <section>
-        <h2 className="settings-group">{t.notifications}</h2>
+        <h2 className="settings-group">{notifier ? t.notifications : t.reminders}</h2>
         <div className="settings-card">
-          <div className="settings-block">
-            <ReminderStatus />
-          </div>
-          {toggle(t.quietRestDays, repo.setting('quietOnRestDays', false), (on) => void repo.setSetting('quietOnRestDays', on), t.quietRestDaysHint)}
+          <div className="settings-block">{notifier ? <ReminderStatus notifier={notifier} /> : <p>{t.calendarReminds}</p>}</div>
+          {notifier && toggle(t.quietRestDays, repo.setting('quietOnRestDays', false), (on) => void repo.setSetting('quietOnRestDays', on), t.quietRestDaysHint)}
         </div>
       </section>
 

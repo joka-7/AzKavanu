@@ -17,14 +17,31 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Build this and main
+        run: |
+          git fetch -q --depth 1 origin b09c11655 2>/dev/null || git fetch -q --depth 1 origin main
+          git worktree add -q ../base origin/main 2>/dev/null || git worktree add -q ../base FETCH_HEAD
+          cp -a node_modules ../base/ && [ ! -d apps/web/node_modules ] || cp -a apps/web/node_modules ../base/apps/web/
+          npm run build > build1.txt 2>&1 & a=$!
+          (cd ../base && npm run build > build2.txt 2>&1) & b=$!
+          wait $a && wait $b || { tail -30 build1.txt ../base/build2.txt; exit 1; }
+          git -C ../base log -1 --oneline
         env:
           VITE_GOOGLE_CLIENT_ID: pictures-only
           VITE_GOOGLE_API_KEY: pictures-only
           VITE_GOOGLE_APP_ID: pictures-only
       - run: npx playwright install chromium
-      - run: npx playwright test cal-sketch --project phone --trace off --workers 6 2>&1 | tee shots-run.txt
-      - run: npx playwright test cal-sheets --project phone --trace off --workers 6 2>&1 | tee -a shots-run.txt
+      - name: Walk
+        run: |
+          rm -rf shots && mkdir shots
+          (npm run preview -w @kavanu/web -- --port 4173 --strictPort > /dev/null 2>&1 &)
+          (cd ../base && npm run preview -w @kavanu/web -- --port 4174 --strictPort > /dev/null 2>&1 &)
+          sleep 4
+          (npx playwright test -c e2e/shots.config.ts cal-built --workers 6 2>&1
+          OUT=shots/android-new BASE=http://localhost:4173 npx playwright test -c e2e/shots.config.ts cal-android 2>&1
+          OUT=shots/android-main BASE=http://localhost:4174 npx playwright test -c e2e/shots.config.ts cal-android 2>&1
+          (cd shots && for f in android-new/*; do cmp $f android-main/${f#*/} && echo "SAME $f"; done; diff android-new/log.txt android-main/log.txt && echo "SAME LOG") 2>&1) | tee shots-run.txt || true
+          npx playwright test -c e2e/shots.config.ts cal-sheets --workers 6 2>&1 | tee -a shots-run.txt
       - if: always()
         run: |
           mkdir -p shots && mv shots-run.txt shots/run.txt
@@ -32,5 +49,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f shots
-          git commit -qm "chore: pictures of the calendar idea, not for merging"
+          git commit -qm "chore: pictures of the calendar change, not for merging"
           git push origin HEAD:shots/tour

@@ -15,8 +15,8 @@ to open, see [`STRUCTURE.md`](STRUCTURE.md); for per-module contracts, see [`LLD
 - A calendar with per-day check-off, holidays and streaks; daily links (Sefaria built in, Shas
   Radar and Ot va-Ot for the studies they cover, URL templates otherwise), and a link of your own
   for any one day.
-- Reminders, in the app or as a downloaded calendar file; adding a study to your own calendar
-  (the phone's calendar app, an `.ics` file, or in a browser a Google Calendar link).
+- Reminders, by the Android app itself or, in a browser, by the person's own calendar; adding a study to your own
+  calendar (the phone's calendar app, or in a browser a Google Calendar link or an `.ics` file).
 - Optional sync between the user's devices through their Google Drive.
 - Creating a track from a description with an AI model, reached with the user's own key or by copying a
   request to a chat app.
@@ -84,8 +84,9 @@ sequenceDiagram
 ```
 
 Sync also runs on start, on regaining connectivity, when the tab becomes visible, and every
-five minutes. Reminders are re-planned (`planReminders`) after every change and hourly, and the
-notifier makes what the platform has scheduled match the plan.
+five minutes. On Android, reminders are re-planned (`planReminders`) after every change and hourly, and the
+notifier makes what the platform has scheduled match the plan. A browser has no notifier: it cannot remind while the
+app is closed without a server, so the person's calendar reminds instead.
 
 ## Data storage
 
@@ -137,7 +138,7 @@ with a Zod schema, keeps only `http(s)` links, and the result is shown for revie
 
 | Platform | Status |
 |---|---|
-| Web PWA | Built: local storage, Drive sync, groups, reminders while open |
+| Web PWA | Built: local storage, Drive sync, groups, reminders through the person's calendar |
 | Android (Capacitor) | Built: reminders fire while the app is closed; Drive sync signs in through Android (`NativeGoogleAuth`), because Google blocks its web sign-in inside a web view. Joining another person's group needs the Picker inside the app, which has not been tried |
 | Desktop | Not built |
 
