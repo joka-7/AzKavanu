@@ -10,7 +10,8 @@ interface Item { track: { id: string; title: string; color: string }; days: Reco
 const ALL = JSON.parse(readFileSync('e2e/tracks.json', 'utf8')) as Item[];
 for (const item of ALL) for (const day of Object.values(item.days)) day.forms = day.forms.map((f) => f.replace(/^(\S+):(\S+)–\1:(\S+)$/, '$1:$2–$3'));
 for (const day of Object.values(ALL[0]!.days)) day.forms = [...new Set([day.forms[0]!, day.forms[0]!.split('–')[0]!])];
-const FOUR = ALL.slice(0, 4);
+// The buttons are in the order of the day's cards and of the circles: by name.
+const FOUR = ALL.slice(0, 4).sort((x, y) => x.track.title.localeCompare(y.track.title, 'he'));
 ALL.at(-1)!.track.color = '#6b7280';
 const TODAY = '2027-01-26';
 const hlc = `${'1'.padStart(15, '0')}-00000-seed`;
