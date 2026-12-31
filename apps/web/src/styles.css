@@ -814,9 +814,9 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .warn-box p { margin: 0; overflow-wrap: anywhere; }
 
 /* Who gave each answer to one suggested time */
-.votes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px 0 10px; }
-.votes > div { display: flex; gap: 8px; align-items: baseline; }
-.votes dt { flex: none; min-width: 4.4rem; font-weight: 700; white-space: nowrap; }
+.votes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; align-items: baseline; margin: 6px 0 10px; }
+.votes > div { display: contents; }
+.votes dt { font-weight: 700; white-space: nowrap; }
 .votes dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .votes [data-answer='yes'] dt { color: var(--ok); }
 .votes [data-answer='maybe'] dt { color: var(--warn); }

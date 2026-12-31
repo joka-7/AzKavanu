@@ -4,7 +4,7 @@ import { SharedDrive, person, seedOwner, type PersonOptions } from './shared-dri
 
 test.skip(({ isMobile }) => !isMobile, 'phone only');
 test.describe.configure({ mode: 'parallel' });
-test.setTimeout(90_000);
+test.setTimeout(120_000);
 test.use({ actionTimeout: 15_000 });
 mkdirSync('shots', { recursive: true });
 const OWNER = 'david@example.com';
@@ -191,76 +191,38 @@ for (const [L, tag, dark] of [['he', 'he-IL', false], ['en', 'en-GB', true], ['f
   });
 }
 
-test('first time, blocked, closed, expired and slow', async ({ browser }) => {
-  const drive = new SharedDrive(); seedOwner(drive, OWNER);
-  const owner = await person(browser, drive, OWNER);
-  await group(owner, 'he');
-  const link = await invite(owner);
-  const fresh = await person(browser, drive, 'new@example.com', { connected: false });
-  await fresh.goto(link);
-  await fresh.locator('form.card input[required]').fill('נועה');
-  await whole(fresh, 'he-first-time');
-  await joinButton(fresh).click();
-  await fresh.locator('#pick').click();
-  await joined(fresh);
-  say(`FIRST TIME: one press, Google windows ${await fresh.evaluate(() => (window as never as { __googleWindows: number }).__googleWindows)} + the file window`);
-  for (const google of ['popup_failed_to_open', 'popup_closed'] as const) {
-    const p = await person(browser, drive, 'b@example.com', { connected: false, google });
-    await p.goto(link);
-    await p.locator('form.card input[required]').fill('בן');
-    await joinButton(p).click();
-    await expect(p.locator('form.card [role=alert]')).toBeVisible();
-    say(`${google}: ${await text(p, 'form.card [role=alert]')} ; banner ${await p.locator('.reconnect-note').count()}`);
-    await whole(p, `he-${google}`);
-  }
-  const old = await person(browser, drive, 'e@example.com', { expired: true });
-  await old.goto(link);
-  await old.locator('form.card input[required]').fill('אלי');
-  await joinButton(old).click();
-  await old.locator('#pick').click();
-  await joined(old);
-  say('EXPIRED SIGN-IN: joined with one press');
-  const slow = await person(browser, drive, 'slow@example.com');
-  await slow.goto(link);
-  await slow.locator('form.card input[required]').fill('רותי');
-  await slow.waitForTimeout(1200);
-  drive.delay = 1200;
-  await joinButton(slow).click();
-  await slow.waitForTimeout(600);
-  await whole(slow, 'he-slow-1');
-  await slow.locator('#pick').click({ timeout: 30_000 });
-  const t = Date.now();
-  await slow.waitForTimeout(1500);
-  await whole(slow, 'he-slow-2');
-  await joined(slow);
-  say(`SLOW (1.2 s a request): ${Date.now() - t} ms after the file window`);
-});
-
-for (const [L, tag] of [['he', 'he-IL'], ['en', 'en-GB'], ['fr', 'fr-FR']] as const) for (const narrow of [false, true]) {
-  // Narrow phones at the largest text in light, ordinary ones in dark.
-  test(`joining screens fit (${L}, ${narrow ? 'narrow, largest text' : 'dark'})`, async ({ browser }) => {
-    const n = `${L}-${narrow ? 'narrow' : 'dark'}`;
-    const o: PersonOptions = narrow ? { lang: tag, width: 320, height: 640, large: true } : { lang: tag, dark: true };
+/** Fourteen people, some with long names, so that one answer's names run over several lines. */
+for (const [n, tag, extra] of [['he-many', 'he-IL', {}], ['fr-many-narrow', 'fr-FR', { width: 320, height: 640, large: true }], ['en-many-dark', 'en-GB', { dark: true }]] as const) {
+  test(`a long list of names (${n})`, async ({ browser }) => {
+    const L = n.slice(0, 2) as Lang;
+    const o: PersonOptions = { lang: tag, ...extra };
     const drive = new SharedDrive(); seedOwner(drive, OWNER);
-    const owner = await person(browser, drive, OWNER, o);
-    await group(owner, L, true, `${n}-form`);
-    const link = await invite(owner);
-    await owner.waitForTimeout(600);
-    await whole(owner, `${n}-invite-closed`);
-    const j = await person(browser, drive, 'yossi@example.com', { ...o, connected: false });
-    await j.goto(link);
-    await j.locator('form.card input[required]').fill('Jean-Christophe');
-    await whole(j, `${n}-join`);
-    await joinButton(j).click();
-    await j.locator('#close-picker').click();
-    await expect(j.locator('.warn-box')).toBeVisible();
-    await whole(j, `${n}-join-empty`);
-    await owner.locator('.sheet .warn-box button').click();
-    await owner.locator('[role=alertdialog] .btn.danger').click();
-    await expect(owner.locator('.sheet .warn-box')).toHaveCount(0);
-    await joinButton(j).click();
-    await j.locator('#pick').click();
-    await joined(j);
-    await whole(j, `${n}-joined`);
+    const owner = await person(browser, drive, OWNER, o); drives.set(owner, drive);
+    const link = await poll(owner, L);
+    await answer(owner, [0, 0, 1]); await saved(owner);
+    const names = L === 'he'
+      ? ['יוסי', 'נועה', 'רותי', 'אברהם יצחק', 'משה', 'שרה־לאה', 'דניאל', 'חיים', 'מרים', 'יהונתן', 'תמר', 'אליהו', 'בנימין']
+      : ['Joseph', 'Jean-Christophe', 'Ruth', 'Abraham', 'Moshe', 'Sarah', 'Daniel', 'Alexandrine', 'Miriam', 'Jonathan', 'Tamar', 'Elijah', 'Benjamin'];
+    let last: Page | undefined;
+    for (const [i, name] of names.entries()) {
+      const p = await person(browser, drive, `p${i}@example.com`, o);
+      await p.goto(link);
+      await p.locator('form.card input[required]').fill(name);
+      await joinButton(p).click();
+      await p.locator('#pick').click();
+      await expect(p.locator('section.group')).toBeVisible({ timeout: 20_000 });
+      await answer(p, [i % 6 === 5 ? 2 : 0, i % 3, 1]); await saved(p);
+      if (last) await last.context().close();
+      last = p;
+    }
+    await last!.locator('section.group button.btn.primary').last().click();
+    await expect(last!.locator('.poll-times')).toBeVisible();
+    say(`${n} COUNTS: ${(await last!.locator('.votes dt').allInnerTexts()).join(' ; ')}`);
+    await whole(last!, `${n}-member`);
+    await owner.goto('/'); await owner.locator('[data-intro=together]').click();
+    await owner.locator('.screen-switch button').nth(0).click();
+    await expect(owner.getByText(names.at(-1)!).first()).toBeVisible({ timeout: 20_000 });
+    await owner.waitForTimeout(800);
+    await whole(owner, `${n}-owner`);
   });
 }

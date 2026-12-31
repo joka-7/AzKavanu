@@ -23,7 +23,7 @@ jobs:
           VITE_GOOGLE_API_KEY: pictures-only
           VITE_GOOGLE_APP_ID: pictures-only
       - run: npx playwright install chromium
-      - run: npx playwright test built -g poll --project phone --trace off --workers 4 2>&1 | tee shots-run.txt
+      - run: npx playwright test built -g 'poll|long list' --project phone --trace off --workers 6 2>&1 | tee shots-run.txt
       - if: always()
         run: |
           mkdir -p shots && mv shots-run.txt shots/run.txt
