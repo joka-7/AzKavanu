@@ -1,9 +1,9 @@
-import { GROUP_NOTE_MAX, GroupFileChangedError, meetingStart, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupPreview, type GroupView, type MeetingDraft, type SiyumView, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
+import { GROUP_NOTE_MAX, toISODate, weeklySummary, SUMMARY_PERIODS, type GroupMode, type GroupView, type MeetingDraft, type SiyumView, type SummaryPeriod, type TrackTemplate } from '@kavanu/core';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGroupManager, useGroups, useLocale, useRepo, useServices, useSyncStatus } from '../context';
 import { describeSchedule } from '../describe';
 import { describeError } from '../errors';
-import { dayInZone, useWithHebrewDate } from '../hebrewDate';
+import { useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
 import { inviteLink } from '../inviteLink';
 import { AuthRequiredError } from '../platform/googleAuth';
@@ -16,11 +16,11 @@ const TracksView = lazy(() => import('./TracksView').then((m) => ({ default: m.T
 const NEW_TRACK = '__new__';
 import { Icon } from './Icon';
 import { MoreOptionsSummary } from './MoreOptionsSummary';
+import { JoinPanel } from './JoinPanel';
 import { Linkified } from './Linkified';
 import { Sheet } from './Sheet';
 import { CreateMeetingPanel, MeetingCard, StartCallLinks, isMeeting } from './MeetingView';
 import { NoteWithChat, invitationExtra } from './NoteWithChat';
-import { grantFileAccess, pickerAvailable } from '../platform/picker';
 import { useConfirm } from '../confirm';
 import { KeyMissingNotice } from './KeyMissingNotice';
 import { SealKeyBackup } from './SealKeyBackup';
@@ -67,7 +67,9 @@ export function GroupsView(props: Props) {
   const groups = useGroups();
   const status = useSyncStatus();
   useEffect(() => {
-    if (!sync.connected) sync.prepareSignIn();
+    // Someone may have joined or voted since the last sync, and this is the screen that shows it.
+    if (sync.connected) void sync.syncNow();
+    else sync.prepareSignIn();
   }, [sync]);
   const [creating, setCreating] = useState(false);
   /** A group just created or joined, whose study we offer to put in the calendar. */
@@ -77,15 +79,31 @@ export function GroupsView(props: Props) {
   /** Set after leaving a group whose file still holds this member's days; the card itself is gone by then. */
   const [leftNote, setLeftNote] = useState(false);
 
-  const title = join ? t.joinTitle : kind === 'meetings' ? t.meetings : t.navGroups;
+  const title = kind === 'meetings' ? t.meetings : t.navGroups;
   const shown = (g: GroupView) => isMeeting(g) === (kind === 'meetings');
   if (!groups) return <section className="card"><p>{t.groupsUnavailable}</p></section>;
+  // An invitation signs in by itself, so it stands first, in the same place, whatever the connection is doing.
+  const joinPanel = props.kind === 'study' && props.join && (
+    <JoinPanel
+      key={`join-${props.join.fileId}`}
+      fileId={props.join.fileId}
+      ownerKey={props.join.ownerKey}
+      onDone={props.onJoinHandled}
+      onJoined={(id) => {
+        const joined = groups.groups().find((g) => g.id === id);
+        if (joined && isMeeting(joined)) return props.onMeetingJoined(id);
+        setJoinedId(id);
+        setCalendarPrompt(id);
+      }}
+    />
+  );
   // While the sign-in waits to be renewed, the groups stay on screen from this device's copy; the
   // reconnect banner above covers it. Only a device never connected needs Drive first.
   if (!sync.connected) {
     const saved = groups.groups().filter(shown);
     return (
       <div className="stack">
+      {joinPanel || (
       <section className="card">
         <h2>{title}</h2>
         <p>{t.groupsNeedDrive}</p>
@@ -99,6 +117,7 @@ export function GroupsView(props: Props) {
           </button>
         </div>
       </section>
+      )}
       {saved.length > 0 && <p className="muted small">{t.groupsOfflineNote}</p>}
       {saved.map((g) => (
         <GroupOrMeetingCard key={g.id} group={g} onLeft={() => {}} />
@@ -108,6 +127,7 @@ export function GroupsView(props: Props) {
   }
 
   if (!sync.hasGroupAccess() && !justGranted) {
+    if (joinPanel) return <div className="stack">{joinPanel}</div>;
     // Only a fresh token says whether access was granted; until then (offline, mid-sync) don't ask.
     if (status.state !== 'synced') {
       return (
@@ -124,25 +144,13 @@ export function GroupsView(props: Props) {
   const joinedName = groups.groups().find((g) => g.id === joinedId)?.name;
   return (
     <div className="stack">
-      {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
-      {props.kind === 'study' && props.join && (
-        <JoinPanel
-          fileId={props.join.fileId}
-          ownerKey={props.join.ownerKey}
-          onDone={props.onJoinHandled}
-          onJoined={(id) => {
-            const joined = groups.groups().find((g) => g.id === id);
-            if (joined && isMeeting(joined)) return props.onMeetingJoined(id);
-            setJoinedId(id);
-            setCalendarPrompt(id);
-          }}
-        />
-      )}
+      {joinPanel}
       {joinedName !== undefined && (
         <p className="done-note" role="status">
           {t.joinedNote(joinedName)} <button className="btn" onClick={() => setJoinedId(null)}>{t.dismiss}</button>
         </p>
       )}
+      {calendarPrompt && <CalendarPrompt groupId={calendarPrompt} onClose={() => setCalendarPrompt(null)} />}
       {leftNote && (
         <p className="done-note" role="status">
           {t.leftNotWithdrawn} <button className="btn" onClick={() => setLeftNote(false)}>{t.dismiss}</button>
@@ -238,13 +246,10 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   const [siyum, setSiyum] = useState<typeof NEW_SIYUM | null>(null);
   const [mode, setMode] = useState<GroupMode>('schedule');
   const [access, setAccess] = useState<'link' | 'accounts'>('link');
-  // Shared progress is edited by everyone who can open it, so it starts closed to the link.
   const [ownerOnly, setOwnerOnly] = useState(false);
   const chooseMode = (choice: GroupMode | 'private') => {
-    const m = choice === 'private' ? 'progress' : choice;
-    setMode(m);
+    setMode(choice === 'private' ? 'progress' : choice);
     setOwnerOnly(choice === 'private');
-    setAccess(m === 'progress' ? 'accounts' : 'link');
   };
   const choice = mode === 'progress' && ownerOnly ? 'private' : mode;
   const [emailsText, setEmailsText] = useState('');
@@ -400,27 +405,6 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
       </label>
       )}
       {mode === 'progress' && <p className="muted small">{siyum ? (ownerOnly ? t.siyumPrivateAccess : t.siyumOpenJoin) : ownerOnly ? t.privateAccessNote : t.groupPrivacy}</p>}
-      <details className="form-more">
-        <MoreOptionsSummary inside={mode === 'progress' ? t.moreInGroupMembers : t.moreInGroup} />
-      <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
-      <label className="field">
-        <span>{t.callLinkLabel}</span>
-        <input type="url" dir="ltr" maxLength={300} placeholder="https://" value={callLink} onChange={(e) => setCallLink(e.target.value)} />
-      </label>
-      <p className="muted small">{t.groupCallHint}</p>
-      <StartCallLinks />
-      {mode === 'progress' && (
-        <>
-          <label className="field narrow">
-            <span>{t.groupMax}</span>
-            <input type="number" min={2} max={100} value={maxMembers} onChange={(e) => setMaxMembers(e.target.value)} />
-          </label>
-          <label className="choice">
-            <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> {t.groupApproval}
-          </label>
-          <p className="muted small">{t.groupApprovalHint}</p>
-        </>
-      )}
       <fieldset className="field">
         <legend>{t.joinWho}</legend>
         <div className="choice-rows">
@@ -431,7 +415,7 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
                 <strong>{a === 'link' ? t.accessLink : mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
                 <br />
                 <span className="muted small">
-                  {a === 'link' ? (mode === 'progress' ? t.accessLinkEditHelp : t.accessLinkHelp) : mode === 'progress' ? t.accessInvitedHelp : t.accessAccountsHelp}
+                  {a === 'link' ? (mode === 'progress' ? t.accessNoteLinkSigned : t.accessLinkHelp) : mode === 'progress' ? t.accessInvitedHelp : t.accessAccountsHelp}
                 </span>
               </span>
             </label>
@@ -457,6 +441,27 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
           </>
         )}
       </fieldset>
+      <details className="form-more">
+        <MoreOptionsSummary inside={mode === 'progress' ? t.moreInGroupMembers : t.moreInGroup} />
+      <NoteWithChat initial={description} noteLabel={t.groupDescription} max={GROUP_NOTE_MAX} onChange={setDescription} />
+      <label className="field">
+        <span>{t.callLinkLabel}</span>
+        <input type="url" dir="ltr" maxLength={300} placeholder="https://" value={callLink} onChange={(e) => setCallLink(e.target.value)} />
+      </label>
+      <p className="muted small">{t.groupCallHint}</p>
+      <StartCallLinks />
+      {mode === 'progress' && (
+        <>
+          <label className="field narrow">
+            <span>{t.groupMax}</span>
+            <input type="number" min={2} max={100} value={maxMembers} onChange={(e) => setMaxMembers(e.target.value)} />
+          </label>
+          <label className="choice">
+            <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> {t.groupApproval}
+          </label>
+          <p className="muted small">{t.groupApprovalHint}</p>
+        </>
+      )}
       </details>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
@@ -475,152 +480,12 @@ function CreatePanel({ onDone }: { onDone: (createdId?: string) => void }) {
   );
 }
 
-function JoinPanel({ fileId, ownerKey, onDone, onJoined }: { fileId: string; ownerKey: string | undefined; onDone: () => void; onJoined: (groupId: string) => void }) {
-  const confirm = useConfirm();
-  const repo = useRepo();
-  const groups = useGroupManager();
-  const { sync } = useServices();
-  const { locale, t, cycles } = useLocale();
-  const withHebrew = useWithHebrewDate();
-  const [info, setInfo] = useState<GroupPreview | null>(null);
-  const [displayName, setDisplayName] = useState(repo.setting('displayName', ''));
-  const [trackId, setTrackId] = useState('');
-  const [contact, setContact] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const lookup = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await sync.renewed();
-      try {
-        setInfo(await groups.peek(fileId, ownerKey));
-      } catch (err) {
-        // Not yet visible to this app: ask the user to grant access to this one file.
-        if (!(err instanceof DriveHttpError) || !err.accessDenied) throw err;
-        if (!pickerAvailable()) throw new Error(t.joinNeedsPicker, { cause: err });
-        if (!(await grantFileAccess(fileId, await sync.token()))) return;
-        setInfo(await groups.peek(fileId, ownerKey));
-      }
-    } catch (err) {
-      setError(err instanceof DriveHttpError && err.accessDenied ? t.joinNoAccess : describeError(err, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const join = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      // The person may have joined on another device: until that is here, this one would join as someone new.
-      await sync.caughtUp();
-      // Without the owner's key in the link, whatever key the file holds is trusted from now on.
-      if (info?.signed && !ownerKey && !(await confirm(t.confirmJoinWithoutKey, { confirmLabel: t.join }))) {
-        setBusy(false);
-        return;
-      }
-      const input = { fileId, displayName, trackId: trackId || null, ...(ownerKey ? { ownerKey } : {}), ...(info?.approval && contact.trim() ? { contact: contact.trim() } : {}) };
-      let id: string;
-      try {
-        id = await groups.joinGroup(input);
-      } catch (err) {
-        // The link is for another file than the group this member is in: only move on their say-so.
-        if (!(err instanceof GroupFileChangedError) || !(await confirm(t.confirmSwitchFile))) throw err;
-        id = await groups.joinGroup({ ...input, switchFile: true });
-      }
-      onDone(); // First: it clears the invitation from the address, before a move to another tab adds an entry.
-      onJoined(id);
-    } catch (err) {
-      setError(describeError(err, t));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      className="card form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void (info ? join() : lookup());
-      }}
-    >
-      <h2>{t.joinTitle}</h2>
-      {!info ? (
-        <p className="muted">{t.joinPickFile}</p>
-      ) : (
-        <>
-          <p>
-            <strong>{info.name}</strong>
-            {info.mode === 'progress' && <> · {t.groupMembers(info.memberCount, info.maxMembers)}</>}
-            <br />
-            <span className="muted">
-              {info.track
-                ? `${info.track.title} · ${describeSchedule(info.track.schedule, t, cycles, locale)}`
-                : info.meeting
-                  ? `${withHebrew(new Intl.DateTimeFormat(intlFor(locale), { dateStyle: 'full', timeStyle: 'short', timeZone: info.meeting.timeZone }).format(new Date(meetingStart(info.meeting))), dayInZone(meetingStart(info.meeting), info.meeting.timeZone))} · ${info.meeting.timeZone}`
-                  : info.siyum
-                    ? [t.siyumKind, siyumTitle(info.siyum.curriculum, spanOf(info.siyum.scope), locale, t), info.siyum.dedication].filter(Boolean).join(' · ')
-                    : ''}
-            </span>
-            {info.description && (
-              <>
-                <br />
-                {withoutWhatsappGroupLink(info.description)}
-              </>
-            )}
-          </p>
-          {info.mode === 'progress' && (
-            <label className="field">
-              <span>{t.yourName}</span>
-              <input required maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-            </label>
-          )}
-          {info.approval && (
-            <>
-              <label className="field">
-                <span>{t.joinContact}</span>
-                <input type="tel" dir="ltr" maxLength={40} placeholder="050-123-4567" value={contact} onChange={(e) => setContact(e.target.value)} />
-              </label>
-              <p className="muted small">{info.visibility === 'owner-only' ? t.joinContactPrivate : t.joinContactHint}</p>
-            </>
-          )}
-          {info.track && (
-            <label className="field">
-              <span>{t.joinTrackChoice}</span>
-              <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
-                <option value="">{t.joinNewTrack(info.track.title)}</option>
-                {repo.tracks().map((tr) => (
-                  <option key={tr.id} value={tr.id}>
-                    {tr.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <p className="muted small">{info.siyum ? (info.mode === 'schedule' ? t.siyumScheduleJoin : info.visibility === 'owner-only' ? t.siyumPrivateJoin : t.siyumOpenJoin) : info.visibility === 'owner-only' ? t.privateJoinNote : info.meeting ? t.meetingPrivacy : info.mode === 'schedule' ? t.scheduleJoinNote : t.groupPrivacy}</p>
-        </>
-      )}
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="actions">
-        <button type="submit" className="btn primary" disabled={busy}>
-          {info ? t.join : t.joinLookup}
-        </button>
-        <button type="button" className="btn" onClick={onDone}>
-          <Icon name="close" />
-          {t.cancel}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-/** Right after creating or joining: offer to put the group's study in the calendar. */
+/** Right after creating or joining: offers to put the group's study in the calendar, without covering what was just done. */
 function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => void }) {
   const repo = useRepo();
   const groups = useGroupManager();
   const { t } = useLocale();
+  const [open, setOpen] = useState(false);
   const membership = repo.memberships()[groupId];
   const track = membership?.trackId ? repo.track(membership.trackId) : undefined;
   const group = groups.groups().find((g) => g.id === groupId);
@@ -628,16 +493,27 @@ function CalendarPrompt({ groupId, onClose }: { groupId: string; onClose: () => 
   return (
     <section className="card">
       <h2>{t.groupCalendarPrompt}</h2>
-      <EventPanel
-        repo={repo}
-        track={track}
-        date={toISODate(new Date())}
-        defaultTitle={group?.name ?? track.title}
-        defaultDetails={group?.description ?? track.notes ?? ''}
-        {...(group?.callLink ? { callLink: group.callLink } : {})}
-        closeLabel={t.notNow}
-        onClose={onClose}
-      />
+      <div className="actions">
+        <button className="btn primary" aria-expanded={open} onClick={() => setOpen(true)}>
+          <Icon name="calendar" />
+          {t.addToCalendarBtn}
+        </button>
+        <button className="btn" onClick={onClose}>
+          {t.notNow}
+        </button>
+      </div>
+      {open && (
+        <EventPanel
+          repo={repo}
+          track={track}
+          date={toISODate(new Date())}
+          defaultTitle={group?.name ?? track.title}
+          defaultDetails={group?.description ?? track.notes ?? ''}
+          {...(group?.callLink ? { callLink: group.callLink } : {})}
+          closeLabel={t.notNow}
+          onClose={onClose}
+        />
+      )}
     </section>
   );
 }
@@ -805,7 +681,14 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       setNotice(t.groupSettingsSaved);
     });
 
-  /** Closing is one way: reopening a group to the link would let back in anyone who was removed or who got the link since. */
+  /** Opening lets in whoever holds the link, also someone removed earlier, so it is always the owner's own choice. */
+  const openAccess = () =>
+    run(async () => {
+      if (!(await confirm(t.confirmOpenAccess, { confirmLabel: t.openAccess }))) return;
+      await groups.setAccess(group.id, 'link');
+      setNotice(t.groupAccessOpened);
+    });
+
   const closeAccess = () =>
     run(async () => {
       if (!(await confirm(t.confirmCloseAccess, { confirmLabel: t.closeAccess }))) return;
@@ -1038,6 +921,17 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
       {owner && inviteOpen && (
         <Sheet title={t.invitePeople} onClose={() => setInviteOpen(false)}>
         <div className="invite-panel">
+          {closed && (
+            <div className="warn-box">
+              <p><strong>{t.inviteClosedTitle}</strong></p>
+              <p className="small">{t.inviteClosedOpen}</p>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => void openAccess()}>
+                {t.openAccess}
+              </button>
+            </div>
+          )}
+          {notice && <p role="status">{notice}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
           <p className="muted small">{closed ? t.inviteClosedSteps : t.inviteOpenLink}</p>
           <label className="field">
             <span>{t.inviteNoteLabel}</span>
@@ -1144,7 +1038,6 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
                 })
               }
             >
-              <Icon name="copy" />
               {t.copyLink}
             </button>
           </div>
@@ -1299,12 +1192,10 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
             <p>
               <strong>{!closed ? t.accessLink : group.mode === 'progress' ? t.accessInvited : t.accessAccounts}</strong>
             </p>
-            <p className="muted small">{closed ? t.accessClosedFixed : t.accessLinkCanClose}</p>
-            {!closed && (
-              <button type="button" className="btn" disabled={busy} onClick={() => void closeAccess()}>
-                {t.closeAccess}
-              </button>
-            )}
+            <p className="muted small">{closed ? t.accessClosedCanOpen : t.accessLinkCanClose}</p>
+            <button type="button" className="btn" disabled={busy} onClick={() => void (closed ? openAccess() : closeAccess())}>
+              {closed ? t.openAccess : t.closeAccess}
+            </button>
           </fieldset>
           {group.mode === 'progress' && others.length > 0 && (
             <>
@@ -1323,8 +1214,8 @@ function GroupCard({ group, onLeft }: { group: StudyGroup; onLeft: (withdrawn: b
           )}
         </form>
       )}
-      {notice && <p role="status">{notice}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {!inviteOpen && notice && <p role="status">{notice}</p>}
+      {!inviteOpen && error && <p className="error" role="alert">{error}</p>}
       {calendarOpen && myTrack && (
         <EventPanel
           repo={repo}

@@ -135,6 +135,62 @@ describe('GroupsView', () => {
     expect(decodeURIComponent(screen.getAllByRole('link', { name: 'WhatsApp' })[0]?.getAttribute('href') ?? '')).toContain('Join the call: https://meet.google.com/abc-defg-hij');
   });
 
+  it.each([
+    ['shared progress', /^Shared progress\b(?!, organizer)/, 'writer'],
+    ['shared progress that only the organizer sees', /^Shared progress, organizer/, 'writer'],
+    ['a shared schedule', /^Schedule only/, 'reader'],
+  ])('opens a new group with %s to everyone who gets the link, unless the owner chooses otherwise', async (_name, kind, role) => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.repo.saveTrack(daf);
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Morning' } });
+    fireEvent.click(screen.getByRole('radio', { name: kind }));
+    expect(screen.getByRole('radio', { name: /^Anyone with the link/ })).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    expect(files.access(dana.groups.groups()[0]!.driveFileId).link).toBe(role);
+  });
+
+  it('keeps a group closed when the owner chooses only the people they add', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.repo.saveTrack(daf);
+    await show(dana, files);
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Morning' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Shared progress\b(?!, organizer)/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Only people I add/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await settle();
+
+    expect(files.access(dana.groups.groups()[0]!.driveFileId).link).toBeNull();
+  });
+
+  it('leaves a closed group closed until its owner presses the button in the Invite panel and confirms', async () => {
+    const files = new MemoryGroupFiles();
+    const dana = await person('Dana', files);
+    await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'accounts', emails: [] } });
+    const link = () => files.access(dana.groups.groups()[0]!.driveFileId).link;
+    await show(dana, files);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    expect(screen.getByText('This group is closed, and the link alone will not open it.')).toBeTruthy();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Open to everyone with the link' }));
+    await answerConfirm(false);
+    await settle();
+    expect(link()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open to everyone with the link' }));
+    await answerConfirm(true);
+    await settle();
+    expect(link()).toBe('writer');
+    expect(screen.queryByText('This group is closed, and the link alone will not open it.')).toBeNull();
+  });
+
   it('lets the owner change the call link from the group settings', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
@@ -287,7 +343,7 @@ describe('GroupsView', () => {
     expect(screen.getByText(line)).toBeTruthy();
   });
 
-  it('lets the owner close a link group for good, and shows no button once it is closed', async () => {
+  it('lets the owner close a link group, and open it again', async () => {
     const files = new MemoryGroupFiles();
     const dana = await person('Dana', files);
     await dana.groups.createGroup({ name: 'Morning', displayName: 'Dana', trackId: (await dana.repo.saveTrack(daf)).id, access: { kind: 'link' } });
@@ -300,7 +356,13 @@ describe('GroupsView', () => {
 
     expect(dana.groups.groups()[0]?.access).toBe('accounts');
     expect(screen.queryByRole('button', { name: 'Close to the link' })).toBeNull();
-    expect(screen.getByText('Only the people you added can open it. This cannot be changed.')).toBeTruthy();
+    expect(files.access(dana.groups.groups()[0]!.driveFileId).link).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open to everyone with the link' }));
+    await answerConfirm(true);
+    await settle();
+    expect(files.access(dana.groups.groups()[0]!.driveFileId).link).toBe('writer');
+    expect(screen.getByRole('button', { name: 'Close to the link' })).toBeTruthy();
   });
 
   it.each([
@@ -512,7 +574,7 @@ describe('GroupsView joining a group that approves its members', () => {
     sync.groups = eli.groups;
     renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView kind="study" join={{ fileId, ownerKey }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await settle();
     fireEvent.change(screen.getByRole('textbox', { name: 'Your phone number, so the organizer can tell it is you' }), { target: { value: '050-123-4567' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
@@ -536,8 +598,6 @@ describe('GroupsView joining from a link without the owner key', () => {
     const sync = new ConnectedSync(eli.repo, eli.store, null);
     sync.groups = eli.groups;
     renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView kind="study" join={{ fileId }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
-    await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await settle();
     return eli;
@@ -601,8 +661,6 @@ describe('GroupsView joining on a second device of the same person', () => {
     const laptop = await device('Eli-laptop', files, elisDrive);
     renderWith(await testServices({ repo: laptop.repo, sync: laptop.sync }), <GroupsView kind="study" join={{ fileId, ownerKey: ownerKey! }} onJoinHandled={() => {}} onMeetingJoined={() => {}} onOpenSettings={() => {}} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
-    await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await settle();
     await dana.groups.sync();
@@ -627,8 +685,6 @@ describe('GroupsView after joining from a link', () => {
     sync.groups = eli.groups;
     renderWith(await testServices({ repo: eli.repo, sync }), <GroupsView kind="study" join={{ fileId, ownerKey }} onJoinHandled={() => {}} onMeetingJoined={onMeetingJoined} onOpenSettings={() => {}} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open the invitation' }));
-    await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await settle();
 
@@ -944,10 +1000,46 @@ describe('GroupsView meeting with several times', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-      expect(screen.getByRole('status').textContent).toContain('You have not chosen times yet');
+      expect(screen.getByText(/You have not chosen times yet/)).toBeTruthy();
       expect(screen.queryAllByRole('button', { name: 'Yes' })).toHaveLength(0);
       fireEvent.click(screen.getByRole('button', { name: 'Change my answers' }));
       expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2);
+    });
+
+    /** Each time's answers as "Yes (2)Dana, Eli", in the order shown. */
+    const answers = () => [...document.querySelectorAll('.votes')].map((dl) => [...dl.children].map((row) => row.textContent));
+
+    it('shows under each time who answered what, to the organizer and to a member who finished', async () => {
+      const { dana, eli, id } = await pollWithEli();
+      await eli.groups.setVote(id, 'o1', 'yes');
+      await eli.groups.setVote(id, 'o2', 'no');
+      await dana.groups.setVote(id, 'o1', 'yes');
+      await dana.groups.sync();
+      await eli.groups.sync();
+
+      await showMeetings(dana);
+      expect(answers()).toEqual([['✓ Yes (2)Dana, Eli'], ['✗ No (1)Eli']]);
+      cleanup();
+
+      await showMeetings(eli);
+      expect(screen.queryAllByRole('button', { name: 'Yes' })).toHaveLength(0);
+      expect(within(screen.getByRole('list', { name: 'What everyone answered' })).getAllByRole('listitem')).toHaveLength(2);
+      expect(answers()).toEqual([['✓ Yes (2)Eli, Dana'], ['✗ No (1)Eli']]);
+    });
+
+    it('keeps every answer when several are tapped quickly, the last one for a time tapped twice', async () => {
+      const { eli, id } = await pollWithEli();
+      await showMeetings(eli);
+      const tap = (time: number, answer: string) => fireEvent.click(screen.getAllByRole('button', { name: answer })[time]!);
+
+      tap(0, 'Yes');
+      tap(1, 'No');
+      tap(1, 'Maybe');
+      await settle();
+      await settle();
+
+      const me = eli.groups.groups().find((g) => g.id === id)!.members.find((m) => m.isMe)!;
+      expect(me.votes).toEqual({ o1: 'yes', o2: 'maybe' });
     });
 
     it('shows a tapped answer at once, before the app has finished saving it', async () => {
