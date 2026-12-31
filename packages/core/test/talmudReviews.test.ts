@@ -67,8 +67,13 @@ describe('reviewDays', () => {
       const learned = week.slice(0, 5).flatMap(numbers);
       const [friday = [], shabbat = []] = week.slice(5).map(numbers);
       if (week[0]?.reviewing) {
-        expect([...friday, ...shabbat]).toEqual(learned);
-        expect(friday.length - shabbat.length).toBe(learned.length % 2);
+        const fresh = week.filter((d) => d.role === 'new').flatMap(numbers);
+        const reviewed = week.filter((d) => d.role === 'review').flatMap(numbers);
+        const half = Math.ceil(reviewed.length / 2);
+        expect([friday, shabbat]).toEqual([
+          [...fresh, ...reviewed.slice(0, half)],
+          [...fresh, ...reviewed.slice(half)],
+        ]);
       } else {
         expect([friday, shabbat]).toEqual([learned, learned]);
       }
@@ -97,8 +102,8 @@ describe('the shared order', () => {
     ['the first of the last 12 dapim, with no review week before them', '2027-03-28', 'Sanhedrin 102', ['previous 101', 'new 102', 'again 102']],
     ['the last daf', '2027-04-12', 'Sanhedrin 113', ['previous 112', 'new 113', 'again 113']],
     ['the next day', '2027-04-13', 'Sanhedrin 82–84', ['previous 113', 'review 82–84']],
-    ['the Friday of the ending week', '2027-04-16', 'Sanhedrin 112–113, 82–85', ['week 112–113, 82–85']],
-    ['its Shabbat', '2027-04-17', 'Sanhedrin 86–90', ['week 86–90']],
+    ['the Friday of the ending week', '2027-04-16', 'Sanhedrin 112–113, 82–86', ['week 112–113, 82–86']],
+    ['its Shabbat', '2027-04-17', 'Sanhedrin 112–113, 87–90', ['week 112–113, 87–90']],
     ['the last weekday of review', '2027-04-29', 'Sanhedrin 112–113', ['previous 110–111', 'review 112–113']],
     ['the last Shabbat', '2027-05-01', 'Sanhedrin 109–113', ['week 109–113']],
     ['the first day of the next tractate', '2027-05-02', 'Makkot 2', ['previous Sanhedrin 112–113', 'new 2', 'again 2']],
@@ -110,7 +115,7 @@ describe('the shared order', () => {
   it('spreads the 32 dapim that close Sanhedrin over 13 weekdays', () => {
     const counts = Array.from({ length: 19 }, (_, i) => sessionOn(track(shared), addDays('2027-04-13', i))).map((s) => s?.parts?.at(-1)?.count);
 
-    expect(counts).toEqual([3, 3, 3, 6, 5, 3, 3, 3, 2, 2, 7, 6, 2, 2, 2, 2, 2, 5, 5]);
+    expect(counts).toEqual([3, 3, 3, 7, 6, 3, 3, 3, 2, 2, 7, 6, 2, 2, 2, 2, 2, 5, 5]);
   });
 
   it('names the day in Hebrew and links to its first dapim', () => {

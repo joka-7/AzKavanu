@@ -61,7 +61,8 @@ describe('CalendarView', () => {
 
     it.each([
       ['2027-01-01', /same dapim are reviewed again/],
-      ['2027-04-16', /The rest of the week’s dapim/],
+      ['2027-01-22', /The rest of the week’s dapim/],
+      ['2027-04-16', /the new dapim again and the rest/],
     ])('says on Friday %s what Shabbat goes over', async (date, note) => {
       expect(within((await openDay(date)).session).getByText(note)).toBeTruthy();
     });

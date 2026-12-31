@@ -29,8 +29,11 @@ export interface ReviewDay {
   readonly reviewing: boolean;
   /** How many dapim of the volume are learned by the end of the day. */
   readonly learned: number;
-  /** On Friday and Shabbat: whether both go over the same dapim or each over a part of the week's. */
-  readonly weekend?: 'same' | 'split';
+  /**
+   * On Friday and Shabbat: both go over the same dapim, each over a part of them, or, in the week the last new daf
+   * is learned midway, both over the new ones and each over a part of the reviewed ones.
+   */
+  readonly weekend?: 'same' | 'split' | 'newOnBoth';
 }
 
 let volumes: readonly ReviewVolume[] | null = null;
@@ -109,9 +112,13 @@ function buildDays(count: number): ReviewDay[] {
         days.push({ role, dapim: [run], ...(previous ? { previous } : {}), reviewing, learned: learnedBy(day) });
         previous = run;
       });
-      const all = joined(week.map((d) => d.run));
-      const [friday, shabbat] = reviewing ? cutRuns(all, Math.ceil(size(all) / 2)) : [all, all];
-      for (const dapim of [friday, shabbat]) days.push({ role: 'week', dapim, reviewing, learned: learnedBy(WEEKDAYS - 1), weekend: reviewing ? 'split' : 'same' });
+      const runsOf = (role: 'new' | 'review'): PartRun[] => joined(week.filter((d) => d.role === role).map((d) => d.run));
+      const fresh = runsOf('new');
+      const reviewed = runsOf('review');
+      const weekend = !reviewing ? 'same' : fresh.length > 0 ? 'newOnBoth' : 'split';
+      for (const part of cutRuns(reviewed, Math.ceil(size(reviewed) / 2))) {
+        days.push({ role: 'week', dapim: [...fresh, ...part], reviewing, learned: learnedBy(WEEKDAYS - 1), weekend });
+      }
     }
   }
   return days;

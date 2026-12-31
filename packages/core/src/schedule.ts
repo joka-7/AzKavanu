@@ -42,7 +42,7 @@ export interface Session {
   /** On such a track: the day only goes over what was learned, after a block's last new daf. */
   reviewing?: boolean;
   /** On such a track, on Friday and Shabbat: whether the two days go over the same dapim or share the week's between them. */
-  weekend?: 'same' | 'split';
+  weekend?: 'same' | 'split' | 'newOnBoth';
 }
 
 /** What the schedule engine needs to know beyond the track definition. */
