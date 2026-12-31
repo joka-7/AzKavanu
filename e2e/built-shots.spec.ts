@@ -37,7 +37,7 @@ async function shot(page: Page, name: string, width = 390) {
   await page.setViewportSize({ width, height: 900 });
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const report = await page.evaluate(() => ({
-    height: Math.ceil(document.querySelector('.main > *:last-child')!.getBoundingClientRect().bottom + window.scrollY) + 100,
+    height: Math.ceil(Math.max(...[...document.querySelectorAll('.main > *')].map((e) => e.getBoundingClientRect().bottom)) + window.scrollY) + 100,
     wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     cut: [...document.querySelectorAll<HTMLElement>('.month .cell, .month .cell .day-ref, .month .cell .day-ref span, .track-filter, .month-legend')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => `${e.className} ${e.textContent}`.slice(0, 60)).slice(0, 6),
     over: [...document.querySelectorAll<HTMLElement>('.month .cell')].filter((c) => { const b = c.getBoundingClientRect(); return [...c.querySelectorAll('.day-ref span')].some((s) => { const r = s.getBoundingClientRect(); return r.left < b.left - 0.5 || r.right > b.right + 0.5; }); }).map((c) => c.querySelector('.day-ref')?.textContent).slice(0, 8),

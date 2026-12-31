@@ -605,7 +605,7 @@ export const fr: Strings = {
   catGeneral: 'Autre chose',
   pTalmudOwn: 'Un daf à mon rythme',
   pReviews: 'Guemara avec révisions',
-  matReviews: 'Talmud, un daf par jour avec révisions',
+  matReviews: 'Talmud, avec révisions',
   reviewsAbout: 'Un nouveau daf du dimanche au jeudi, des révisions le vendredi et le Chabbat, et une semaine de révision tous les 20 dapim.',
   reviewsWhere: 'Par où commencer ?',
   reviewsShared: 'Rejoindre l’ordre en cours',

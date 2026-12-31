@@ -607,7 +607,7 @@ const en = {
   catGeneral: 'Anything else',
   pTalmudOwn: 'A daf at my own pace',
   pReviews: 'Gemara with reviews',
-  matReviews: 'Talmud, a daf a day with reviews',
+  matReviews: 'Talmud, with reviews',
   reviewsAbout: 'A new daf Sunday to Thursday, reviews on Friday and Shabbat, and a week of review after every 20 dapim.',
   reviewsWhere: 'Where to start?',
   reviewsShared: 'Join the current order',

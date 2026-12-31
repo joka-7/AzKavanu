@@ -782,17 +782,17 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .month-legend strong { color: var(--text); font-weight: 600; }
 .month-legend .key { display: inline-block; width: 20px; height: 13px; margin-inline-end: 5px; vertical-align: -1px; border-radius: 4px; background: color-mix(in srgb, var(--track) 16%, var(--surface)); }
 .month-legend .key.filled { background: var(--track); }
-.cell.one { padding-inline: 0; }
-.day-ref { display: grid; gap: 2px; width: 100%; font-size: 0.75rem; font-weight: 600; line-height: 1.3; --ink: color-mix(in srgb, var(--track) 88%, #000); }
+.cell.one { padding-inline: 0; container-type: inline-size; }
+.day-ref { display: grid; gap: 2px; width: 100%; font-size: min(0.75rem, (100cqi - var(--edges, 2px)) / var(--longest)); font-weight: 600; line-height: 1.3; --ink: color-mix(in srgb, var(--track) 88%, #000); }
 .day-ref > span { overflow: hidden; padding: 2px 0; border-radius: 6px; text-overflow: ellipsis; background: color-mix(in srgb, var(--track) 14%, var(--surface)); color: var(--ink); }
 .day-ref.filled > span { background: var(--track); color: #fff; }
-.day-ref.long { font-size: 0.62rem; }
 .cell.other .day-ref { opacity: 0.6; }
 /* The outline of the chosen day is drawn over the text, which fills the day from side to side. */
 .cell.one.is-selected { box-shadow: none; }
 .cell.one.is-selected::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: inherit; pointer-events: none; }
-.cell.one.is-selected .day-ref { width: calc(100% - 8px); }
+.cell.one:not(.square).is-selected .day-ref { --edges: 10px; width: calc(100% - 8px); }
 .day-ref.plain > span { padding: 0; background: none; color: inherit; }
+.cell.other .day-ref.plain { opacity: 0.85; }
 .cell.square { justify-content: center; gap: 1px; padding-block: 4px; }
 .cell.square-done { background: var(--ok); }
 .cell.square-done, .cell.square-done .greg, .cell.square-done .heb { color: var(--accent-text); }
@@ -802,5 +802,5 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .month .day-info { margin-top: 12px; }
 @media (prefers-color-scheme: dark) {
   .track-filter button[aria-pressed='true'], .day-ref { --edge: color-mix(in srgb, var(--track, var(--accent)) 55%, #fff); --ink: color-mix(in srgb, var(--track) 45%, #fff); }
-  .day-ref:not(.filled) > span, .month-legend .key { background: color-mix(in srgb, var(--track) 34%, var(--surface)); }
+  .day-ref:not(.filled, .plain) > span, .month-legend .key { background: color-mix(in srgb, var(--track) 34%, var(--surface)); }
 }

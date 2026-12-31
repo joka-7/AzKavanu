@@ -106,7 +106,7 @@ function TrackFilter({ tracks, chosen, onChoose }: { tracks: readonly StudyTrack
       {shown.map((x) => (
         <button key={x.id} type="button" aria-pressed={x.id === chosen} style={{ '--track': x.color }} onClick={() => onChoose(x.id)}>
           <span className="track-dot" aria-hidden="true" />
-          <span className="track-name">{x.title}</span>
+          <span className="track-name" dir="auto">{x.title}</span>
         </button>
       ))}
       {!fits && (
@@ -350,14 +350,18 @@ export function MonthCard({ today, selected, anchor, onSelect, onAnchor, onToday
   );
 }
 
+/** The width of the longest part that cannot be broken over two lines, in the size of its letters: a day is as narrow as it is. */
+function longestPart(text: string): number {
+  const width = (part: string) => [...part].reduce((sum, x) => sum + (/[:.,וין׳״'"]/.test(x) ? 0.32 : 0.62), 0);
+  return Math.max(...text.split(/(?<=[ –])/).map((part) => width(part.trim())));
+}
+
 /** The chosen track's material on a day. On the progress page the whole day has its colour, so the text has none. */
 function DayText({ day, color, square }: { day: TrackDay; color: string; square: boolean }) {
   const filled = day.state === 'done' ? ' filled' : '';
   if (day.text === undefined) return square ? null : <span className="dots" aria-hidden="true"><span className={`dot${filled}`} style={{ '--track': color }} /></span>;
-  // A name, such as a parasha's, is longer than a reference and gets smaller letters.
-  const long = day.text.split(/[ –]/).some((word) => word.length > 5) ? ' long' : '';
   return (
-    <span className={square ? `day-ref plain${long}` : `day-ref${filled}${long}`} style={{ '--track': color }} aria-hidden="true">
+    <span className={square ? 'day-ref plain' : `day-ref${filled}`} style={{ '--track': color, '--longest': longestPart(day.text) }} aria-hidden="true">
       {day.text.split(', ').map((run) => (
         <span key={run}>{run}</span>
       ))}
