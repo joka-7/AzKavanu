@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { connectFakeDrive } from './fake-drive';
 
 test.skip(({ isMobile }) => !isMobile, 'phone pictures');
-test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 });
 const DAPIM = JSON.parse(readFileSync('e2e/dapim.json', 'utf8')) as Record<string, string>;
 const hlc = (n: number) => `${String(n).padStart(15, '0')}-00000-seed`;
 const TODAY = '2027-01-26';
@@ -63,7 +63,8 @@ async function open(page: Page, list: Parameters<typeof docs>[0], size?: string,
     .month .cell.one.is-selected { box-shadow: none; } .month .cell.one.is-selected::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: inherit; pointer-events: none; }
     .month .cell.one.is-selected .daf { width: calc(100% - 8px); letter-spacing: -.01em; }
     .month-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; } .month-legend strong { color: var(--text); font-weight: 600; }
-    .month-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .month-legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .shell { padding-bottom: 400px; }
     .month-legend i { width: 22px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--track) 13%, var(--surface)); }
     .month-legend i.filled { background: var(--track); }
     .pm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 10px; flex-wrap: wrap; }
@@ -123,7 +124,7 @@ const filter = (page: Page, list: Chip[], chosen: string | null, dapim: Record<s
   }
   const legend = document.createElement('p');
   legend.className = 'muted small month-legend'; legend.style.setProperty('--track', track.color);
-  legend.innerHTML = '<span><strong>סנהדרין</strong>, הדף של כל יום</span><span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
+  legend.innerHTML = '<span><strong>סנהדרין,</strong> הדף של כל יום</span><span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
   document.querySelector('.track-filter')!.after(legend);
   return { cell: cells[8]!.clientWidth, wide };
 }, [list, chosen, dapim, gereshayim] as const);
@@ -183,6 +184,8 @@ test('progress', async ({ page }) => {
     map.replaceWith(box);
   }, [DAPIM, TODAY] as const);
   await page.waitForTimeout(300);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
   console.log('PROGRESS', await wide(page), JSON.stringify(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pm-day')].filter((c) => c.scrollWidth > c.clientWidth || (c.querySelector('strong')?.getClientRects().length ?? 1) > 1).map((c) => c.textContent))));
   await page.screenshot({ path: 'shots/m-progress.png' });
   await page.evaluate(() => { const c = document.querySelector('.progress-card')!; window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - document.querySelector('.topbar')!.getBoundingClientRect().height - 12); });
