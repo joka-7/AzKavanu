@@ -7,7 +7,9 @@ permissions:
 jobs:
   shots:
     name: Pictures (temporary)
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -18,11 +20,16 @@ jobs:
       - run: npm run build
         env:
           VITE_GOOGLE_CLIENT_ID: pictures-only
+          VITE_GOOGLE_API_KEY: pictures-only
+          VITE_GOOGLE_APP_ID: pictures-only
       - run: npx playwright install chromium
-      - run: npx playwright test built-shots.spec.ts screens.spec.ts --project phone --trace off
-      - run: |
+      - run: npx playwright test built -g poll --project phone --trace off --workers 4 2>&1 | tee shots-run.txt
+      - if: always()
+        run: |
+          mkdir -p shots && mv shots-run.txt shots/run.txt
+          rm -rf test-results
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f shots
-          git commit -qm "chore: pictures of the reviews track, not for merging"
+          git commit -qm "chore: pictures of joining, not for merging"
           git push origin HEAD:shots/tour

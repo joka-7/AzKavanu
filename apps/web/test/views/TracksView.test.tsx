@@ -300,7 +300,7 @@ describe('TracksView', () => {
 
     expect(options).toEqual([
       'An established cycle',
-      'Talmud, a daf a day with reviews',
+      'Talmud, with reviews',
       'Talmud, daf by daf',
       'Mishnah, one by one',
       'Jerusalem Talmud, at my own pace',
