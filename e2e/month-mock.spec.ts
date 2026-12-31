@@ -5,39 +5,21 @@ import { connectFakeDrive } from './fake-drive';
 
 test.skip(({ isMobile }) => !isMobile, 'phone pictures');
 test.use({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 });
-const DAPIM = JSON.parse(readFileSync('e2e/dapim.json', 'utf8')) as Record<string, string>;
-const hlc = (n: number) => `${String(n).padStart(15, '0')}-00000-seed`;
+interface Day { label: string; forms: string[]; book: string }
+interface Item { track: { id: string; title: string; color: string }; days: Record<string, Day> }
+const ALL = JSON.parse(readFileSync('e2e/tracks.json', 'utf8')) as Item[];
+for (const item of ALL) for (const day of Object.values(item.days)) day.forms = day.forms.map((f) => f.replace(/^(\S+):(\S+)–\1:(\S+)$/, '$1:$2–$3'));
+const FOUR = ALL.slice(0, 4);
 const TODAY = '2027-01-26';
-const cycle = (c: string) => ({ kind: 'fixedCycle', cycle: c });
-const FOUR = [
-  ['g', 'גמרא עם חזרות', '#3f4eb5', { kind: 'talmudReviews', startDate: '2026-12-31', order: { date: '2026-10-11', tractate: 'Sanhedrin' } }],
-  ['m', 'משנה יומית', '#2a6b57', cycle('mishnaYomi')],
-  ['h', 'הלכה יומית', '#c4541c', cycle('kitzurShulchanAruch')],
-  ['e', 'אנגלית', '#7a3e9d', { kind: 'freeform', startDate: '2026-12-31', recurrence: { type: 'weekly', daysOfWeek: [0, 2, 4] } }],
-] as const;
-const MORE = [
-  ['r', 'רמב״ם, שלושה פרקים ביום', '#1d69a6', cycle('rambam3')],
-  ['n', 'שמירת הלשון עם הקבוצה של יום שלישי בערב', '#8a4b22', cycle('shemiratHaLashon')],
-  ['t', 'תהילים', '#b52b2b', cycle('perekYomi')],
-  ['c', 'חפץ חיים', '#4a6b34', cycle('chofetzChaim')],
-  ['p', 'פייתון', '#3f4eb5', { kind: 'freeform', startDate: '2026-12-31', recurrence: { type: 'weekly', daysOfWeek: [1, 3] } }],
-] as const;
-const days = (from: string, to: string) => { const out: string[] = []; for (let d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d = new Date(+d + 864e5)) out.push(d.toISOString().slice(0, 10)); return out; };
-const MISSED: Record<string, string[]> = { g: ['2027-01-13', '2027-01-20', '2027-01-26'], m: ['2027-01-12', '2027-01-16', '2027-01-21', '2027-01-26'], h: ['2027-01-10', '2027-01-19', '2027-01-24'], e: ['2027-01-14', '2027-01-26'] };
-function docs(list: readonly (readonly [string, string, string, unknown])[], size = 'normal') {
-  const records: Record<string, unknown> = {};
+const hlc = `${'1'.padStart(15, '0')}-00000-seed`;
+const MISSED: Record<string, string[]> = { g: ['2027-01-13', '2027-01-20', TODAY], m: ['2027-01-12', '2027-01-16', '2027-01-21', TODAY], h: ['2027-01-10', '2027-01-19', '2027-01-24'], e: ['2027-01-14', TODAY], r: ['2027-01-15', TODAY], t: [TODAY] };
+function docs(list: Item[], size: string) {
   const byYear: Record<string, Record<string, unknown>> = { 2026: {}, 2027: {} };
-  for (const [id, title, color, schedule] of list) {
-    records[id] = { id, title, color, schedule, link: { provider: 'builtin' }, reminders: [], archived: false, deleted: false, hlc: hlc(1) };
-    for (const date of days('2026-12-31', TODAY)) {
-      if (MISSED[id]?.includes(date) || (id === 'e' && ![0, 2, 4].includes(new Date(date).getUTCDay()))) continue;
-      byYear[date.slice(0, 4)]![`${id}|${date}`] = { trackId: id, date, done: true, doneAt: `${date}T18:00:00.000Z`, hlc: hlc(1) };
-    }
-  }
-  return { tracks: { schemaVersion: 6, records }, settings: { schemaVersion: 1, records: { textSize: { value: size, hlc: hlc(1) } } }, 'progress-2026': { schemaVersion: 1, records: byYear['2026'] }, 'progress-2027': { schemaVersion: 1, records: byYear['2027'] } };
+  for (const { track, days } of list) for (const date of Object.keys(days)) if (date <= TODAY && !MISSED[track.id]?.includes(date)) byYear[date.slice(0, 4)]![`${track.id}|${date}`] = { done: true, hlc };
+  return { tracks: { schemaVersion: 6, records: Object.fromEntries(list.map((x) => [x.track.id, { ...x.track, hlc }])) }, settings: { schemaVersion: 1, records: { textSize: { value: size, hlc } } }, 'progress-2026': { schemaVersion: 1, records: byYear['2026'] }, 'progress-2027': { schemaVersion: 1, records: byYear['2027'] } };
 }
-async function open(page: Page, list: Parameters<typeof docs>[0], size?: string, today = TODAY) {
-  await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+async function open(page: Page, list: Item[], size = 'normal') {
+  await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00Z`));
   await page.addInitScript(() => localStorage.setItem('azk.tourSeen', '1'));
   await connectFakeDrive(page, docs(list, size));
   await page.goto('/');
@@ -76,12 +58,19 @@ async function open(page: Page, list: Parameters<typeof docs>[0], size?: string,
     .pm-day strong { font: 600 .78rem/1.3 var(--font-sans); white-space: nowrap; }
     .pm-day.done { background: var(--ok); color: #fff; } .pm-day.done b { color: #fff; opacity: .9; }
     .pm-day.missed { border: 1.5px solid var(--danger); } .pm-day.due { border: 2px solid var(--ok); }
-  ` });
+  
+    .strips { display: grid; gap: 2px; width: 100%; }
+    .strip { display: block; height: 1.05rem; overflow: hidden; border-radius: 4px; font: 600 .68rem/1.05rem var(--font-sans); text-align: center; white-space: nowrap; background: color-mix(in srgb, var(--track) 14%, var(--surface)); color: color-mix(in srgb, var(--track) 85%, #000); }
+    .strip.filled { background: var(--track); color: #fff; }
+    .strip.rest { background: none; color: var(--muted); font-weight: 500; }
+    .cell.other .strip { opacity: .5; }
+    .month .cell.many { padding: 4px 1px; justify-content: flex-start; } .month .cell.many.is-selected { padding-inline: 3px; }
+    .cell .daf small { display: block; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .64rem; font-weight: 500; line-height: 1.25; }
+    .day-line { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--track) 9%, var(--surface)); font-size: .92rem; } .day-line strong { color: color-mix(in srgb, var(--track) 85%, #000); }
+    .pm-day strong { white-space: normal; text-align: center; } .pm-day.picked { outline: 2px solid var(--text); outline-offset: 1px; }
+` });
 }
-type Chip = { id: string; title: string; color: string };
-const chips = (list: readonly (readonly [string, string, string, unknown])[]): Chip[] => list.map(([id, title, color]) => ({ id, title, color }));
-/** Draws the buttons, two rows at most, and with a track chosen its material in every day. */
-const filter = (page: Page, list: Chip[], chosen: string | null, dapim: Record<string, string>, gereshayim = false) => page.evaluate(([tracks, on, material, full]) => {
+const draw = (page: Page, list: Item[], chosen: string | null) => page.evaluate(([items, on, today]) => {
   const bar = document.createElement('div');
   bar.className = 'track-filter';
   const add = (title: string, pressed: boolean, color?: string) => {
@@ -91,104 +80,115 @@ const filter = (page: Page, list: Chip[], chosen: string | null, dapim: Record<s
     const s = document.createElement('span'); s.textContent = title; b.append(s); bar.append(b);
     return b;
   };
-  add('הכול', on === null);
-  const list2 = tracks.map((x) => add(x.title, x.id === on, x.color));
+  const first = add('הכול', on === null);
+  const buttons = items.map((x) => add(x.track.title, x.track.id === on, x.track.color));
   document.querySelector('.month-controls')!.after(bar);
-  const row = (b: HTMLElement) => Math.round((b.offsetTop - bar.offsetTop - (bar.firstElementChild as HTMLElement).offsetTop + bar.offsetTop) / 40);
-  if (list2.some((b) => row(b) > 1)) {
+  const row = (b: HTMLElement) => Math.round((b.offsetTop - first.offsetTop) / (first.offsetHeight + 8));
+  if (buttons.some((b) => row(b) > 1)) {
     const more = add('', false); more.className = 'more';
     let hidden = 0;
-    const last = [...list2];
-    do { hidden++; last.pop()!.remove(); more.querySelector('span')!.textContent = `עוד ${hidden}`; } while (row(more) > 1);
+    do { hidden++; buttons.pop()!.remove(); more.querySelector('span')!.textContent = `עוד ${hidden}`; } while (row(more) > 1);
   }
-  if (!on) return null;
-  const track = tracks.find((x) => x.id === on)!;
-  const cells = [...document.querySelectorAll<HTMLElement>('.month .cell')];
-  const wide: string[] = [];
-  for (const cell of cells) {
+  const span = (cls: string, text: string, color?: string) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; if (color) s.style.setProperty('--track', color); return s; };
+  /** The fullest form that fits in the box, or none. */
+  const fit = (box: HTMLElement, forms: string[]) => {
+    const width = (text: string) => { box.textContent = text; const r = document.createRange(); r.selectNodeContents(box); return r.getBoundingClientRect().width; };
+    const good = forms.find((f) => width(f) <= box.clientWidth - 1);
+    box.textContent = good ?? '';
+    return good;
+  };
+  const stats: Record<string, number> = {};
+  const miss: string[] = [];
+  let book = '';
+  for (const cell of document.querySelectorAll<HTMLElement>('.month .cell')) {
     const date = cell.dataset['date']!;
-    const dots = cell.querySelector('.dots')!;
-    const done = [...dots.querySelectorAll<HTMLElement>('.dot')].some((d) => d.style.getPropertyValue('--track').trim() === track.color && d.classList.contains('filled'));
-    dots.remove();
-    const text = material[date];
-    if (!text) continue;
-    cell.classList.add('one');
-    const lines = (full ? text : text.replaceAll(/[״׳]/g, '')).split(', ');
-    for (const line of lines) {
-      const s = document.createElement('span');
-      s.className = `daf${done ? ' filled' : ''}`; s.style.setProperty('--track', track.color); s.textContent = line; cell.append(s);
-      const r = document.createRange(); r.selectNodeContents(s);
-      const w = r.getBoundingClientRect().width;
-      if (w > s.clientWidth - 2 || r.getClientRects().length > 1) wide.push(`${date} ${line} ${Math.round(w)}/${s.clientWidth} lines ${r.getClientRects().length}`);
+    const dots = [...cell.querySelectorAll<HTMLElement>('.dot')];
+    const todays = items.filter((x) => x.days[date]);
+    // The app draws the dots by its own order, so a done day is read from the colour.
+    const done = (x: (typeof items)[number]) => dots.some((d) => d.style.getPropertyValue('--track').trim() === x.track.color && d.classList.contains('filled'));
+    cell.querySelector('.dots')!.remove();
+    if (on) {
+      const item = todays.find((x) => x.track.id === on);
+      if (!item) continue;
+      const day = item.days[date]!;
+      cell.classList.add('one');
+      const s = span(`daf${done(item) ? ' filled' : ''}`, day.forms[0]!, item.track.color);
+      if (day.book && day.book !== book) { const name = document.createElement('small'); name.textContent = day.book; s.prepend(name); }
+      book = day.book;
+      cell.append(s);
+      continue;
     }
+    cell.classList.add('many');
+    const box = document.createElement('span'); box.className = 'strips'; cell.append(box);
+    const shown = todays.length > 4 ? todays.slice(0, 3) : todays;
+    for (const x of shown) {
+      const s = span(`strip${done(x) ? ' filled' : ''}`, '', x.track.color); box.append(s);
+      const forms = x.days[date]!.forms;
+      const got = fit(s, forms);
+      const key = `${x.track.id} ${got === undefined ? 'empty' : `form ${forms.indexOf(got) + 1}`}`; stats[key] = (stats[key] ?? 0) + 1;
+      if (got === undefined) miss.push(forms[0]!);
+    }
+    if (todays.length > 4) box.append(span('strip rest', `+${todays.length - 3}`));
   }
-  const legend = document.createElement('p');
-  legend.className = 'muted small month-legend'; legend.style.setProperty('--track', track.color);
-  legend.innerHTML = '<span><strong>סנהדרין,</strong> הדף של כל יום</span><span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
-  document.querySelector('.track-filter')!.after(legend);
-  return { cell: cells[8]!.clientWidth, wide };
-}, [list, chosen, dapim, gereshayim] as const);
-const toMonth = (page: Page) => page.evaluate(() => { const m = document.querySelector('.month')!; const h = document.querySelector('.topbar')!.getBoundingClientRect().height; window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - h - 4); });
-const wide = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-test('all', async ({ page }) => {
-  await open(page, FOUR); await filter(page, chips(FOUR), null, DAPIM); await toMonth(page); await page.waitForTimeout(300);
-  console.log('ALL', await wide(page));
-  await page.screenshot({ path: 'shots/m-all.png' });
+  if (on) {
+    const item = items.find((x) => x.track.id === on)!;
+    const line = document.createElement('p'); line.className = 'day-line'; line.style.setProperty('--track', item.track.color);
+    line.innerHTML = `<strong>היום:</strong> ${item.days[today]!.label}`;
+    const legend = document.createElement('p'); legend.className = 'muted small month-legend'; legend.style.setProperty('--track', item.track.color);
+    legend.innerHTML = '<span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
+    bar.after(line, legend);
+  } else {
+    const legend = document.createElement('p'); legend.className = 'muted small month-legend'; legend.style.setProperty('--track', '#585a62');
+    legend.innerHTML = '<span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
+    bar.after(legend);
+  }
+  return { height: document.querySelector<HTMLElement>('.month')!.offsetHeight, stats, miss: miss.slice(0, 8), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+}, [list, chosen, TODAY] as const);
+const toMonth = async (page: Page) => { await page.evaluate(() => { const m = document.querySelector('.month')!; const h = document.querySelector('.topbar')!.getBoundingClientRect().height; window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - h - 4); }); await page.waitForTimeout(300); };
+const cases: [string, Item[], string | null, string, [number, number]][] = [
+  ['all', FOUR, null, 'normal', [390, 1000]], ['all9', ALL, null, 'normal', [390, 1000]], ['all-narrow', FOUR, null, 'larger', [320, 1200]], ['all-360', FOUR, null, 'normal', [360, 1000]],
+  ['mishna', FOUR, 'm', 'normal', [390, 1000]], ['lessons', FOUR, 'e', 'normal', [390, 1000]], ['halacha', FOUR, 'h', 'normal', [390, 1000]], ['parasha', ALL, 'p', 'normal', [390, 1000]], ['rambam', ALL, 'r', 'normal', [390, 1000]],
+];
+for (const [name, list, on, size, [width, height]] of cases) test(name, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await open(page, list, size);
+  await page.waitForTimeout(300);
+  console.log('CASE', name, JSON.stringify(await draw(page, list, on)));
+  await toMonth(page);
+  await page.screenshot({ path: `shots/s-${name}.png` });
 });
-for (const full of [false, true]) test(`one ${full}`, async ({ page }) => {
-  await open(page, FOUR); console.log('ONE', full, JSON.stringify(await filter(page, chips(FOUR), 'g', DAPIM, full)), await wide(page)); await toMonth(page); await page.waitForTimeout(300);
-  await page.screenshot({ path: `shots/m-one${full ? '-full' : ''}.png` });
-});
-test('ending month', async ({ page }) => {
-  await open(page, FOUR, undefined, '2027-04-13'); console.log('END', JSON.stringify(await filter(page, chips(FOUR), 'g', DAPIM)), await wide(page)); await toMonth(page); await page.waitForTimeout(300);
-  await page.screenshot({ path: 'shots/m-end.png' });
-});
-test('many', async ({ page }) => {
-  const all = [...FOUR, ...MORE];
-  await open(page, all); await filter(page, chips(all), null, DAPIM); await toMonth(page); await page.waitForTimeout(300);
-  console.log('MANY', await wide(page));
-  await page.screenshot({ path: 'shots/m-many.png' });
-});
-test('narrow', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await open(page, FOUR, 'larger'); console.log('NARROW', JSON.stringify(await filter(page, chips(FOUR), 'g', DAPIM)), await wide(page)); await toMonth(page); await page.waitForTimeout(300);
-  await page.screenshot({ path: 'shots/m-narrow.png' });
-});
-test('progress', async ({ page }) => {
+for (const id of ['e', 'm'] as const) test(`progress ${id}`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1000 });
   await open(page, FOUR);
+  const item = FOUR.find((x) => x.track.id === id)!;
   await page.locator('.tabs .tab').nth(1).click();
   await page.getByRole('button', { name: 'התקדמות' }).or(page.getByRole('tab', { name: 'התקדמות' })).first().click();
-  await page.locator('.track-row', { hasText: 'גמרא' }).click();
+  await page.locator('.track-row', { hasText: item.track.title }).click();
   await expect(page.locator('.heatmap')).toBeVisible();
-  await page.screenshot({ path: 'shots/m-progress-now.png' });
-  await page.evaluate(([dapim, today]) => {
-    const map = document.querySelector('.heatmap')!;
+  await page.locator('.heatmap .hm').nth(-6).click();
+  await expect(page.locator('.day-info')).toBeVisible();
+  const out = await page.evaluate(([days, today]) => {
+    const map = document.querySelector<HTMLElement>('.heatmap')!;
     const squares = [...map.querySelectorAll<HTMLElement>('.hm')];
-    const iso = (d: Date) => d.toISOString().slice(0, 10);
-    const plus = (d: string, n: number) => iso(new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5));
+    const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
     const state = new Map(squares.map((s, i) => [plus(today, i - squares.length + 1), /hm-(\w+)/.exec(s.className)?.[1] ?? 'off']));
-    const letters = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'יא', 'יב', 'יג', 'יד', 'טו', 'טז', 'יז', 'יח', 'יט', 'כ', 'כא', 'כב', 'כג', 'כד', 'כה', 'כו', 'כז', 'כח', 'כט', 'ל'];
-    const first = '2027-01-09';
-    const lead = new Date(`${first}T00:00:00Z`).getUTCDay();
-    const cells = Array.from({ length: lead }, () => '<span></span>');
+    const letters = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳', 'ט׳', 'י׳', 'י״א', 'י״ב', 'י״ג', 'י״ד', 'ט״ו', 'ט״ז', 'י״ז', 'י״ח', 'י״ט', 'כ׳', 'כ״א', 'כ״ב', 'כ״ג', 'כ״ד', 'כ״ה', 'כ״ו', 'כ״ז', 'כ״ח', 'כ״ט', 'ל׳'];
+    const start = '2027-01-09';
+    const cells = Array.from({ length: new Date(`${start}T00:00:00Z`).getUTCDay() }, () => '<span></span>');
     for (let n = 1; n <= 30; n++) {
-      const date = plus(first, n - 1);
-      const s = date > today ? 'off' : state.get(date) ?? 'off';
-      cells.push(`<button class="pm-day ${s}"><b>${letters[n]!.length === 1 ? `${letters[n]}׳` : `${letters[n]![0]}״${letters[n]![1]}`}</b>${date > today ? '' : `<strong>${(dapim[date] ?? '').replaceAll(/[״׳]/g, '')}</strong>`}</button>`);
+      const date = plus(start, n - 1);
+      const text = date > today ? '' : days[date]?.forms[0] ?? '';
+      cells.push(`<button class="pm-day ${date > today ? 'off' : state.get(date) ?? 'off'}${date === plus(today, -5) ? ' picked' : ''}"><b>${letters[n]}</b>${text && `<strong>${text}</strong>`}</button>`);
     }
     const box = document.createElement('div');
     box.innerHTML = `<div class="pm-head"><div class="segmented" role="group"><button aria-pressed="true">חודש</button><button aria-pressed="false">שנה</button></div>
       <div class="month-nav"><button class="btn icon"><span class="chev prev"></span></button><button class="pill">היום</button><button class="btn icon"><span class="chev next"></span></button></div></div>
       <p class="pm-title">שבט תשפ״ז</p><div class="pm">${['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'].map((d) => `<span class="weekday">${d}</span>`).join('')}${cells.join('')}</div>`;
-    map.replaceWith(box);
-  }, [DAPIM, TODAY] as const);
+    map.style.display = 'none'; map.after(box);
+    window.scrollTo(0, 0);
+    return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  }, [item.days, TODAY] as const);
   await page.waitForTimeout(300);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(200);
-  console.log('PROGRESS', await wide(page), JSON.stringify(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pm-day')].filter((c) => c.scrollWidth > c.clientWidth || (c.querySelector('strong')?.getClientRects().length ?? 1) > 1).map((c) => c.textContent))));
-  await page.screenshot({ path: 'shots/m-progress.png' });
-  await page.evaluate(() => { const c = document.querySelector('.progress-card')!; window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - document.querySelector('.topbar')!.getBoundingClientRect().height - 12); });
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: 'shots/m-progress-2.png' });
+  console.log('CASE progress', id, out, await page.locator('.day-info').innerText());
+  await page.screenshot({ path: `shots/s-progress-${id}.png` });
 });
