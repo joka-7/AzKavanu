@@ -51,7 +51,7 @@ async function shot(page: Page, name: string, width = 390) {
   await page.setViewportSize({ width, height: 900 });
 }
 const pick = (page: Page, title: string) => page.locator('.track-filter button').filter({ hasText: title }).first().click();
-const progress = async (page: Page) => { await page.locator('.tabs .tab').nth(1).click(); await page.locator('.screen-switch button').nth(1).click(); };
+const progress = async (page: Page) => { await page.locator('.tabs .tab').nth(1).click(); await page.locator('.screen-switch button').nth(1).click(); await expect(page.locator('.track-row').first()).toBeVisible(); };
 const month = (page: Page) => page.locator('.main .segmented.wide button').nth(1).click();
 const G = ALL.find((x) => x.track.id === 'g')!.track.title;
 
@@ -86,4 +86,15 @@ for (const [language, code] of [['עברית', 'he'], ['English', 'en'], ['Fran�
   for (const { track } of ALL) { await pick(page, track.title); await shot(page, `n-${code}-${track.id}`, 320); }
   await progress(page); await month(page);
   await shot(page, `n-${code}-prog`, 320);
+});
+
+test('widths', async ({ page }) => {
+  await open(page, ALL);
+  await pick(page, G);
+  const parts = JSON.parse(readFileSync('e2e/parts.json', 'utf8')) as string[];
+  const out = await page.evaluate((all) => {
+    const s = document.createElement('span'); s.style.cssText = 'position:absolute;white-space:nowrap;font-size:100px;font-weight:600;font-family:' + getComputedStyle(document.querySelector('.day-ref')!).fontFamily; document.body.append(s);
+    return all.map((p) => { s.textContent = p; const est = p.length * 0.62 - (p.match(/[:.,וין׳״'"]/g)?.length ?? 0) * 0.3 + (p.match(/[שמםט]/g)?.length ?? 0) * 0.15; return [p, +(s.getBoundingClientRect().width / 100 / est).toFixed(3), +est.toFixed(2)] as const; }).sort((a, b) => b[1] - a[1]);
+  }, parts);
+  console.log('CASE widths', out.length, out.filter((x) => x[1] > 1).length, JSON.stringify(out.slice(0, 14)));
 });

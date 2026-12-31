@@ -30,7 +30,7 @@ function savedStudy() {
   };
 }
 
-/** What reaches past the edge of the screen, outside anything that scrolls by itself, and buttons whose words are cut. */
+/** What reaches past the edge of the screen, outside anything that scrolls by itself, and buttons and days of the month whose words are cut. */
 const overflowing = (page: Page) =>
   page.evaluate(() => {
     const width = document.documentElement.clientWidth;
@@ -40,7 +40,7 @@ const overflowing = (page: Page) =>
       const box = el.getBoundingClientRect();
       if (box.width === 0 || el.closest('.visually-hidden, .skip-link, svg')) return false;
       if ((box.right > width + 1 || box.left < -1) && !scrolls(el.parentElement)) return true;
-      return el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1;
+      return (el.tagName === 'BUTTON' || el.matches('.day-ref > span')) && el.scrollWidth > el.clientWidth + 1;
     });
     // Only the innermost: what is around it is wide because of it.
     const inner = found.filter((el) => !found.some((other) => other !== el && el.contains(other)));
