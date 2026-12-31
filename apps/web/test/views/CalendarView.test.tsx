@@ -67,9 +67,14 @@ describe('CalendarView', () => {
     });
 
     it('marks the days of review, and only them', async () => {
-      expect(within((await openDay('2027-01-18')).session).getByText('Days of review')).toBeTruthy();
-      cleanup();
-      expect(within((await openDay('2026-12-31')).session).queryByText('Days of review')).toBeNull();
+      const marked: string[] = [];
+      // An ordinary day and Friday, a day of a review week, and the last daf of a tractate with the day and the Friday after it.
+      for (const date of ['2026-12-31', '2027-01-01', '2027-01-18', '2027-04-12', '2027-04-13', '2027-04-16']) {
+        if (within((await openDay(date)).session).queryByText('Days of review')) marked.push(date);
+        cleanup();
+      }
+
+      expect(marked).toEqual(['2027-01-18', '2027-04-13', '2027-04-16']);
     });
 
     it('marks the whole day done with one tap', async () => {

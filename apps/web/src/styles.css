@@ -759,7 +759,9 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .lead-picker > input { flex: 0 1 5rem; min-width: 4rem; }
 
 /* A day with built-in reviews: what to go over, in order, the day's own dapim marked. */
-.session-parts { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 6px; }
+.session-parts { flex-basis: 100%; min-width: 0; }
+.session-parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.session-parts p { margin: 6px 0 0; }
 .session-parts li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-3); color: var(--muted); font-size: 0.92rem; }
 .session-parts .main-part { background: color-mix(in srgb, var(--track) 12%, var(--surface)); color: var(--text); font-weight: 500; }
 .part-place { font-family: var(--font-serif); font-size: 1.05rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }

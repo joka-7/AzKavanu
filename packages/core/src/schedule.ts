@@ -39,7 +39,7 @@ export interface Session {
   optional: boolean;
   /** What the day is made of, on a track with built-in reviews. */
   parts?: readonly SessionPart[];
-  /** On such a track: the day is in a week of review. */
+  /** On such a track: the day only goes over what was learned, after a block's last new daf. */
   reviewing?: boolean;
   /** On such a track, on Friday and Shabbat: whether the two days go over the same dapim or share the week's between them. */
   weekend?: 'same' | 'split';
@@ -432,7 +432,7 @@ function reviewsSession(s: TalmudReviewsSchedule, date: ISODate): Omit<Session, 
       { role: day.role, ...own },
       ...(day.role === 'new' ? [{ role: 'again' as const, ...own }] : []),
     ],
-    reviewing: day.reviewing,
+    reviewing: day.reviewing && day.role !== 'new',
     ...(day.weekend ? { weekend: day.weekend } : {}),
   };
 }

@@ -388,17 +388,6 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                       )}
                     </div>
                     <span className="session-title">{(locale === 'he' && s.labelHe) || s.label}</span>
-                    {s.parts && (
-                      <ul className="session-parts">
-                        {s.parts.map((part) => (
-                          <li key={part.role} className={part.role === 'new' || part.role === 'review' ? 'main-part' : undefined}>
-                            <span>{partLabel(t, part)}</span>
-                            <span className="part-place">{locale === 'he' ? part.labelHe : part.label}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {s.weekend && dayOfWeek(selected) === 5 && <span className="session-notes">{s.weekend === 'same' ? t.weekendSame : t.weekendSplit}</span>}
                     {quota && (
                       <span className={quota.done >= quota.target ? 'session-streak' : 'session-quota'}>
                         {t.quota(quota.done, quota.target, quota.per)}
@@ -425,6 +414,20 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                       <path d="M5 12.5l4.5 4.5L19 7.5" />
                     </svg>
                   </button>
+
+                  {s.parts && (
+                    <div className="session-parts">
+                      <ul>
+                        {s.parts.map((part) => (
+                          <li key={part.role} className={part.role === 'new' || part.role === 'review' ? 'main-part' : undefined}>
+                            <span>{partLabel(t, part)}</span>
+                            <span className="part-place">{locale === 'he' ? part.labelHe : part.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {s.weekend && dayOfWeek(selected) === 5 && <p className="session-notes">{s.weekend === 'same' ? t.weekendSame : t.weekendSplit}</p>}
+                    </div>
+                  )}
 
                   <div className="session-links">
                     {url && (

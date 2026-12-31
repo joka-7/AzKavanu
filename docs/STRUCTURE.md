@@ -385,6 +385,7 @@ AzKavanu/
 │       │   │   ├── ReminderOrCalendar.tsx
 │       │   │   ├── ReminderPanel.tsx
 │       │   │   ├── ReminderStatus.tsx
+│       │   │   ├── ReviewsFields.tsx             # Form part of the Talmud with reviews: join the current order, or a tractate…
 │       │   │   ├── SealKeyBackup.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
@@ -566,6 +567,7 @@ AzKavanu/
 │       │   ├── signing.ts
 │       │   ├── siyum.ts
 │       │   ├── sync.ts                           # SyncEngine: pull, merge and push documents with Drive
+│       │   ├── talmudReviews.ts
 │       │   ├── trackProposal.ts
 │       │   └── weekly.ts
 │       ├── test/                                 # Vitest: schedules, links, merge, multi-device sync and groups
@@ -590,6 +592,7 @@ AzKavanu/
 │       │   ├── signing.test.ts
 │       │   ├── siyum.test.ts
 │       │   ├── sync.test.ts
+│       │   ├── talmudReviews.test.ts
 │       │   ├── trackProposal.test.ts
 │       │   └── weekly.test.ts
 │       ├── package.json

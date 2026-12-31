@@ -18,6 +18,8 @@ async function open(page: Page, lang: string, date: string, size = 'normal') {
   await connectFakeDrive(page, saved(lang, size));
   await page.goto('/');
   await expect(page.locator('.session').first()).toBeVisible();
+  const later = page.getByRole('button', { name: /Not now|לא עכשיו|Pas maintenant/ });
+  if (await later.isVisible()) await later.click();
   await page.locator('.topbar .icon-btn').click();
   await page.getByRole('button', { name: { he: 'עברית', en: 'English', fr: 'Français' }[lang] ?? '', exact: true }).first().click();
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
@@ -49,15 +51,16 @@ for (const scheme of ['light', 'dark'] as const) for (const lang of ['he', 'en',
     await page.locator('.category').first().click();
     await page.waitForTimeout(200);
     await page.screenshot({ path: `shots/${scheme}-${lang}-choose.png` });
+    await page.setViewportSize({ width: 390, height: 1420 });
     await page.locator('.preset').nth(1).click();
     await expect(page.locator('.choice-row')).toHaveCount(2);
     await page.waitForTimeout(200);
-    await page.screenshot({ path: `shots/${scheme}-${lang}-join.png`, fullPage: true });
+    await page.screenshot({ path: `shots/${scheme}-${lang}-join.png` });
     await page.locator('.choice-row').nth(1).click();
     await page.locator('form select').nth(1).selectOption('Makkot');
     await page.waitForTimeout(200);
     console.log('WIDE', scheme, lang, 'form', JSON.stringify(await wide(page)));
-    await page.screenshot({ path: `shots/${scheme}-${lang}-own.png`, fullPage: true });
+    await page.screenshot({ path: `shots/${scheme}-${lang}-own.png` });
     if (lang === 'he') {
       await page.locator('form input[type=date]').first().fill('2027-01-06');
       await page.locator('form button[type=submit]').click();
