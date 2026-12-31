@@ -116,7 +116,7 @@ describe('TracksView', () => {
       const { repo } = await search('psalms');
       fireEvent.click(screen.getByRole('button', { name: /Psalms · Tanakh/ }));
 
-      expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).placeholder).toBe('Psalms');
+      expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Psalms');
       fireEvent.change(screen.getByRole('combobox', { name: 'Where are you up to?' }), { target: { value: '23' } });
       await submit();
 
@@ -262,7 +262,7 @@ describe('TracksView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Torah and Tanakh' }));
     fireEvent.click(screen.getByRole('button', { name: 'Shnayim mikra ve’echad targum' }));
 
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).placeholder).toBe('Shnayim mikra ve’echad targum');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Shnayim mikra ve’echad targum');
     await submit();
 
     const track = repo.tracks()[0];

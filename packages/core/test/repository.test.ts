@@ -64,6 +64,13 @@ describe('Repository.setSessionLink', () => {
     await r.setSessionLink(track.id, '2026-11-11', 'https://example.org/ok');
     expect(r.progress(track.id, '2026-11-11')?.link).toBe('https://example.org/ok');
   });
+
+  it.each(['not a url', 'notaurl', 'https://not a url'])('refuses %j, which is not an address', async (typed) => {
+    const r = await repo('a');
+    const track = await r.saveTrack(daf);
+
+    await expect(r.setSessionLink(track.id, '2026-11-11', typed)).rejects.toThrow('Invalid link');
+  });
 });
 
 describe('Repository.load', () => {

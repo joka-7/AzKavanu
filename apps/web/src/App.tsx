@@ -9,6 +9,7 @@ import { InstallBanner } from './InstallBanner';
 import { Introduction } from './Introduction';
 import { ScreenSwitch, type ScreenChoice } from './ScreenSwitch';
 import { SyncStartNotice } from './SyncStartNotice';
+import { TABS, parseTabHash, tabHash, type Tab } from './tabLink';
 import { ViewBoundary } from './ViewBoundary';
 import { parseJoinHash } from './joinLink';
 import { prefs } from './platform/prefs';
@@ -35,10 +36,6 @@ const ICONS = {
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
 } as const;
 
-/** A screen of the app; the tab bar shows them grouped by section. */
-type Tab = 'calendar' | 'tracks' | 'progress' | 'groups' | 'meetings' | 'settings';
-const TABS: readonly Tab[] = ['calendar', 'tracks', 'progress', 'groups', 'meetings', 'settings'];
-
 /** One button of the tab bar: what the person learns alone, or what is done with others, may hold two screens. */
 interface Section {
   id: 'calendar' | 'study' | 'together';
@@ -55,16 +52,19 @@ function tabFromState(state: unknown): Tab {
   return TABS.find((x) => x === named) ?? 'calendar';
 }
 
+/** The address of a screen, keeping the path and query the app was served from. */
+const screenUrl = (tab: Tab, date?: ISODate): string => `${location.pathname}${location.search}${tabHash(tab, date)}`;
+
 export function App() {
   const { locale, t } = useLocale();
   const [join, setJoin] = useState(() => parseJoinHash(location.hash));
   const [meetingDraft, setMeetingDraft] = useState<MeetingDraft | null>(null);
   /** An invitation does not say what it is for: one to a meeting moves the person from Groups to Meetings once they joined. */
   const [joinedMeeting, setJoinedMeeting] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : 'calendar'));
+  const [tab, setTab] = useState<Tab>(() => (join ? 'groups' : (parseTabHash(location.hash)?.tab ?? 'calendar')));
   const firstTab = useRef(tab);
   // A day picked on the Progress tab; the day page starts there once, and the next visit to it starts on today again.
-  const [openDay, setOpenDay] = useState<ISODate | undefined>(undefined);
+  const [openDay, setOpenDay] = useState<ISODate | undefined>(() => parseTabHash(location.hash)?.date);
 
   // "Add your first track" opens the chooser itself, not the empty list of tracks.
   const [addingFirst, setAddingFirst] = useState(false);
@@ -80,20 +80,27 @@ export function App() {
     if (next !== 'calendar') setOpenDay(undefined);
     if (next !== 'tracks') setAddingFirst(false);
     if (next === tab) return;
-    pushScreen({ kavanuTab: next });
+    pushScreen({ kavanuTab: next }, screenUrl(next));
     setTab(next);
   };
   // Before the effects of anything open on top (the introduction), which add an entry of their own above this one.
   useLayoutEffect(() => history.replaceState({ kavanuTab: firstTab.current }, ''), []);
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
-      if (backClosedLayer(event.state)) return;
+      // The skip link moves within the screen; it is not a way to another one.
+      if (backClosedLayer(event.state) || location.hash === '#main') return;
       setAddingFirst(false);
+      setOpenDay(parseTabHash(location.hash)?.date);
       setTab(tabFromState(event.state));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  // Keeps the address on the day being looked at. An invitation or a "done" link not yet read is left alone.
+  const showDayInAddress = (date: ISODate | undefined) => {
+    if (location.hash && !parseTabHash(location.hash)) return;
+    history.replaceState(history.state, '', screenUrl('calendar', date));
+  };
   const status = useSyncStatus();
   const { sync, persistent } = useServices();
   const repo = useRepo();
@@ -134,9 +141,16 @@ export function App() {
       setMeetingDraft(draft);
       return;
     }
+    const link = parseTabHash(location.hash);
+    if (link) {
+      history.replaceState({ kavanuTab: link.tab }, '');
+      setTab(link.tab);
+      setOpenDay(link.date);
+      return;
+    }
     const back = parseDoneHash(location.hash);
     if (!back) return;
-    history.replaceState({ kavanuTab: tab }, '', location.pathname + location.search);
+    history.replaceState({ kavanuTab: tab }, '', screenUrl(tab));
     const track = repo.track(back.trackId);
     if (!track) return setDoneNote(t.doneFromAppUnknown);
     // A link can be opened by anyone who sends it, so nothing changes until the person agrees.
@@ -288,9 +302,9 @@ export function App() {
       )}
       <main id="main" tabIndex={-1} className={mainClass}>
         {switched && <ScreenSwitch label={section.label} screens={section.screens} current={tab} onPick={goTab} />}
-        <ViewBoundary key={tab}>
+        <ViewBoundary key={tab === 'calendar' ? `${tab}/${openDay ?? ''}` : tab}>
         <Suspense fallback={<p className="muted" role="status">{t.loading}</p>}>
-        {tab === 'calendar' && <CalendarView initialDate={openDay} onAddTrack={() => {
+        {tab === 'calendar' && <CalendarView initialDate={openDay} onShowDate={showDayInAddress} onAddTrack={() => {
               setAddingFirst(true);
               goTab('tracks');
             }} onOpenMeetings={() => goTab('meetings')} />}
@@ -309,7 +323,7 @@ export function App() {
             join={join}
             onJoinHandled={() => {
               setJoin(null);
-              history.replaceState({ kavanuTab: tab }, '', location.pathname + location.search);
+              history.replaceState({ kavanuTab: tab }, '', screenUrl(tab));
             }}
             onMeetingJoined={(id) => {
               goTab('meetings');

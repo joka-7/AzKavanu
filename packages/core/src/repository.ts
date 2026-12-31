@@ -333,8 +333,11 @@ export class Repository {
     const prev = this.progress(trackId, date);
     let clean: string | undefined;
     if (url !== null && url.trim()) {
-      const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
-      clean = safe(withScheme) ?? undefined;
+      const typed = url.trim();
+      const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(typed);
+      // Some browsers accept spaces in a host name, and any single word is one: neither is an address someone meant.
+      const looksLikeAddress = !/\s/.test(typed) && (hasScheme || /^[^/?#]+\.[^/?#]+/.test(typed));
+      clean = looksLikeAddress ? (safe(hasScheme ? typed : `https://${typed}`) ?? undefined) : undefined;
       // The stored form is percent-encoded and can outgrow the input; past the schema's limit the
       // whole progress document would fail validation on every other device.
       if (!clean || clean.length > MAX_LINK_LENGTH) throw new Error('Invalid link');

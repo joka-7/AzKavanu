@@ -63,7 +63,6 @@ interface Draft extends WhenValue, ReviewsValue {
   id?: string;
   title: string;
   /** Suggested title, used when the field is left empty. */
-  defaultTitle: string;
   color: string;
   material: Material;
   /** Study of the Jewish texts: only there the form offers the Talmud, Mishnah and cycles. */
@@ -102,7 +101,6 @@ interface Draft extends WhenValue, ReviewsValue {
 function blankDraft(count: number): Draft {
   return {
     title: '',
-    defaultTitle: '',
     color: COLORS[count % COLORS.length] ?? DEFAULT_COLOR,
     material: 'none',
     judaism: false,
@@ -294,7 +292,7 @@ function toInput(d: Draft): TrackInput {
 
   return {
     id: d.id,
-    title: d.title.trim() || d.defaultTitle,
+    title: d.title.trim(),
     color: d.color,
     archived: false,
     reminders: [
@@ -393,7 +391,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     const d = blankDraft(tracks.length);
     d.material = p.material;
     d.judaism = category?.key === 'judaism';
-    d.defaultTitle = p.key === 'custom' || p.key === 'language' ? '' : (p.label?.(t) ?? (p.cycle ? cycles[p.cycle] : ''));
+    d.title = p.key === 'custom' || p.key === 'language' ? '' : (p.label?.(t) ?? (p.cycle ? cycles[p.cycle] : ''));
     if (p.cycle) d.cycle = p.cycle;
     if (p.when) d.when = p.when;
     if (p.times) d.times = String(p.times);
@@ -415,17 +413,17 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
     if (pick.kind === 'cycle') {
       d.material = 'cycle';
       d.cycle = pick.cycle;
-      d.defaultTitle = cycles[pick.cycle];
+      d.title = cycles[pick.cycle];
     } else if (pick.kind === 'reviews') {
       d.material = 'reviews';
-      d.defaultTitle = t.pReviews;
+      d.title = t.pReviews;
     } else {
       const { curriculum, section } = pick.ref;
       d.material = curriculum;
       d.section = section ?? getCurriculum(curriculum)?.sections[0]?.name ?? '';
       // Someone who looked for one tractate or book means to study that one.
       d.onlySection = section !== undefined;
-      d.defaultTitle = section === undefined ? textName(curriculum, locale, t) : sectionName(curriculum, section, locale);
+      d.title = section === undefined ? textName(curriculum, locale, t) : sectionName(curriculum, section, locale);
     }
     openDraft(d);
     setPicking(false);
@@ -489,6 +487,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
   };
 
   if (picking) {
+    const suggestions = query.trim() ? suggestionsFor(query, locale, t) : [];
     const presets = category?.groups ? (category.groups[groupIndex]?.presets ?? []) : (category?.presets ?? []);
     return (
       <section className="card">
@@ -524,7 +523,12 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
             </label>
             {query.trim() && (
               <ul className="suggestions" aria-label={t.suggestions}>
-                {suggestionsFor(query, locale, t).map((s) => (
+                {suggestions.length === 0 && (
+                  <li className="muted" role="status">
+                    {t.searchNoResults}
+                  </li>
+                )}
+                {suggestions.map((s) => (
                   <li key={s.pick.kind === 'cycle' ? s.pick.cycle : s.pick.kind === 'reviews' ? 'reviews' : `${s.pick.ref.curriculum}/${s.pick.ref.section ?? ''}`}>
                     <button type="button" className="preset" onClick={() => startFromPick(s.pick)}>
                       {s.label} <small className="muted">{s.pick.kind === 'cycle' ? t.kindCycle : s.pick.kind === 'reviews' ? t.whenDaily : t.kindOwnPace}</small>
@@ -640,8 +644,7 @@ export function TracksView({ startNew = false, onSaved, onCancel }: TracksViewPr
           <input
             value={draft.title}
             maxLength={120}
-            required={!draft.defaultTitle}
-            placeholder={draft.defaultTitle}
+            required
             onChange={(e) => set({ title: e.target.value })}
           />
         </label>

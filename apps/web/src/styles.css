@@ -622,6 +622,12 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .tab { border-radius: 0; position: relative; max-width: none; background: none; }
 .tab[aria-current='page'] { background: none; color: var(--accent); }
 .tab[aria-current='page']::before { content: ''; position: absolute; top: -7px; inset-inline: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+@media (min-width: 900px) {
+  .tabs { padding-inline: max(8px, calc((100% - 420px) / 2)); }
+}
+@media (min-width: 1280px) {
+  .shell { max-width: 1200px; }
+}
 /* At the largest text size on a narrow phone, long labels and rows of choices go to a second line instead of widening the page. */
 .btn { white-space: normal; max-width: 100%; }
 .segmented.wide { flex-wrap: wrap; }

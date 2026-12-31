@@ -525,6 +525,11 @@ Meetings and Study groups. A section with two screens shows `ScreenSwitch` above
 Meetings first, or the groups screen while an invitation waits for an answer. History entries name the screen, not the
 section, so Back also returns between two screens of one section.
 
+The address names the screen (`tabLink.ts`): `#tracks`, `#settings` and so on, `#calendar/<date>` for a day other than
+today, and nothing for the calendar on today. So a reload stays on the screen and a screen can be bookmarked. The
+service worker answers only the app's own address offline (`navigateFallbackAllowlist` in `vite.config.ts`); any other
+path goes to the server, which answers with `public/404.html`.
+
 Each side of the switch has a colour of its own, and the page under it takes a light tint of it: `App` marks `main` as
 `sided`, and as `second-side` for the second screen, where `--accent` becomes the green `--ok`, so buttons, links and
 headings on that side turn green with it.

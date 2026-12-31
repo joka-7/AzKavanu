@@ -16,7 +16,7 @@ import {
   type SessionPart,
   type StudyTrack,
 } from '@kavanu/core';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useGroups, useLocale, useRepo } from '../context';
 import { hebrewDateText, useWithHebrewDate } from '../hebrewDate';
 import { intlFor } from '../i18n';
@@ -92,9 +92,11 @@ interface CalendarViewProps {
   onAddTrack: () => void;
   onOpenMeetings: () => void;
   initialDate?: ISODate | undefined;
+  /** Told the day on screen, or nothing for today, so that the address can name it. */
+  onShowDate?: (date: ISODate | undefined) => void;
 }
 
-export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: CalendarViewProps) {
+export function CalendarView({ onAddTrack, onOpenMeetings, initialDate, onShowDate }: CalendarViewProps) {
   const repo = useRepo();
   const { locale, t } = useLocale();
   const withHebrew = useWithHebrewDate();
@@ -154,6 +156,9 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
   const holidays = (HebrewCalendar.getHolidaysOnDate(selectedHd, repo.setting('israel', defaultsForLanguage(navigator.language).israel)) ?? [])
     .map((ev) => ev.render(locale === 'he' ? 'he' : 'en'))
     .join(' · ');
+
+  const showDate = useEffectEvent((date: ISODate) => onShowDate?.(date === today ? undefined : date));
+  useEffect(() => showDate(selected), [selected]);
 
   const goToday = () => {
     setAnchor(today);
@@ -459,6 +464,8 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
         onSelect={setSelected}
         onAnchor={setAnchor}
         onToday={goToday}
+        // Away from today the day card has the button, which moves the month too.
+        showToday={selected === today}
         meetingsOn={(date) => meetingsOnDay(groups, date).length}
         open={monthOpen}
         action={

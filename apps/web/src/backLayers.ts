@@ -19,9 +19,9 @@ function holdEntry(): void {
 }
 
 /** Adds a history entry for a newly opened screen, in place of an entry a closed layer left behind. */
-export function pushScreen(state: Record<string, unknown>): void {
-  if (onSpareEntry) history.replaceState(state, '');
-  else history.pushState(state, '');
+export function pushScreen(state: Record<string, unknown>, url?: string): void {
+  if (onSpareEntry) history.replaceState(state, '', url);
+  else history.pushState(state, '', url);
   onSpareEntry = false;
 }
 

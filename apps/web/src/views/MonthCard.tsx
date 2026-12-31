@@ -149,6 +149,8 @@ interface MonthCardProps {
   onSelect: (date: ISODate) => void;
   onAnchor: (date: ISODate) => void;
   onToday: () => void;
+  /** Left off where another button on the screen already goes back to today. */
+  showToday?: boolean;
   /** How many meetings a day has; left out where the month is only about study. */
   meetingsOn?: (date: ISODate) => number;
   /** On the progress page a track's days are squares, green when done and outlined in red when missed. */
@@ -161,7 +163,7 @@ interface MonthCardProps {
 }
 
 /** A month of study: a dot for every track, or one track with its material on each day. */
-export function MonthCard({ today, selected, anchor, onSelect, onAnchor, onToday, meetingsOn, progress = false, open = true, action, footer }: MonthCardProps) {
+export function MonthCard({ today, selected, anchor, onSelect, onAnchor, onToday, showToday = true, meetingsOn, progress = false, open = true, action, footer }: MonthCardProps) {
   const repo = useRepo();
   const { locale, t } = useLocale();
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -245,9 +247,11 @@ export function MonthCard({ today, selected, anchor, onSelect, onAnchor, onToday
             <button className="btn icon" aria-label={t.prevMonth} onClick={() => onAnchor(addDays(month.first, -1))}>
               <span className="chev prev" aria-hidden="true" />
             </button>
-            <button className="pill" onClick={onToday}>
-              {t.today}
-            </button>
+            {showToday && (
+              <button className="pill" onClick={onToday}>
+                {t.today}
+              </button>
+            )}
             <button className="btn icon" aria-label={t.nextMonth} onClick={() => onAnchor(addDays(month.last, 1))}>
               <span className="chev next" aria-hidden="true" />
             </button>

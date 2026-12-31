@@ -10,7 +10,7 @@ import { useShowHebrewDates } from '../hebrewDate';
 import { intlFor, type Locale } from '../i18n';
 import { ANDROID_APP_URL, isAndroidBrowser } from '../platform/androidApp';
 import { aiKeyCount, loadAiConfig } from '../platform/ai';
-import { useInstallState } from '../platform/install';
+import { isPhone, useInstallState } from '../platform/install';
 import { isNative } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
 import { chosenTheme, setTheme, type Theme } from '../theme';
@@ -168,7 +168,7 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
             <div className="settings-block">
               {installState.kind === 'installed' && <p>{t.installedNote}</p>}
               {installState.kind === 'manual' && <p>{t.installManual}</p>}
-              {installState.kind === 'unavailable' && <p className="muted small">{t.installUnavailable}</p>}
+              {installState.kind === 'unavailable' && <p className="muted small">{isPhone() ? t.installUnavailable : t.installUnavailableDesktop}</p>}
               {(installState.kind === 'promptable' || isAndroidBrowser()) && (
                 <div className="actions">
                   {installState.kind === 'promptable' && (

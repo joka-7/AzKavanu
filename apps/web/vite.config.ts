@@ -28,6 +28,8 @@ export default defineConfig({
         // Only the Latin and Hebrew font subsets are precached; the others stay online-only.
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-{latin,hebrew}-wght-normal*.woff2'],
         importScripts: ['sw-notify.js'],
+        // Only the app's own address opens offline-first; any other goes to the server, which answers with 404.html.
+        navigateFallbackAllowlist: [/\/(?:index\.html)?(?:\?.*)?$/],
       },
       manifest: {
         name: 'Az Kavanu · אז קבענו',

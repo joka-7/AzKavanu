@@ -191,6 +191,26 @@ describe('App', () => {
     expect(currentScreen()).toBe(second);
   });
 
+  it('opens the screen a link names, and names the screen moved to in the address', async () => {
+    history.replaceState(null, '', '/#settings');
+    renderWith(await testServices(), <App />);
+    await settle();
+    const opened = currentTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'My study' }));
+
+    expect([opened, location.hash]).toEqual(['Settings', '#tracks']);
+  });
+
+  it('puts the day being looked at in the address', async () => {
+    history.replaceState(null, '', '/#calendar/2026-01-05');
+    renderWith(await testServices(), <App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+
+    expect(location.hash).toBe('#calendar/2026-01-06');
+  });
+
   describe('a link that fills in a meeting', () => {
     const link = '/#meeting=1&name=Study%20evening&start=2026-11-20T19:30&tz=UTC&dur=90';
 
@@ -201,7 +221,7 @@ describe('App', () => {
 
       expect(currentTab()).toBe('Together');
       expect(currentScreen()).toBe('Meetings');
-      expect(location.hash).toBe('');
+      expect(location.hash).toBe('#meetings');
       expect(screen.getByLabelText<HTMLInputElement>('Meeting name').value).toBe('Study evening');
 
       fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
