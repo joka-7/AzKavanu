@@ -1,0 +1,41 @@
+
+Running 6 tests using 6 workers
+
+en-meeting-join: fits
+fr-meeting-join: fits
+he-meeting-join: fits
+fr-poll-before: fits
+en-poll-before: fits
+he-poll-before: fits
+fr QUICK: marked at once 3 of 3
+en QUICK: marked at once 3 of 3
+he QUICK: marked at once 3 of 3
+fr QUICK: marked after saving 3 of 3
+en QUICK: marked after saving 3 of 3
+he QUICK: marked after saving 3 of 3
+fr-poll-member: fits
+en-poll-member: fits
+he-poll-member: fits
+fr OWNER SEES: Rencontres | Fixer un moment à plusieurs, sur tout sujet | Groupes d’étude | Étudier le même parcours dans la durée | Rencontres | Nouvelle rencontre | Soirée d'étude | L’horaire n’est pas encore choisi | 60 min | Modifier | QUELS HORAIRES VOUS CONVIENNENT ? | dimanche 10 janvier à 19:00 | ✓ Oui (3) | David, Jean-Christophe, Joseph | Oui | Non | Peut‑être | Choisir cet horaire | mardi 12 janvier à 19:00 | ✓ Oui (2) | David, Jean-Christophe | ✗ Non (1) | Joseph | Oui | Non | Peut‑être | Choisir cet horaire | jeudi 14 janvier à 19:00 | ? Peut‑être (1) | Joseph | ✗ Non (2) | David, Jean-Christophe | Oui | Non | Peut‑être | Choisir cet horaire | 3 sur 4 ont voté | QUI A REJOINT | David (vous) | 2 oui · 0 peut-être · 1 non | Avi | A rejoint, aucun horaire choisi | Jean-Christophe | 2 oui · 0 peut-être · 1 non | Joseph | 1 oui · 1 peut-être · 1 non | Tous les participants voient les noms et les réponses des autres. | Note pour l’invitation (facultatif) | WhatsApp | Copier le lien d’invitation | Quitter la rencontre
+fr-poll-owner: fits
+en OWNER SEES: Meetings | Set a time with people, about anything | Study groups | Learn the same track over time | Meetings | New meeting | Study evening | The time has not been chosen yet | 60 min | Edit | WHICH TIMES SUIT YOU? | Sunday 10 January at 19:00 | ✓ Yes (3) | David, Jean-Christophe, Joseph | Yes | No | Maybe | Choose this time | Tuesday 12 January at 19:00 | ✓ Yes (2) | David, Jean-Christophe | ✗ No (1) | Joseph | Yes | No | Maybe | Choose this time | Thursday 14 January at 19:00 | ? Maybe (1) | Joseph | ✗ No (2) | David, Jean-Christophe | Yes | No | Maybe | Choose this time | 3 of 4 have voted | WHO JOINED | David (you) | 2 yes · 0 maybe · 1 no | Avi | Joined, no times chosen yet | Jean-Christophe | 2 yes · 0 maybe · 1 no | Joseph | 1 yes · 1 maybe · 1 no | Everyone in this meeting sees each other's names and answers. | Note for the invitation (optional) | WhatsApp | Copy invite link | Leave meeting
+en-poll-owner: fits
+  ✓  4 [phone] › e2e/built.spec.ts:152:3 › a poll shows who answered what, and keeps quick answers (fr) (19.7s)
+  ✓  2 [phone] › e2e/built.spec.ts:152:3 › a poll shows who answered what, and keeps quick answers (en) (20.0s)
+he OWNER SEES: פגישות | קובעים מועד עם אנשים, על כל נושא | קבוצות לימוד | לומדים יחד אותו מסלול לאורך זמן | פגישות | פגישה חדשה | ערב לימוד | הזמן עדיין לא נבחר | 60 דקות | עריכה | אילו זמנים מתאימים לך? | יום ראשון, 10 בינואר בשעה 19:00 (ב׳ שבט) | ✓ כן (3) | דוד, יוסי, נועה | ? אולי (1) | רותי | כן | לא | אולי | בחירת הזמן הזה | יום שלישי, 12 בינואר בשעה 19:00 (ד׳ שבט) | ✓ כן (3) | דוד, נועה, רותי | ✗ לא (1) | יוסי | כן | לא | אולי | בחירת הזמן הזה | יום חמישי, 14 בינואר בשעה 19:00 (ו׳ שבט) | ✓ כן (1) | רותי | ? אולי (1) | יוסי | ✗ לא (2) | דוד, נועה | כן | לא | אולי | בחירת הזמן הזה | 4 מתוך 5 הצביעו | מי הצטרף | דוד (אני) | 2 כן · 0 אולי · 1 לא | אבי | הצטרף, עוד לא בחר זמנים | יוסי | 1 כן · 1 אולי · 1 לא | נועה | 2 כן · 0 אולי · 1 לא | רותי | 2 כן · 1 אולי · 0 לא | כל משתתפי הפגישה רואים את השמות והתשובות של כולם. | הערה להזמנה (לא חובה) | WhatsApp | העתקת קישור הזמנה | עזיבת הפגישה
+he-poll-owner: fits
+  ✓  1 [phone] › e2e/built.spec.ts:152:3 › a poll shows who answered what, and keeps quick answers (he) (21.7s)
+en-many-dark COUNTS: ✓ Yes (12) ; ? Maybe (2) ; ✓ Yes (6) ; ? Maybe (4) ; ✗ No (4) ; ✗ No (14)
+en-many-dark-member: fits
+fr-many-narrow COUNTS: ✓ Oui (12) ; ? Peut‑être (2) ; ✓ Oui (6) ; ? Peut‑être (4) ; ✗ Non (4) ; ✗ Non (14)
+fr-many-narrow-member: fits
+he-many COUNTS: ✓ כן (12) ; ? אולי (2) ; ✓ כן (6) ; ? אולי (4) ; ✗ לא (4) ; ✗ לא (14)
+he-many-member: fits
+en-many-dark-owner: fits
+  ✓  5 [phone] › e2e/built.spec.ts:196:3 › a long list of names (en-many-dark) (26.1s)
+he-many-owner: fits
+fr-many-narrow-owner: fits
+  ✓  3 [phone] › e2e/built.spec.ts:196:3 › a long list of names (he-many) (27.2s)
+  ✓  6 [phone] › e2e/built.spec.ts:196:3 › a long list of names (fr-many-narrow) (27.1s)
+
+  6 passed (28.7s)
