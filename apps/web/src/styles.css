@@ -814,10 +814,11 @@ button.settings-row:focus-visible { outline-offset: -3px; }
 .warn-box p { margin: 0; overflow-wrap: anywhere; }
 
 /* Who gave each answer to one suggested time */
-.votes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; align-items: baseline; margin: 6px 0 10px; }
-.votes > div { display: contents; }
-.votes dt { font-weight: 700; white-space: nowrap; }
-.votes dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.votes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px 0 10px; }
+/* The names go below their answer where little room is left beside it. */
+.votes > div { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.votes dt { flex: none; min-width: 5.5rem; font-weight: 700; white-space: nowrap; }
+.votes dd { flex: 1 1 8rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .votes [data-answer='yes'] dt { color: var(--ok); }
 .votes [data-answer='maybe'] dt { color: var(--warn); }
 .votes [data-answer='no'] dt { color: var(--danger); }
