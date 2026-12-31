@@ -17,8 +17,8 @@ function seed(drive: SharedDrive): void {
   drive.seed(ME, 'tracks', { schemaVersion: 6, records: {
     bm: { ...base, id: 'bm', title: 'גמרא בבא מציעא', color: '#3f4eb5', link: { provider: 'builtin' }, hlc: hlc(1), sessionMinutes: 45,
       schedule: { kind: 'sequential', startDate: '2026-12-18', curriculum: 'talmud', startUnit: 1518, unitsPerSession: 1, unitLabel: '', advance: 'completion', recurrence: { type: 'weekly', daysOfWeek: [0, 1, 2, 3, 4, 5] } },
-      time: { start: '20:00', dayStarts: { 5: '14:00' } },
-      reminders: [{ id: 'at-start', time: '20:00', onlyIfNotDone: true, days: [0, 1, 2, 3, 4] }, { id: 'at-start:14:00', time: '14:00', onlyIfNotDone: true, days: [5] }] },
+      time: { start: '20:00' },
+      reminders: [{ id: 'at-start', time: '20:00', onlyIfNotDone: true }] },
     mishna: { ...base, id: 'mishna', title: 'משנה יומית', color: '#2e7d5b', link: { provider: 'builtin' }, hlc: hlc(2), schedule: { kind: 'fixedCycle', cycle: 'mishnaYomi' }, reminders: [] },
   } });
   const records: Record<string, unknown> = {};
@@ -48,7 +48,7 @@ const whole = async (page: Page, name: string) => {
   const h = await page.evaluate(() => {
     window.scrollTo(0, 0);
     const body = document.querySelector('.sheet-body');
-    return body ? body.scrollHeight + 190 : document.documentElement.scrollHeight;
+    return body ? Math.ceil((body.scrollHeight + 80) / 0.9) + 10 : document.documentElement.scrollHeight;
   });
   await page.setViewportSize({ width: before.width, height: Math.max(before.height, h) });
   await page.evaluate(() => document.fonts.ready);
@@ -80,7 +80,7 @@ test('calendar screen', async ({ browser }) => {
     const note = document.createElement('aside');
     note.className = 'done-note install-note';
     note.innerHTML = '<p><strong>התזכורות עוברות ליומן</strong> <span class="small">בדפדפן הן הופיעו רק כשהאפליקציה פתוחה. היומן מזכיר תמיד. השעות ששמרת נשארו, וצריך להוסיף אותן ליומן פעם אחת.</span></p><div class="actions tight"><button class="btn primary">למסלולים עם תזכורת</button><button class="btn">הבנתי</button></div>';
-    document.querySelector('main')!.prepend(note);
+    document.querySelector('main')!.before(note);
   });
   await whole(page, 'luach-after');
 });
@@ -95,7 +95,7 @@ test('tracks', async ({ browser }) => {
     for (const li of document.querySelectorAll('.track-list li')) {
       const chip = [...li.querySelectorAll('.chip')].find((c) => c.textContent?.startsWith('תזכורת '));
       const link = li.querySelector('.session-link')!;
-      link.innerHTML = `${w.icon}הוספה ליומן${chip ? ' · 20:00, 14:00' : ''}`;
+      link.innerHTML = `${w.icon}הוספה ליומן${chip ? ' · 20:00' : ''}`;
       chip?.remove();
     }
   });
@@ -121,7 +121,7 @@ test('adding to the calendar', async ({ browser }) => {
     const note = [...panel.children].find((c) => c.matches('p.muted') && c.textContent?.includes('Google Calendar'))!;
     const google = document.createElement('div');
     google.className = 'actions tight';
-    for (const a of actions.querySelectorAll('a.btn')) { google.append(w.big(`פתיחה ביומן גוגל · ${a.textContent!.split('·').at(-1)!.trim()}`)); a.remove(); }
+    for (const a of actions.querySelectorAll('a.btn')) { google.append(w.big('פתיחה ביומן גוגל')); a.remove(); }
     picker.before(google);
     note.textContent = 'היומן מזכיר גם כשהאפליקציה סגורה. ביומן גוגל ההתראה קופצת לפי ההגדרות שלכם שם, ואפשר לשנות אותה באירוע.';
     google.after(note);
@@ -146,6 +146,7 @@ test('track form', async ({ browser }) => {
     while (next && !next.matches('fieldset')) { const after = next.nextElementSibling; next.remove(); next = after; }
     const box = row.querySelector('input')!;
     row.innerHTML = '';
+    box.checked = false;
     row.append(box, ' להוסיף ליומן אחרי השמירה');
     [...document.querySelectorAll('.form-more fieldset')].find((f) => f.querySelector('legend')?.textContent === 'תזכורות')!.remove();
     document.querySelector('.form-more summary small')!.textContent = 'משך הלימוד, קישורים והערות';
