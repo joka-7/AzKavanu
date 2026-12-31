@@ -804,3 +804,21 @@ button.settings-row:focus-visible { outline-offset: -3px; }
   .track-filter button[aria-pressed='true'], .day-ref { --edge: color-mix(in srgb, var(--track, var(--accent)) 55%, #fff); --ink: color-mix(in srgb, var(--track) 45%, #fff); }
   .day-ref:not(.filled, .plain) > span, .month-legend .key { background: color-mix(in srgb, var(--track) 34%, var(--surface)); }
 }
+
+/* Joining from an invitation: what happens, step by step */
+.join-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.join-steps li { counter-increment: step; position: relative; padding-inline-start: 44px; min-height: 32px; }
+.join-steps li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-text); font-weight: 700; }
+.join-steps p { margin: 3px 0 0; }
+.warn-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: 12px; background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
+.warn-box p { margin: 0; overflow-wrap: anywhere; }
+
+/* Who gave each answer to one suggested time */
+.votes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px 0 10px; }
+.votes > div { display: flex; gap: 8px; align-items: baseline; }
+.votes dt { flex: none; min-width: 4.4rem; font-weight: 700; white-space: nowrap; }
+.votes dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.votes [data-answer='yes'] dt { color: var(--ok); }
+.votes [data-answer='maybe'] dt { color: var(--warn); }
+.votes [data-answer='no'] dt { color: var(--danger); }
+.poll-times { margin-top: 14px; }

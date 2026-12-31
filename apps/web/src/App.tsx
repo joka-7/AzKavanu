@@ -273,7 +273,8 @@ export function App() {
         </p>
       )}
       <SyncStartNotice />
-      {status.state === 'needsReconnect' && (
+      {/* An open invitation signs in from its own button, and says itself what went wrong. */}
+      {status.state === 'needsReconnect' && !(join && tab === 'groups') && (
         <p className="done-note reconnect-note" role="status">
           {status.reason === POPUP_BLOCKED ? t.popupBlocked : t.reconnectBanner}
           <button className="btn primary" onClick={() => void sync.connect()}>

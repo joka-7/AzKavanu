@@ -370,6 +370,7 @@ AzKavanu/
 │       │   │   ├── EventPanel.tsx                # Adds a study to the user's own calendar: details, repeat rule and alert
 │       │   │   ├── GroupsView.tsx                # Create, join, invite to and leave study groups
 │       │   │   ├── Icon.tsx
+│       │   │   ├── JoinPanel.tsx
 │       │   │   ├── KeyMissingNotice.tsx
 │       │   │   ├── LeadPicker.tsx
 │       │   │   ├── LearnedBefore.tsx
@@ -453,6 +454,7 @@ AzKavanu/
 │       │   │   ├── EventPanel.test.tsx
 │       │   │   ├── GroupsView.test.tsx
 │       │   │   ├── Icon.test.tsx
+│       │   │   ├── JoinPanel.test.tsx
 │       │   │   ├── KeyMissingNotice.test.tsx
 │       │   │   ├── LeadPicker.test.tsx
 │       │   │   ├── LearnedBefore.test.tsx

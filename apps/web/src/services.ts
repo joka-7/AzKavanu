@@ -80,6 +80,8 @@ export class SyncController {
   groupFiles: GoogleGroupFiles | null = null;
   /** Drive permission id of the connected account, once known. */
   accountId: string | null = null;
+  /** The connected account's email, once known, to say which account an invitation has to be open to. */
+  accountEmail: string | null = null;
   private debounce: number | undefined;
   /** The sync under way, so an action that needs its result can wait for it. */
   private running: Promise<void> | null = null;
@@ -277,6 +279,7 @@ export class SyncController {
       const { id: account, email } = await this.drive.account();
       if (email && this.auth) {
         this.auth.setAccountHint(email);
+        this.accountEmail = email;
         await this.store.set(ACCOUNT_EMAIL_KEY, email);
       }
       // A saved value that is not an account id is no binding: this sign-in binds the device again.

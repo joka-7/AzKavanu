@@ -339,6 +339,30 @@ function MeetingEditor({ group, onSave, onCancel, busy }: { group: MeetingGroup;
   );
 }
 
+/**
+ * Answers show at once and are saved one after another, so a quick second tap is neither refused nor overwritten by
+ * the first. `picked` holds the answers still on their way; the saved ones take over when they arrive.
+ */
+function useAnswerQueue(save: (id: string, answer: RsvpAnswer) => Promise<void>) {
+  const [picked, setPicked] = useState<Readonly<Record<string, RsvpAnswer>>>({});
+  const queue = useRef(Promise.resolve());
+  const waiting = useRef(new Map<string, number>());
+  const pick = (id: string, answer: RsvpAnswer) => {
+    setPicked((p) => ({ ...p, [id]: answer }));
+    waiting.current.set(id, (waiting.current.get(id) ?? 0) + 1);
+    const saved = () => {
+      const left = (waiting.current.get(id) ?? 1) - 1;
+      waiting.current.set(id, left);
+      if (left === 0) setPicked((p) => Object.fromEntries(Object.entries(p).filter(([key]) => key !== id)));
+    };
+    queue.current = queue.current.then(() => save(id, answer)).finally(saved);
+  };
+  return { picked, pick };
+}
+
+/** The one question of a meeting whose time is set, in the queue of answers. */
+const COMING = 'coming';
+
 export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (withdrawn: boolean) => void }) {
   const confirm = useConfirm();
   const groups = useGroupManager();
@@ -352,9 +376,6 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
   const [inviteNote, setInviteNote] = useState('');
   const owner = group.role === 'owner';
   const { meeting } = group;
-  // A tapped answer shows at once; the saved one takes over when the save has finished.
-  const [picked, setPicked] = useState<RsvpAnswer | null>(null);
-  const mine = picked ?? group.members.find((m) => m.isMe)?.rsvp;
   const link = inviteLink(group.driveFileId, group.ownerKey);
   const chatLink = whatsappGroupLink(`${meeting.note ?? ''} ${meeting.where ?? ''}`);
   // A repeating meeting shows its next occurrence, and what it repeats on.
@@ -390,6 +411,9 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
       setBusy(false);
     }
   };
+
+  const { picked, pick } = useAnswerQueue((_, answer) => run(() => groups.setRsvp(group.id, answer)));
+  const mine = picked[COMING] ?? group.members.find((m) => m.isMe)?.rsvp;
 
   const addToCalendar = () => {
     setError(null);
@@ -463,10 +487,7 @@ export function MeetingCard({ group, onLeft }: { group: MeetingGroup; onLeft: (w
         <h3 className="section-label">{t.rsvpTitle}</h3>
         <div className="actions tight">
           {RSVP_ANSWERS.map((a) => (
-            <button key={a} className={`btn${mine === a ? ' primary' : ''}`} aria-pressed={mine === a} disabled={busy} onClick={() => {
-                setPicked(a);
-                void run(() => groups.setRsvp(group.id, a)).finally(() => setPicked(null));
-              }}>
+            <button key={a} className={`btn${mine === a ? ' primary' : ''}`} aria-pressed={mine === a} onClick={() => pick(COMING, a)}>
               {answerLabel[a]}
             </button>
           ))}
@@ -567,6 +588,39 @@ export function StartCallLinks() {
   );
 }
 
+const ANSWER_MARKS: readonly (readonly [RsvpAnswer, string])[] = [
+  ['yes', '✓'],
+  ['maybe', '?'],
+  ['no', '✗'],
+];
+
+/** Who gave which answer to one time, the yeses first; an answer nobody gave is left out. */
+function VoteNames({ members, answerOf }: { members: readonly MemberView[]; answerOf: (m: MemberView) => RsvpAnswer | undefined }) {
+  const { t } = useLocale();
+  const answerLabel: Record<RsvpAnswer, string> = { yes: t.rsvpYes, no: t.rsvpNo, maybe: t.rsvpMaybe };
+  const rows = ANSWER_MARKS.map(([answer, mark]) => ({ answer, mark, who: members.filter((m) => answerOf(m) === answer) })).filter((r) => r.who.length > 0);
+  if (rows.length === 0) return <p className="muted small">{t.pollNoVotes}</p>;
+  return (
+    <dl className="votes">
+      {rows.map((r) => (
+        <div key={r.answer} data-answer={r.answer}>
+          <dt>
+            <span aria-hidden="true">{r.mark}</span> {answerLabel[r.answer]}
+          </dt>
+          <dd>
+            {r.who.map((m, i) => (
+              <span key={m.memberId}>
+                {i > 0 && ', '}
+                <bdi>{m.displayName}</bdi>
+              </span>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: boolean; owner: boolean; run: (fn: () => Promise<void>) => Promise<void> }) {
   const confirm = useConfirm();
   const groups = useGroupManager();
@@ -577,25 +631,24 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
   const format = new Intl.DateTimeFormat(intlFor(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: meeting.timeZone });
   const blind = group.visibility === 'owner-only' && group.role !== 'owner';
   const saved = group.members.find((m) => m.isMe)?.votes ?? {};
-  // A tapped answer shows at once; the saved one replaces it when the save has finished.
-  const [picked, setPicked] = useState<Record<string, RsvpAnswer>>({});
+  const { picked, pick } = useAnswerQueue((optionId, answer) => run(() => groups.setVote(group.id, optionId, answer)));
   const mine = { ...saved, ...picked };
   const voted = group.members.filter((m) => Object.keys(m.votes ?? {}).length > 0).length;
   // A member who answered earlier starts on the summary; the organizer always keeps the times in view, to choose one.
   const [finished, setFinished] = useState(() => !owner && Object.keys(saved).length > 0);
 
-  const vote = (optionId: string, answer: RsvpAnswer) => {
-    setPicked((p) => ({ ...p, [optionId]: answer }));
-    void run(() => groups.setVote(group.id, optionId, answer)).finally(() =>
-      setPicked((p) => Object.fromEntries(Object.entries(p).filter(([id]) => id !== optionId))),
-    );
-  };
   const summary = (m: MemberView): string => {
     const answers = Object.values(m.votes ?? {});
     if (answers.length === 0) return t.pollJoinedNoAnswer;
     const n = (a: RsvpAnswer) => answers.filter((x) => x === a).length;
     return t.pollCounts(n('yes'), n('maybe'), n('no'));
   };
+
+  const options = (meeting.options ?? []).map((o) => ({
+    id: o.id,
+    label: withHebrew(format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt }))), o.startsAt.slice(0, 10), { year: false }),
+    names: !blind && <VoteNames members={group.members} answerOf={(m) => (m.isMe ? mine[o.id] : m.votes?.[o.id])} />,
+  }));
 
   return (
     <div>
@@ -608,36 +661,44 @@ function PollSection({ group, busy, owner, run }: { group: MeetingGroup; busy: b
           <button className="btn" onClick={() => setFinished(false)}>
             {t.pollChange}
           </button>
+          {!blind && (
+            <ul className="access-list poll-times" aria-label={t.pollTimesLabel}>
+              {options.map((o) => (
+                <li key={o.id}>
+                  <div>
+                    <p><strong>{o.label}</strong></p>
+                    {o.names}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       ) : (
         <>
           <ul className="access-list">
-            {(meeting.options ?? []).map((o) => {
-              const tally = (answer: RsvpAnswer) => group.members.filter((m) => m.votes?.[o.id] === answer).length;
-              const label = withHebrew(format.format(new Date(meetingStart({ ...meeting, startsAt: o.startsAt }))), o.startsAt.slice(0, 10), { year: false });
-              return (
-                <li key={o.id}>
-                  <div role="group" aria-label={label}>
-                    <p>{label}</p>
-                    {!blind && <p className="muted small">{t.pollCounts(tally('yes'), tally('maybe'), tally('no'))}</p>}
-                    <div className="actions tight">
-                      {RSVP_ANSWERS.map((a) => (
-                        <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} disabled={busy} onClick={() => vote(o.id, a)}>
-                          {answerLabel[a]}
-                        </button>
-                      ))}
-                      {owner && (
-                        <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
-                          if (await confirm(t.pollChooseConfirm(label))) await groups.chooseTime(group.id, o.id);
-                        })}>
-                          {t.pollChoose}
-                        </button>
-                      )}
-                    </div>
+            {options.map((o) => (
+              <li key={o.id}>
+                <div role="group" aria-label={o.label}>
+                  <p>{o.label}</p>
+                  {o.names}
+                  <div className="actions tight">
+                    {RSVP_ANSWERS.map((a) => (
+                      <button key={a} className={`btn${mine[o.id] === a ? ' primary' : ''}`} aria-pressed={mine[o.id] === a} onClick={() => pick(o.id, a)}>
+                        {answerLabel[a]}
+                      </button>
+                    ))}
+                    {owner && (
+                      <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
+                        if (await confirm(t.pollChooseConfirm(o.label))) await groups.chooseTime(group.id, o.id);
+                      })}>
+                        {t.pollChoose}
+                      </button>
+                    )}
                   </div>
-                </li>
-              );
-            })}
+                </div>
+              </li>
+            ))}
           </ul>
           {!owner && (
             <button className="btn primary" onClick={() => setFinished(true)}>
