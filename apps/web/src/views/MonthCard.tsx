@@ -352,7 +352,7 @@ export function MonthCard({ today, selected, anchor, onSelect, onAnchor, onToday
 
 /** The width of the longest part that cannot be broken over two lines, in the size of its letters: a day is as narrow as it is. */
 function longestPart(text: string): number {
-  const width = (part: string) => [...part].reduce((sum, x) => sum + (/[:.,וין׳״'"]/.test(x) ? 0.32 : 0.62), 0);
+  const width = (part: string) => part.length * 0.62 - (part.match(/[:.,וין׳״'"]/g)?.length ?? 0) * 0.3;
   return Math.max(...text.split(/(?<=[ –])/).map((part) => width(part.trim())));
 }
 
@@ -361,7 +361,7 @@ function DayText({ day, color, square }: { day: TrackDay; color: string; square:
   const filled = day.state === 'done' ? ' filled' : '';
   if (day.text === undefined) return square ? null : <span className="dots" aria-hidden="true"><span className={`dot${filled}`} style={{ '--track': color }} /></span>;
   return (
-    <span className={square ? 'day-ref plain' : `day-ref${filled}`} style={{ '--track': color, '--longest': longestPart(day.text) }} aria-hidden="true">
+    <span className={square ? 'day-ref plain' : `day-ref${filled}`} style={{ '--track': color, '--longest': String(longestPart(day.text)) }} aria-hidden="true">
       {day.text.split(', ').map((run) => (
         <span key={run}>{run}</span>
       ))}
