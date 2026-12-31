@@ -61,6 +61,10 @@ async function open(page: Page, list: Item[], size = 'normal') {
     .pm-day.done { background: var(--ok); color: #fff; } .pm-day.done b { color: #fff; opacity: .9; }
     .pm-day.missed { border: 1.5px solid var(--danger); } .pm-day.due { border: 2px solid var(--ok); }
   
+    .month .cell.prog { min-height: 58px; padding: 4px 0; justify-content: center; gap: 1px; }
+    .prog .ref { font: 600 .74rem/1.3 var(--font-sans); white-space: nowrap; }
+    .prog.p-done { background: var(--ok); } .prog.p-done .greg, .prog.p-done .heb, .prog.p-done .ref { color: #fff; }
+    .prog.p-missed { border: 1.5px solid var(--danger); } .prog.p-due { border: 2px solid var(--ok); } .prog.other { opacity: .55; }
     .strips { display: grid; gap: 2px; width: 100%; }
     .strip { display: block; height: 1.05rem; overflow: hidden; border-radius: 4px; font: 600 .68rem/1.05rem var(--font-sans); text-align: center; white-space: nowrap; background: color-mix(in srgb, var(--track) 14%, var(--surface)); color: color-mix(in srgb, var(--track) 85%, #000); }
     .strip.filled { background: var(--track); color: #fff; }
@@ -101,13 +105,13 @@ const draw = (page: Page, list: Item[], chosen: string | null) => page.evaluate(
   };
   const stats: Record<string, number> = {};
   const miss: string[] = [];
-  let book = '';
   for (const cell of document.querySelectorAll<HTMLElement>('.month .cell')) {
     const date = cell.dataset['date']!;
     const dots = [...cell.querySelectorAll<HTMLElement>('.dot')];
     const todays = items.filter((x) => x.days[date]);
     // The app draws the dots by its own order, so a done day is read from the colour.
     const done = (x: (typeof items)[number]) => dots.some((d) => d.style.getPropertyValue('--track').trim() === x.track.color && d.classList.contains('filled'));
+    if (!on) continue; // all tracks together: today's circles, untouched
     cell.querySelector('.dots')!.remove();
     if (on) {
       const item = todays.find((x) => x.track.id === on);
@@ -115,8 +119,6 @@ const draw = (page: Page, list: Item[], chosen: string | null) => page.evaluate(
       const day = item.days[date]!;
       cell.classList.add('one');
       const s = span(`daf${done(item) ? ' filled' : ''}`, day.forms[0]!, item.track.color);
-      if (day.book && day.book !== book) { const name = document.createElement('small'); name.textContent = day.book; s.prepend(name); }
-      book = day.book;
       cell.append(s);
       if (s.scrollWidth > s.clientWidth) s.style.fontSize = '.62rem';
       if (s.scrollWidth > s.clientWidth) miss.push(day.forms[0]!);
@@ -136,63 +138,91 @@ const draw = (page: Page, list: Item[], chosen: string | null) => page.evaluate(
   }
   if (on) {
     const item = items.find((x) => x.track.id === on)!;
-    const line = document.createElement('p'); line.className = 'day-line'; line.style.setProperty('--track', item.track.color);
-    line.innerHTML = `<strong>היום:</strong> ${item.days[today]!.label}`;
     const legend = document.createElement('p'); legend.className = 'muted small month-legend'; legend.style.setProperty('--track', item.track.color);
-    legend.innerHTML = '<span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
-    bar.after(line, legend);
-  } else {
-    const legend = document.createElement('p'); legend.className = 'muted small month-legend'; legend.style.setProperty('--track', '#585a62');
-    legend.innerHTML = '<span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
+    legend.innerHTML = '<span><strong>סנהדרין,</strong> הדף של כל יום</span><span><i class="filled"></i>למדתי</span><span><i></i>עוד לא</span>';
     bar.after(legend);
   }
   return { height: document.querySelector<HTMLElement>('.month')!.offsetHeight, stats, miss: miss.slice(0, 8), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 }, [list, chosen, TODAY] as const);
 const toMonth = async (page: Page) => { await page.evaluate(() => { const m = document.querySelector('.month')!; const h = document.querySelector('.topbar')!.getBoundingClientRect().height; window.scrollTo(0, m.getBoundingClientRect().top + window.scrollY - h - 4); }); await page.waitForTimeout(300); };
-const cases: [string, Item[], string | null, string, [number, number]][] = [
-  ['all', FOUR, null, 'normal', [390, 1000]], ['all9', ALL, null, 'normal', [390, 1000]], ['all-narrow', FOUR, null, 'larger', [320, 1200]], ['all-360', FOUR, null, 'normal', [360, 1000]],
-  ['mishna', FOUR, 'm', 'normal', [390, 1000]], ['lessons', FOUR, 'e', 'normal', [390, 1000]], ['halacha', FOUR, 'h', 'normal', [390, 1000]], ['parasha', ALL, 'p', 'normal', [390, 1000]], ['rambam', ALL, 'r', 'normal', [390, 1000]],
-];
-for (const [name, list, on, size, [width, height]] of cases) test(name, async ({ page }) => {
-  await page.setViewportSize({ width, height });
-  await open(page, list, size);
+
+for (const [name, list, on] of [['lua-all', FOUR, null], ['lua-one', FOUR, 'g']] as [string, Item[], string | null][]) test(name, async ({ page }) => {
+  await open(page, list);
   await page.waitForTimeout(300);
   console.log('CASE', name, JSON.stringify(await draw(page, list, on)));
   await toMonth(page);
-  await page.screenshot({ path: `shots/s-${name}.png` });
+  await page.screenshot({ path: `shots/t-${name}.png` });
 });
-for (const id of ['e', 'm'] as const) test(`progress ${id}`, async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 1000 });
-  await open(page, FOUR);
-  const item = FOUR.find((x) => x.track.id === id)!;
+async function progress(page: Page, list: Item[]) {
+  await open(page, list);
   await page.locator('.tabs .tab').nth(1).click();
   await page.getByRole('button', { name: 'התקדמות' }).or(page.getByRole('tab', { name: 'התקדמות' })).first().click();
-  await page.locator('.track-row', { hasText: item.track.title }).click();
-  await expect(page.locator('.heatmap')).toBeVisible();
-  await page.locator('.heatmap .hm').nth(-6).click();
-  await expect(page.locator('.day-info')).toBeVisible();
-  const out = await page.evaluate(([days, today]) => {
-    const map = document.querySelector<HTMLElement>('.heatmap')!;
-    const squares = [...map.querySelectorAll<HTMLElement>('.hm')];
-    const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-    const state = new Map(squares.map((s, i) => [plus(today, i - squares.length + 1), /hm-(\w+)/.exec(s.className)?.[1] ?? 'off']));
-    const letters = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳', 'ט׳', 'י׳', 'י״א', 'י״ב', 'י״ג', 'י״ד', 'ט״ו', 'ט״ז', 'י״ז', 'י״ח', 'י״ט', 'כ׳', 'כ״א', 'כ״ב', 'כ״ג', 'כ״ד', 'כ״ה', 'כ״ו', 'כ״ז', 'כ״ח', 'כ״ט', 'ל׳'];
-    const start = '2027-01-09';
-    const cells = Array.from({ length: new Date(`${start}T00:00:00Z`).getUTCDay() }, () => '<span></span>');
-    for (let n = 1; n <= 30; n++) {
-      const date = plus(start, n - 1);
-      const text = date > today ? '' : days[date]?.forms[0] ?? '';
-      cells.push(`<button class="pm-day ${date > today ? 'off' : state.get(date) ?? 'off'}${date === plus(today, -5) ? ' picked' : ''}"><b>${letters[n]}</b>${text && `<strong>${text}</strong>`}</button>`);
-    }
-    const box = document.createElement('div');
-    box.innerHTML = `<div class="pm-head"><div class="segmented" role="group"><button aria-pressed="true">חודש</button><button aria-pressed="false">שנה</button></div>
-      <div class="month-nav"><button class="btn icon"><span class="chev prev"></span></button><button class="pill">היום</button><button class="btn icon"><span class="chev next"></span></button></div></div>
-      <p class="pm-title">שבט תשפ״ז</p><div class="pm">${['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'].map((d) => `<span class="weekday">${d}</span>`).join('')}${cells.join('')}</div>`;
-    map.style.display = 'none'; map.after(box);
-    window.scrollTo(0, 0);
-    return document.documentElement.scrollWidth - document.documentElement.clientWidth;
-  }, [item.days, TODAY] as const);
+  await expect(page.locator('.track-row').first()).toBeVisible();
   await page.waitForTimeout(300);
-  console.log('CASE progress', id, out, await page.locator('.day-info').innerText());
-  await page.screenshot({ path: `shots/s-progress-${id}.png` });
+}
+/** The only thing added to today's page: the switch between its cards and a month. */
+const addSwitch = (page: Page, month: boolean) => page.evaluate((on) => {
+  const box = document.createElement('div'); box.className = 'segmented wide'; box.setAttribute('role', 'group');
+  box.innerHTML = `<button aria-pressed="${!on}">לפי מסלול</button><button aria-pressed="${on}">לוח חודשי</button>`;
+  document.querySelector('.page-head')!.after(box);
+}, month);
+test('progress today, untouched', async ({ page }) => { await progress(page, FOUR); await page.screenshot({ path: 'shots/t-prog-now.png' }); });
+test('progress with the switch', async ({ page }) => {
+  await progress(page, FOUR); await addSwitch(page, false); await page.waitForTimeout(200);
+  console.log('CASE switch', await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth));
+  await page.screenshot({ path: 'shots/t-prog-switch.png' });
+});
+for (const on of ['m', null]) test(`progress month ${on}`, async ({ page }) => {
+  // The real month card, taken from the calendar page with its circles, is put in place of the cards.
+  await open(page, FOUR);
+  const month = await page.evaluate(() => document.querySelector('.month')!.outerHTML);
+  const squares: Record<string, Record<string, string>> = {};
+  await page.locator('.tabs .tab').nth(1).click();
+  await page.getByRole('button', { name: 'התקדמות' }).or(page.getByRole('tab', { name: 'התקדמות' })).first().click();
+  if (on) {
+    const item = FOUR.find((x) => x.track.id === on)!;
+    await page.locator('.track-row', { hasText: item.track.title }).click();
+    await expect(page.locator('.heatmap')).toBeVisible();
+    const states = await page.locator('.heatmap .hm').evaluateAll((all) => all.map((s) => /hm-(\w+)/.exec(s.className)?.[1] ?? 'off'));
+    squares[on] = Object.fromEntries(states.map((x, i) => [new Date(Date.parse(`${TODAY}T00:00:00Z`) + (i - states.length + 1) * 864e5).toISOString().slice(0, 10), x]));
+    await page.getByRole('button', { name: 'כל המסלולים' }).click();
+  }
+  await expect(page.locator('.track-row').first()).toBeVisible();
+  await addSwitch(page, true);
+  await page.evaluate((html) => {
+    const stack = document.querySelector('.page-head')!.parentElement!;
+    for (const x of stack.querySelectorAll<HTMLElement>('.summary-card, .track-row')) x.style.display = 'none';
+    stack.insertAdjacentHTML('beforeend', html);
+    const m = stack.querySelector('.month')!;
+    m.querySelector('.month-head button')!.remove();
+    // The calendar page marks a chosen day; here only today is marked, by its square.
+    m.querySelector('.is-selected')?.classList.remove('is-selected');
+  }, month);
+  const out = await page.evaluate(([items, chosen, states, today]) => {
+    const bar = document.createElement('div'); bar.className = 'track-filter';
+    bar.innerHTML = [`<button aria-pressed="${!chosen}"><span>הכול</span></button>`, ...items.map((x) => `<button aria-pressed="${x.track.id === chosen}" style="--track:${x.track.color}"><i></i><span>${x.track.title}</span></button>`)].join('');
+    document.querySelector('.month .month-controls')!.after(bar);
+    const wide: string[] = [];
+    if (chosen) {
+      const item = items.find((x) => x.track.id === chosen)!;
+      for (const cell of document.querySelectorAll<HTMLElement>('.month .cell')) {
+        const date = cell.dataset['date']!;
+        cell.querySelector('.dots')!.remove();
+        const state = date > today ? 'off' : states[chosen]?.[date] ?? 'off';
+        cell.classList.add('one', 'prog', `p-${state}`);
+        const text = date > today || state === 'off' ? '' : item.days[date]?.forms[0] ?? '';
+        if (!text) continue;
+        const s = document.createElement('span'); s.className = 'ref'; s.textContent = text; cell.append(s);
+        if (s.scrollWidth > cell.clientWidth) { s.style.fontSize = '.62rem'; if (s.scrollWidth > cell.clientWidth) wide.push(text); }
+      }
+    }
+    const legend = document.createElement('p'); legend.className = 'muted small'; legend.style.margin = '12px 0 0';
+    legend.textContent = chosen ? 'ירוק: הושלם. מסגרת אדומה: הוחמץ. מסגרת ירוקה: היום, עדיין פתוח.' : 'עיגול מלא: למדת. עיגול ריק: עוד לא.';
+    document.querySelector('.month')!.append(legend);
+    return { wide, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  }, [FOUR, on, squares, TODAY] as const);
+  console.log('CASE month', on, JSON.stringify(out));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `shots/t-prog-month${on ? '' : '-all'}.png` });
 });
