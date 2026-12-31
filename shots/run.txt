@@ -1,0 +1,132 @@
+
+Running 11 tests using 6 workers
+
+fr-light-1-calendar: fits
+en-light-1-calendar: fits
+en-dark-1-calendar: fits
+he-dark-1-calendar: fits
+fr-dark-1-calendar: fits
+he-light-1-calendar: fits
+fr-light-2-tracks: fits
+fr-dark-2-tracks: fits
+en-light-2-tracks: fits
+en-dark-2-tracks: fits
+he-dark-2-tracks: fits
+he-light-2-tracks: fits
+fr-light-3-add: fits
+fr-dark-3-add: fits
+en-dark-3-add: fits
+he-dark-3-add: fits
+en-light-3-add: fits
+he-light-3-add: fits
+fr-light-4-form: fits
+fr-dark-4-form: fits
+en-dark-4-form: fits
+he-dark-4-form: fits
+he-light-4-form: fits
+en-light-4-form: fits
+fr-light-5-meeting: fits
+en-dark-5-meeting: fits
+he-light-5-meeting: fits
+he-dark-5-meeting: fits
+fr-dark-5-meeting: fits
+en-light-5-meeting: fits
+he-light-6-settings: fits
+fr-light-6-settings: fits
+en-dark-6-settings: fits
+he-dark-6-settings: fits
+he-light: notice after it was answered: 0; notification questions: 0
+  ✓   1 [phone] › e2e/cal-built.spec.ts:92:3 › screens he-light (7.1s)
+fr-dark-6-settings: fits
+en-light-6-settings: fits
+fr-light: notice after it was answered: 0; notification questions: 0
+  ✓   3 [phone] › e2e/cal-built.spec.ts:92:3 › screens fr-light (7.5s)
+he-narrow-1-calendar: fits
+he-dark: notice after it was answered: 0; notification questions: 0
+  ✓   4 [phone] › e2e/cal-built.spec.ts:92:3 › screens he-dark (7.7s)
+en-dark: notice after it was answered: 0; notification questions: 0
+  ✓   6 [phone] › e2e/cal-built.spec.ts:92:3 › screens en-dark (7.6s)
+en-light: notice after it was answered: 0; notification questions: 0
+  ✓   5 [phone] › e2e/cal-built.spec.ts:92:3 › screens en-light (7.8s)
+fr-dark: notice after it was answered: 0; notification questions: 0
+  ✓   2 [phone] › e2e/cal-built.spec.ts:92:3 › screens fr-dark (8.2s)
+fr-narrow-1-calendar: fits
+en-narrow-1-calendar: fits
+he-narrow-2-tracks: fits
+HOURS on the card: הוספה ליומן · 07:00, 14:00, 20:00
+HOURS פתיחה ביומן גוגל · 07:00 -> 20270102T070000/20270102T073000 RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,SA
+HOURS פתיחה ביומן גוגל · 14:00 -> 20270101T140000/20270101T143000 RRULE:FREQ=WEEKLY;BYDAY=FR
+HOURS פתיחה ביומן גוגל · 20:00 -> 20270102T200000/20270102T203000 RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,SA
+hours-add: fits
+he-narrow-3-add: fits
+new-form: fits
+he-narrow-4-form: fits
+fr-narrow-2-tracks: fits
+new-saved: fits
+en-narrow-2-tracks: fits
+fr-narrow-3-add: fits
+en-narrow-3-add: fits
+fr-narrow-4-form: fits
+he-narrow-5-meeting: fits
+en-narrow-4-form: fits
+fr-narrow-5-meeting: fits
+he-narrow-6-settings: fits
+en-narrow-5-meeting: fits
+he-narrow: notice after it was answered: 0; notification questions: 0
+  ✓   7 [phone] › e2e/cal-built.spec.ts:92:3 › screens he-narrow (6.3s)
+NEW TRACK reminders: []
+  ✓  11 [phone] › e2e/cal-built.spec.ts:145:1 › a new track at a fixed time opens the calendar after saving (5.4s)
+SAVED reminders in Drive are the same after an edit in the browser
+  ✓  10 [phone] › e2e/cal-built.spec.ts:120:1 › every saved hour, and what stays saved (6.0s)
+fr-narrow-6-settings: fits
+en-narrow-6-settings: fits
+fr-narrow: notice after it was answered: 0; notification questions: 0
+  ✓   8 [phone] › e2e/cal-built.spec.ts:92:3 › screens fr-narrow (6.9s)
+en-narrow: notice after it was answered: 0; notification questions: 0
+  ✓   9 [phone] › e2e/cal-built.spec.ts:92:3 › screens en-narrow (7.3s)
+
+  11 passed (16.4s)
+
+Running 1 test using 1 worker
+
+LocalNotifications.schedule [["גיטרה","#1","2027-01-01T18:00:00.000Z"],["גיטרה","#2","2027-01-02T18:00:00.000Z"],["גיטרה","#3","2027-01-03T18:00:00.000Z"]] of 90
+LocalNotifications.schedule [["גיטרה","#1","2027-01-01T18:00:00.000Z"],["גיטרה","#2","2027-01-02T18:00:00.000Z"],["גיטרה","#3","2027-01-03T18:00:00.000Z"]] of 90
+LocalNotifications.schedule [["גיטרה","#1","2027-01-01T18:00:00.000Z"],["גיטרה","#2","2027-01-02T18:00:00.000Z"],["גיטרה","#3","2027-01-03T18:00:00.000Z"]] of 90
+  ✓  1 [phone] › e2e/cal-android.spec.ts:15:1 › the Android app (7.7s)
+
+  1 passed (8.4s)
+
+Running 1 test using 1 worker
+
+LocalNotifications.schedule [["גיטרה","#1","2027-01-01T18:00:00.000Z"],["גיטרה","#2","2027-01-02T18:00:00.000Z"],["גיטרה","#3","2027-01-03T18:00:00.000Z"]] of 90
+LocalNotifications.schedule [["גיטרה","#1","2027-01-01T18:00:00.000Z"],["גיטרה","#2","2027-01-02T18:00:00.000Z"],["גיטרה","#3","2027-01-03T18:00:00.000Z"]] of 90
+LocalNotifications.schedule [["גיטרה","#1","2027-01-01T18:00:00.000Z"],["גיטרה","#2","2027-01-02T18:00:00.000Z"],["גיטרה","#3","2027-01-03T18:00:00.000Z"]] of 90
+  ✓  1 [phone] › e2e/cal-android.spec.ts:15:1 › the Android app (7.7s)
+
+  1 passed (8.2s)
+SAME android-new/1-form.png
+SAME android-new/2-tracks.png
+SAME android-new/3-choice.png
+SAME android-new/4-reminder.png
+SAME android-new/5-reminder-saved.png
+SAME android-new/6-event.png
+SAME android-new/7-edit.png
+SAME android-new/8-settings.png
+SAME android-new/9-calendar.png
+SAME android-new/log.txt
+SAME LOG
+
+Running 10 tests using 1 worker
+
+  ✓   1 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet he-light (852ms)
+  ✓   2 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet he-dark (772ms)
+  ✓   3 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet en-light (804ms)
+  ✓   4 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet en-dark (781ms)
+  ✓   5 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet fr-light (832ms)
+  ✓   6 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet fr-dark (811ms)
+  ✓   7 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet he-narrow (973ms)
+  ✓   8 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet en-narrow (1.2s)
+  ✓   9 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet fr-narrow (1.3s)
+  ✓  10 [phone] › e2e/cal-sheets.spec.ts:8:3 › sheet more (560ms)
+
+  10 passed (9.5s)
