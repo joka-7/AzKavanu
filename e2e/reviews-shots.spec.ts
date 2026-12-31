@@ -25,12 +25,12 @@ async function open(page: Page, lang: string, date: string, size = 'normal') {
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
 const tab = (page: Page, n: number) => page.locator('.tabs .tab').nth(n).click();
-const DAYS = { weekday: '2026-12-31', friday: '2027-01-01', review: '2027-01-18', lastdaf: '2027-04-12', after: '2027-04-13', endfriday: '2027-04-16', next: '2027-05-02' };
+const DAYS = { weekday: '2026-12-31', friday: '2027-01-01', review: '2027-01-18', lastdaf: '2027-04-12', after: '2027-04-13', endfriday: '2027-04-16', endshabbat: '2027-04-17', next: '2027-05-02' };
 
 for (const scheme of ['light', 'dark'] as const) for (const lang of ['he', 'en', 'fr'] as const) {
   if (scheme === 'dark' && lang !== 'he') continue;
   for (const [name, date] of Object.entries(DAYS)) {
-    if (lang !== 'he' && !['weekday', 'endfriday', 'review'].includes(name)) continue;
+    if (lang !== 'he' && !['endfriday', 'endshabbat'].includes(name)) continue;
     test(`${scheme} ${lang} ${name}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page, lang, date);

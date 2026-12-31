@@ -19,7 +19,7 @@ jobs:
         env:
           VITE_GOOGLE_CLIENT_ID: pictures-only
       - run: npx playwright install chromium
-      - run: npx playwright test reviews-shots.spec.ts --project phone --trace off
+      - run: npx playwright test reviews-shots.spec.ts -g 'end(friday|shabbat)|narrow' --project phone --trace off
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
