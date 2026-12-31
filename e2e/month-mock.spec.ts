@@ -216,9 +216,9 @@ for (const on of ['m', null]) test(`progress month ${on}`, async ({ page }) => {
         if (s.scrollWidth > cell.clientWidth) { s.style.fontSize = '.62rem'; if (s.scrollWidth > cell.clientWidth) wide.push(text); }
       }
     }
-    const legend = document.createElement('p'); legend.className = 'muted small'; legend.style.margin = '12px 0 0';
-    legend.textContent = chosen ? 'ירוק: הושלם. מסגרת אדומה: הוחמץ. מסגרת ירוקה: היום, עדיין פתוח.' : 'עיגול מלא: למדת. עיגול ריק: עוד לא.';
-    document.querySelector('.month')!.append(legend);
+    const legend = document.createElement('p'); legend.className = 'muted small'; legend.style.margin = '0 0 6px';
+    legend.textContent = chosen ? 'ירוק = למדת, מסגרת אדומה = לא למדת' : 'עיגול מלא = למדת, עיגול ריק = עוד לא';
+    bar.after(legend);
     return { wide, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   }, [FOUR, on, squares, TODAY] as const);
   console.log('CASE month', on, JSON.stringify(out));
