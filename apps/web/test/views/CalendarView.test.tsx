@@ -125,7 +125,7 @@ describe('CalendarView', () => {
       renderWith(services, <CalendarView onAddTrack={() => {}} onOpenMeetings={() => {}} />);
 
       await nextMorning();
-      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Daf Yomi/, pressed: false })));
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Daf Yomi' })));
 
       expect(screen.getByText('Today · Friday')).toBeTruthy();
       expect(services.repo.isDone(track.id, '2026-11-13')).toBe(true);
@@ -284,6 +284,81 @@ describe('CalendarView', () => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mark as done: Berachot' })));
 
     expect(screen.getByText('You finished Berachot!')).toBeTruthy();
+  });
+
+  describe('the month of one track', () => {
+    const mishnah: TrackInput = { ...daf, title: 'Mishnah', schedule: { kind: 'fixedCycle', cycle: 'mishnaYomi' } };
+    /** What is written on a day, apart from its number. */
+    const written = (name: RegExp) => [...cell(name).querySelectorAll('.day-ref > span')].map((x) => x.textContent);
+
+    async function renderTwo() {
+      const services = await renderCalendar();
+      await act(async () => {
+        const track = await services.repo.saveTrack(daf);
+        await services.repo.setDone(track.id, '2026-11-10', true);
+        await services.repo.saveTrack(mishnah);
+      });
+      return services;
+    }
+    const show = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'What the month shows' })).getByRole('button', { name }));
+
+    it('shows every track as a dot until one is chosen', async () => {
+      await renderTwo();
+
+      expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+      expect(cell(/12 November 2026/).querySelectorAll('.dot')).toHaveLength(2);
+      expect(document.querySelector('.day-ref')).toBeNull();
+    });
+
+    it('writes the chosen track’s material on each day, and leaves the day’s study as it was', async () => {
+      await renderTwo();
+      const studies = document.querySelectorAll('.session').length;
+
+      show('Daf Yomi');
+
+      expect(written(/12 November 2026/)).toEqual(['55']);
+      expect(cell(/10 November 2026/).textContent).toContain('Bechorot 53, Done');
+      expect(cell(/11 November 2026/).textContent).toContain('Bechorot 54, Missed');
+      expect(cell(/Monday, 9 November 2026/).textContent).toContain('nothing scheduled'); // before the track was in use
+      expect([...document.querySelectorAll('.day-ref.filled')].map((x) => x.textContent)).toEqual(['53']);
+      expect(document.querySelector('.month-legend')?.textContent).toMatch(/^Bechorot, Ar\w+, the daf of each day/);
+      expect(document.querySelectorAll('.session')).toHaveLength(studies);
+
+      show('Mishnah');
+      expect(written(/12 November 2026/)[0]).toMatch(/^\d+:\d+–/);
+
+      show('All');
+      expect(cell(/12 November 2026/).querySelectorAll('.dot')).toHaveLength(2);
+    });
+
+    it('keeps a dot for a day that has no short text', async () => {
+      vi.setSystemTime(new Date(2026, 4, 20, 12));
+      const services = await renderCalendar();
+      await act(async () => {
+        const track = await services.repo.saveTrack({ ...daf, title: 'Tanya', schedule: { kind: 'fixedCycle', cycle: 'tanyaYomi' } });
+        await services.repo.setDone(track.id, '2026-05-20', true);
+      });
+
+      show('Tanya');
+
+      expect(written(/20 May 2026/)).toEqual([]);
+      expect(cell(/20 May 2026/).querySelectorAll('.dot.filled')).toHaveLength(1);
+    });
+
+    it('puts the buttons of many tracks away, but never the chosen one', async () => {
+      const services = await renderCalendar();
+      await act(async () => {
+        for (let i = 1; i <= 7; i++) await services.repo.saveTrack({ ...daf, title: `Track ${i}` });
+      });
+      const names = () => within(screen.getByRole('group', { name: 'What the month shows' })).getAllByRole('button').map((x) => x.textContent);
+      expect(names()).toEqual(['All', 'Track 1', 'Track 2', 'Track 3', 'Track 4', '3 more']);
+
+      show('3 more');
+      show('Track 7');
+      show('Fewer');
+
+      expect(names()).toEqual(['All', 'Track 1', 'Track 2', 'Track 3', 'Track 4', 'Track 7', '2 more']);
+    });
   });
 
   describe('what is done with others', () => {
