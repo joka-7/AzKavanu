@@ -1,0 +1,14 @@
+luach-today: fits
+tracks-today: fits
+luach-after: fits
+add-today-1: fits
+tracks-after: fits
+form-today: fits
+settings-today: fits
+GOOGLE LINKS: https://calendar.google.com/calendar/render?action=TEMPLATE&text=גמרא+בבא+מציעא&dates=20270101T200000/20270101T204500&recur=RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR
+add-today-2: fits
+form-after: fits
+settings-after: fits
+meeting-today: fits
+add-after: fits
+meeting-after: fits
