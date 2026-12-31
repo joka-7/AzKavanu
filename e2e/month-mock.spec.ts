@@ -5,7 +5,7 @@ import { connectFakeDrive } from './fake-drive';
 
 test.skip(({ isMobile }) => !isMobile, 'phone pictures');
 test.use({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
-const DAPIM = JSON.parse(readFileSync(new URL('./dapim.json', import.meta.url), 'utf8')) as Record<string, string>;
+const DAPIM = JSON.parse(readFileSync('e2e/dapim.json', 'utf8')) as Record<string, string>;
 const hlc = (n: number) => `${String(n).padStart(15, '0')}-00000-seed`;
 const TODAY = '2027-01-26';
 const cycle = (c: string) => ({ kind: 'fixedCycle', cycle: c });
