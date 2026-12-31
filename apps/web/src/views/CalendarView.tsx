@@ -425,7 +425,7 @@ export function CalendarView({ onAddTrack, onOpenMeetings, initialDate }: Calend
                           </li>
                         ))}
                       </ul>
-                      {s.weekend && dayOfWeek(selected) === 5 && <p className="session-notes">{s.weekend === 'same' ? t.weekendSame : t.weekendSplit}</p>}
+                      {s.weekend && dayOfWeek(selected) === 5 && <p className="session-notes">{s.weekend === 'same' ? t.weekendSame : s.weekend === 'split' ? t.weekendSplit : t.weekendNewOnBoth}</p>}
                     </div>
                   )}
 

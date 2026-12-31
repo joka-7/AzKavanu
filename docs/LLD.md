@@ -73,8 +73,8 @@ days before it are neither offered nor missed. Everything else is worked out fro
 
 - **A block** is 20 dapim: four weeks of a new daf Sunday to Thursday, then a week that reviews four a day. Every weekday
   first goes over the dapim of the weekday before, across blocks and tractates.
-- **Friday and Shabbat** each go over all the week's dapim, or in a week with review days share them, Friday the larger half
-  (`ReviewDay.weekend`).
+- **Friday and Shabbat** each go over all the week's dapim, or in a review week share them, Friday the larger half. In
+  the week a tractate ends midway, both go over its new dapim and share the reviewed ones (`ReviewDay.weekend`).
 - **The end of a tractate:** the 1 to 19 dapim left after the full blocks join the 20 before them, which then get no review
   week of their own. Their review starts the weekday after the last daf and takes the rest of that week and one more week, or
   two from 9 dapim on and for 5 (`closingReviewDays`), which keeps it at two to four dapim a day.

@@ -625,6 +625,7 @@ export const fr: Strings = {
   partWeek: 'Révision des dapim de la semaine',
   weekendSame: 'Les mêmes dapim sont révisés de nouveau le Chabbat.',
   weekendSplit: 'Le reste des dapim de la semaine est révisé le Chabbat.',
+  weekendNewOnBoth: 'Le Chabbat, on révise encore les nouveaux dapim et le reste des dapim révisés.',
   pMishnahOwn: 'Une mishna à mon rythme',
   pKitzurOwn: 'Une halakha à mon rythme (Kitsour Choulhan Aroukh)',
   pRambamOwn: 'Les lois du Rambam, par le livre que je choisis',
