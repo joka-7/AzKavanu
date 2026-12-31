@@ -278,7 +278,9 @@ stay at 6. While no time is chosen `meeting.startsAt` is the earliest option. Ea
 the answers in `answers:<groupId>` (`setVote`); votes for ids that are no longer options are not shown or republished. The
 owner's `chooseTime` sets `meeting.chosen` and `startsAt` to that option; `parseGroupDoc` refuses a `chosen`
 that is not an option or whose start differs, and duplicate option ids. From then on it is an ordinary
-meeting answered with `rsvp`. Moving a poll before choosing is refused; moving a chosen one drops the options.
+meeting answered with `rsvp`. While voting, the card shows under each time how many gave each answer and who they are (`VoteNames`), also to a member who has
+finished; in an organizer-only meeting only the organizer sees names. Answers are saved one after another in a queue
+(`useAnswerQueue`), so quick taps are all kept. Moving a poll before choosing is refused; moving a chosen one drops the options.
 
 Another app can hand a meeting over as a link, `…/#meeting=1&name=…&start=YYYY-MM-DDTHH:MM&tz=<IANA zone>&dur=<minutes>`
 (`packages/core/src/meetingLink.ts`). `parseMeetingLink` validates it with `meetingDraftSchema`, which reuses
@@ -288,7 +290,7 @@ reads it like `#join=`, clears the fragment at once, opens the Meetings screen (
 opens `CreateMeetingPanel` with `initial`. The panel shows the draft's start on this device's clock (via `meetingStart`),
 because it always creates meetings in the device's zone; nothing is created until Create is tapped. A later link replaces the form's values (the panel is keyed by the draft), the draft is dropped when the person leaves Meetings, and until Drive is connected the card says a meeting is waiting. The parser also refuses names with control characters or bidi overrides.
 
-The owner's settings panel also edits the group's call link (`updateCallLink`; `meta.callLink`, a web address only, written at `CALL_LINK_GROUP_SCHEMA_VERSION` = 12 and refused by `parseGroupDoc` below that; members get a "Join the call" button, and the link goes into the invitation and into calendar events), the group's name and size limit (`updateGroup`, never below the members already counted) and can close a link group to named accounts, one way (`setAccess`, which changes Drive sharing and `meta.access`; the UI offers no way back).
+The owner's settings panel also edits the group's call link (`updateCallLink`; `meta.callLink`, a web address only, written at `CALL_LINK_GROUP_SCHEMA_VERSION` = 12 and refused by `parseGroupDoc` below that; members get a "Join the call" button, and the link goes into the invitation and into calendar events), the group's name and size limit (`updateGroup`, never below the members already counted) and can close a link group to named accounts or open a closed one to the link (`setAccess`, which changes Drive sharing and `meta.access`). Opening is offered in the Invite panel too, always behind a confirmation, because it also lets back in whoever was removed and still has the link; the app never opens a group by itself.
 
 A `meta` under a key other than the pinned one is trusted only if its `chain` runs from the pinned
 key to its own (`chainLeads`), each step verified. Since an owner signs a step only after the member
@@ -327,12 +329,14 @@ A schedule-only file has its own version so that an app which predates it throws
 In a schedule-only group a size limit and a display name mean nothing, so `createGroup` drops
 `maxMembers` and `joinGroup` neither checks the limit nor saves the name. `access` is accepted
 for both modes; the role it grants is `reader` for `schedule` and `writer` for `progress`, where link access
-lets anyone with the link edit the file, so the creation form says so.
+lets anyone with the link edit the file (others' signed entries are unaffected, see Signed entries). Every new group starts open to
+the link, and the creation form shows that choice outside "More options". A shared-progress group made by an earlier version
+started closed, with `access` unrecorded; it stays closed until its owner opens it.
 
-A schedule-only group records who the owner let open it in `meta.access` (`link` or `accounts`,
+A group records who the owner let open it in `meta.access` (`link` or `accounts`,
 absent if unrecorded), so the owner's card offers "Invite by email" only where the link alone
 does not open the file (`accounts`, and unrecorded, which includes older shared-progress groups) and shows a
-note saying who can join. "Share invite link" opens a panel with the device's share sheet where
+note saying who can join; above it stands the button that opens the group to the link. "Share invite link" opens a panel with the device's share sheet where
 the browser or app has one (`platform/share.ts`), WhatsApp and email links, Copy, and the link
 itself in a field. There is no link to the Drive file's page: it shows the raw JSON.
 
@@ -589,9 +593,14 @@ Google as `login_hint`, so its window closes by itself without the account choos
 scopes (never the token) are kept in `localStorage` so a restart knows groups are allowed. A tap
 and the Reconnect button share one renewal, and after the person closes Google's window, taps
 stop renewing until they press Reconnect. A Groups action tapped at that moment awaits
-`SyncController.renewed()` first, so it runs with the new token instead of failing once. Joining from a link awaits
-`SyncController.caughtUp()`, a sync that began after the tap, so a membership saved on the person's other device is found
-and kept instead of joining a second time. A renewal that was waiting on Google when Disconnect
+`SyncController.renewed()` first, so it runs with the new token instead of failing once. Joining from a link
+(`JoinPanel.tsx`) takes one press: `connect` or `renewed`, then `requestGroupAccess` if it is missing, then `peek`, with the Picker
+when Drive answers 404, then `joinGroup`. Beside the Picker runs
+`SyncController.caughtUp()`, a sync that began after the tap and is awaited before joining, so a membership saved on the
+person's other device is found
+and kept instead of joining a second time. A second press is asked for only when the group approves its members, or when
+one of the person's own tracks already follows its plan. The Picker does not say whether it was closed or had no file to
+show, so the panel then answers both: the file may not be open to this account (`accountEmail`), or press Join again. A renewal that was waiting on Google when Disconnect
 was pressed signs out again instead of reconnecting. Google's sign-in script is loaded at startup when Drive
 is connected, so the gesture is not lost waiting for it. The Google adapters are built in
 `googleRemote()` and passed to `SyncController` as a `Remote`; tests pass in-memory ones.
