@@ -478,6 +478,16 @@ A reminder rule may carry `days` (0 = Sunday); `planReminders` skips the rule on
 | `WebNotifier` | false | 2 | One timer per notification while the page is open |
 | native (Capacitor) | true | 90, at most 400 reminders | `@capacitor/local-notifications`; the id is a hash of the whole reminder, so only changed ones are set again |
 
+The native notifier sets every alarm again on the first plan after the app starts, and again when the exact-alarm
+permission changes: the plugin's `getPending` reads its own stored list, which keeps reminders whose alarm Android has
+dropped. It asks for exact alarms only while Android allows them (`exactTiming`). Asking without the permission
+opens a system screen and holds the call until the person returns from it, and all later plans with it; without
+the permission alarms are inexact and may come late. `WebNotifier` shows a reminder whose time passed while the browser held its timer back.
+
+`ReminderStatus` (Settings, "Reminders on this device") shows the permission, the next reminder within 14 days
+(`plannedReminders` in `reminderPlan.ts`, the same plan the notifier gets), the exact-time warning with a button to
+the system's screen, a trial reminder after a minute (`sendTest`), and what to check when none arrive.
+
 ## The tab bar and its sections (`App.tsx`, `ScreenSwitch.tsx`)
 
 The bar has three sections: Calendar; My study, which holds the Tracks and Progress screens; and Together, which holds

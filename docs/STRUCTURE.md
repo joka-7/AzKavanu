@@ -384,6 +384,7 @@ AzKavanu/
 │       │   │   ├── ProgressView.tsx
 │       │   │   ├── ReminderOrCalendar.tsx
 │       │   │   ├── ReminderPanel.tsx
+│       │   │   ├── ReminderStatus.tsx
 │       │   │   ├── SealKeyBackup.tsx
 │       │   │   ├── SettingsView.tsx              # Language, Drive connection, reminders, export and reset
 │       │   │   ├── Sheet.tsx
@@ -423,6 +424,7 @@ AzKavanu/
 │       │   ├── presets.ts                        # Catalogue of track presets shown when adding a track
 │       │   ├── readJsonFile.ts
 │       │   ├── reminderLead.ts
+│       │   ├── reminderPlan.ts
 │       │   ├── services.ts                       # Composition root: local store, repository, SyncController, reminder replanning
 │       │   ├── styles.css
 │       │   ├── theme.ts
@@ -457,6 +459,7 @@ AzKavanu/
 │       │   │   ├── ProgressView.test.tsx
 │       │   │   ├── ReminderOrCalendar.test.tsx
 │       │   │   ├── ReminderPanel.test.tsx
+│       │   │   ├── ReminderStatus.test.tsx
 │       │   │   ├── SealKeyBackup.test.tsx
 │       │   │   ├── SettingsView.test.tsx
 │       │   │   ├── Sheet.test.tsx

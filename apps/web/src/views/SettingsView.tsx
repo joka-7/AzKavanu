@@ -11,11 +11,12 @@ import { intlFor, type Locale } from '../i18n';
 import { ANDROID_APP_URL, isAndroidBrowser } from '../platform/androidApp';
 import { aiKeyCount, loadAiConfig } from '../platform/ai';
 import { useInstallState } from '../platform/install';
-import { isNative, type NotifPermission } from '../platform/notifications';
+import { isNative } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
 import { chosenTheme, setTheme, type Theme } from '../theme';
 import { Icon } from './Icon';
 import { AiSettings } from './AiSettings';
+import { ReminderStatus } from './ReminderStatus';
 import { clearAi } from '../platform/aiStore';
 import { PathImport } from './PathImport';
 import { SigningKeyLock } from './SigningKeyLock';
@@ -49,7 +50,7 @@ const APP_LINKS: readonly AppLink[] = [
 export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
   const confirm = useConfirm();
   const repo = useRepo();
-  const { sync, notifier, replanReminders } = useServices();
+  const { sync } = useServices();
   const status = useSyncStatus();
   const { locale, t } = useLocale();
   const installState = useInstallState();
@@ -57,13 +58,9 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
   const [aiKeys, setAiKeys] = useState(() => aiKeyCount(loadAiConfig()));
   const [explained, setExplained] = useState(false);
   const [theme, setThemeShown] = useState(chosenTheme);
-  const [permission, setPermission] = useState<NotifPermission>('default');
   useEffect(() => {
     if (!sync.connected) sync.prepareSignIn();
   }, [sync]);
-  useEffect(() => {
-    void notifier.permission().then(setPermission);
-  }, [notifier]);
 
   const message = (() => {
     switch (status.state) {
@@ -134,12 +131,6 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
     location.reload();
   };
 
-  const notifText = {
-    granted: notifier.background ? t.notifGrantedNative : t.notifGranted,
-    default: notifier.background ? t.notifDefaultNative : t.notifDefault,
-    denied: notifier.background ? t.notifDeniedNative : t.notifDenied,
-    unsupported: t.notifUnsupported,
-  }[permission];
 
   /** One choice between a few values, under its words. */
   const choice = <T extends string>(label: string, options: readonly (readonly [T, string])[], chosen: T, onChoose: (value: T) => void, langs = false) => (
@@ -215,20 +206,7 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
         <h2 className="settings-group">{t.notifications}</h2>
         <div className="settings-card">
           <div className="settings-block">
-            <p>{notifText}</p>
-            {permission === 'default' && (
-              <button
-                className="btn primary"
-                onClick={() => {
-                  void notifier.requestPermission().then((granted) => {
-                    setPermission(granted);
-                    replanReminders();
-                  });
-                }}
-              >
-                {t.notifEnable}
-              </button>
-            )}
+            <ReminderStatus />
           </div>
           {toggle(t.quietRestDays, repo.setting('quietOnRestDays', false), (on) => void repo.setSetting('quietOnRestDays', on), t.quietRestDaysHint)}
         </div>

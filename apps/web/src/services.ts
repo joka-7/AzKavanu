@@ -6,14 +6,12 @@ import {
   WebCryptoSealer,
   WebCryptoSigner,
   defaultsForLanguage,
-  planReminders,
   toISODate,
   type DrivePort,
   type LocalStorePort,
   type SyncReport,
 } from '@kavanu/core';
-import { meetingNotifications } from './meetingReminders';
-import { pinDeviceLocale, deviceLocale } from './deviceLanguage';
+import { pinDeviceLocale } from './deviceLanguage';
 import { AuthRequiredError, GoogleAuth, type AccessTokenSource } from './platform/googleAuth';
 import { GoogleDrive } from './platform/googleDrive';
 import { GoogleGroupFiles } from './platform/googleGroupFiles';
@@ -21,6 +19,7 @@ import { openLocalStore } from './platform/idbStore';
 import { prefs } from './platform/prefs';
 import { NativeGoogleAuth } from './platform/nativeGoogleAuth';
 import { createNotifier, isNative, type Notifier } from './platform/notifications';
+import { plannedReminders } from './reminderPlan';
 
 export type SyncStatus =
   | { state: 'unconfigured' }
@@ -465,17 +464,7 @@ export async function createServices(): Promise<Services> {
     // Coalesce bursts of changes into one pass over the OS scheduler.
     clearTimeout(replanTimer);
     replanTimer = window.setTimeout(() => {
-      const now = new Date();
-      void notifier.reconcile(
-        [
-          ...planReminders(repo.tracks(), repo.context, now, {
-            windowDays: notifier.windowDays,
-            locale: deviceLocale(repo),
-            quietOnRestDays: repo.setting('quietOnRestDays', false),
-          }),
-          ...meetingNotifications(repo, sync.groups?.groups() ?? [], now, notifier.windowDays),
-        ].sort((x, y) => x.fireAt - y.fireAt),
-      );
+      void notifier.reconcile(plannedReminders(repo, sync.groups?.groups() ?? [], new Date(), notifier.windowDays));
     }, 250);
   };
   repo.subscribe(replanReminders);

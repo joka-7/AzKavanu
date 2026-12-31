@@ -16,7 +16,7 @@ async function saveReminder(before: NotifPermission, answer: NotifPermission) {
       calls.asked++;
       return answer;
     },
-    reconcile: async () => {},
+    reconcile: async () => {}, exactTiming: async () => true, allowExactTiming: async () => true, sendTest: async () => {},
   };
   const services = await testServices({ notifier, replanReminders: () => { calls.replanned++; } });
   const track = await services.repo.saveTrack({ title: 'Daf Yomi', color: '#27408b', schedule: { kind: 'fixedCycle', cycle: 'dafYomi' }, link: { provider: 'builtin' }, reminders: [], archived: false });
