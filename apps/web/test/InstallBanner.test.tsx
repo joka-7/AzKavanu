@@ -20,11 +20,19 @@ describe('InstallBanner', () => {
     localStorage.clear();
   });
 
-  it('tells a phone how to install the app, and stays away once dismissed', async () => {
+  it('offers an install button, which says where the menu item is when the browser cannot install itself', async () => {
+    onTouchScreen(true);
+    await renderBanner();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+
+    expect(screen.getByRole('status').textContent).toMatch(/Open its menu/);
+  });
+
+  it('shows on a phone, and stays away once dismissed', async () => {
     onTouchScreen(true);
     await renderBanner();
     expect(screen.getByText('Use Az Kavanu as an app on this phone')).toBeTruthy();
-    expect(screen.getByText(/Open the browser menu/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByText('Use Az Kavanu as an app on this phone')).toBeNull();

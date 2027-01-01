@@ -10,7 +10,8 @@ import { useShowHebrewDates } from '../hebrewDate';
 import { intlFor, type Locale } from '../i18n';
 import { ANDROID_APP_URL, isAndroidBrowser } from '../platform/androidApp';
 import { aiKeyCount, loadAiConfig } from '../platform/ai';
-import { isPhone, useInstallState } from '../platform/install';
+import { useInstallState } from '../platform/install';
+import { InstallButton } from '../InstallButton';
 import { isNative } from '../platform/notifications';
 import { POPUP_BLOCKED } from '../services';
 import { chosenTheme, setTheme, type Theme } from '../theme';
@@ -168,14 +169,9 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
             <div className="settings-block">
               {installState.kind === 'installed' && <p>{t.installedNote}</p>}
               {installState.kind === 'manual' && <p>{t.installManual}</p>}
-              {installState.kind === 'unavailable' && <p className="muted small">{isPhone() ? t.installUnavailable : t.installUnavailableDesktop}</p>}
-              {(installState.kind === 'promptable' || isAndroidBrowser()) && (
+              {(installState.kind === 'promptable' || installState.kind === 'unavailable' || isAndroidBrowser()) && (
                 <div className="actions">
-                  {installState.kind === 'promptable' && (
-                    <button className="btn primary" onClick={() => void installState.install()}>
-                      {t.installApp}
-                    </button>
-                  )}
+                  {(installState.kind === 'promptable' || installState.kind === 'unavailable') && <InstallButton install={installState} />}
                   {isAndroidBrowser() && (
                     <a className="btn" href={ANDROID_APP_URL}>
                       {t.androidApp}

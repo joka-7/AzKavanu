@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocale } from './context';
+import { InstallButton } from './InstallButton';
 import { isPhone, useInstallState } from './platform/install';
 import { prefs } from './platform/prefs';
 import { isNative } from './platform/notifications';
@@ -25,14 +26,9 @@ export function InstallBanner() {
       <span className="small">
         <strong>{t.installBannerTitle}</strong>
         {install.kind === 'manual' && ` ${t.installManual}`}
-        {install.kind === 'unavailable' && ` ${t.installMenuShort}`}
       </span>
       <span className="actions tight">
-        {install.kind === 'promptable' && (
-          <button className="btn primary" onClick={() => void install.install()}>
-            {t.installApp}
-          </button>
-        )}
+        {install.kind !== 'manual' && <InstallButton install={install} />}
         <button className="btn" onClick={dismiss}>
           {t.notNow}
         </button>
