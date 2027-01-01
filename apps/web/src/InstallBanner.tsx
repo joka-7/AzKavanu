@@ -25,10 +25,9 @@ export function InstallBanner() {
     <aside className="done-note" aria-label={t.installBannerTitle}>
       <span className="small">
         <strong>{t.installBannerTitle}</strong>
-        {install.kind === 'manual' && ` ${t.installManual}`}
       </span>
       <span className="actions tight">
-        {install.kind !== 'manual' && <InstallButton install={install} />}
+        <InstallButton install={install} />
         <button className="btn" onClick={dismiss}>
           {t.notNow}
         </button>

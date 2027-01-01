@@ -168,15 +168,12 @@ export function SettingsView({ onOpenIntro }: { onOpenIntro: () => void }) {
           {!isNative && (
             <div className="settings-block">
               {installState.kind === 'installed' && <p>{t.installedNote}</p>}
-              {installState.kind === 'manual' && <p>{t.installManual}</p>}
-              {(installState.kind === 'promptable' || installState.kind === 'unavailable' || isAndroidBrowser()) && (
+              {installState.kind !== 'installed' && <InstallButton install={installState} row />}
+              {isAndroidBrowser() && (
                 <div className="actions">
-                  {(installState.kind === 'promptable' || installState.kind === 'unavailable') && <InstallButton install={installState} />}
-                  {isAndroidBrowser() && (
-                    <a className="btn" href={ANDROID_APP_URL}>
-                      {t.androidApp}
-                    </a>
-                  )}
+                  <a className="btn" href={ANDROID_APP_URL}>
+                    {t.androidApp}
+                  </a>
                 </div>
               )}
               {isAndroidBrowser() && <p className="muted small settings-explain">{t.androidAppHint}</p>}

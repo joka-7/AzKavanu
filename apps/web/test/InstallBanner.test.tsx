@@ -29,6 +29,13 @@ describe('InstallBanner', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Open its menu/);
   });
 
+  it('says how to install only after the button was pressed and could not', async () => {
+    onTouchScreen(true);
+    await renderBanner();
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('shows on a phone, and stays away once dismissed', async () => {
     onTouchScreen(true);
     await renderBanner();

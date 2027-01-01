@@ -622,6 +622,10 @@ label.field:has(> :required) > span::after { content: ' *'; color: var(--danger)
 .tab { border-radius: 0; position: relative; max-width: none; background: none; }
 .tab[aria-current='page'] { background: none; color: var(--accent); }
 .tab[aria-current='page']::before { content: ''; position: absolute; top: -7px; inset-inline: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+.install-row { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.install-row svg { flex: none; color: var(--accent); }
+.install-row span { flex: 1; }
+.install-row b { flex: none; padding: .5rem .8rem; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-size: .92rem; }
 @media (min-width: 900px) {
   .tabs { padding-inline: max(8px, calc((100% - 420px) / 2)); }
 }
