@@ -1,72 +1,33 @@
-fr-light-1-calendar: fits
-en-light-1-calendar: fits
-en-dark-1-calendar: fits
-he-dark-1-calendar: fits
-fr-dark-1-calendar: fits
-he-light-1-calendar: fits
-fr-light-2-tracks: fits
-fr-dark-2-tracks: fits
-en-light-2-tracks: fits
-en-dark-2-tracks: fits
-he-dark-2-tracks: fits
-he-light-2-tracks: fits
-fr-light-3-add: fits
-fr-dark-3-add: fits
-en-dark-3-add: fits
-he-dark-3-add: fits
-en-light-3-add: fits
-he-light-3-add: fits
-fr-light-4-form: fits
-fr-dark-4-form: fits
-en-dark-4-form: fits
-he-dark-4-form: fits
-he-light-4-form: fits
-en-light-4-form: fits
-fr-light-5-meeting: fits
-en-dark-5-meeting: fits
-he-light-5-meeting: fits
-he-dark-5-meeting: fits
-fr-dark-5-meeting: fits
-en-light-5-meeting: fits
-he-light-6-settings: fits
-fr-light-6-settings: fits
-en-dark-6-settings: fits
-he-dark-6-settings: fits
-he-light: notice after it was answered: 0; notification questions: 0
-fr-dark-6-settings: fits
-en-light-6-settings: fits
-fr-light: notice after it was answered: 0; notification questions: 0
-he-narrow-1-calendar: fits
-he-dark: notice after it was answered: 0; notification questions: 0
-en-dark: notice after it was answered: 0; notification questions: 0
-en-light: notice after it was answered: 0; notification questions: 0
-fr-dark: notice after it was answered: 0; notification questions: 0
-fr-narrow-1-calendar: fits
-en-narrow-1-calendar: fits
-he-narrow-2-tracks: fits
+fr-dark: notices on the board: 0
+fr-dark-board: fits
+he-light: notices on the board: 0
+he-light-board: fits
+he-dark: notices on the board: 0
+en-light: notices on the board: 0
+en-light-board: fits
+he-dark-board: fits
+en-dark: notices on the board: 0
+en-dark-board: fits
+fr-light: notices on the board: 0
+fr-light-board: fits
+he-light-tracks: fits
+fr-dark-tracks: fits
+he-dark-tracks: fits
+en-light-tracks: fits
+en-dark-tracks: fits
+fr-light-tracks: fits
 HOURS on the card: הוספה ליומן · 07:00, 14:00, 20:00
 HOURS פתיחה ביומן גוגל · 07:00 -> 20270102T070000/20270102T073000 RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,SA
 HOURS פתיחה ביומן גוגל · 14:00 -> 20270101T140000/20270101T143000 RRULE:FREQ=WEEKLY;BYDAY=FR
 HOURS פתיחה ביומן גוגל · 20:00 -> 20270102T200000/20270102T203000 RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,SA
 hours-add: fits
-he-narrow-3-add: fits
-new-form: fits
-he-narrow-4-form: fits
-fr-narrow-2-tracks: fits
-new-saved: fits
-en-narrow-2-tracks: fits
-fr-narrow-3-add: fits
-en-narrow-3-add: fits
-fr-narrow-4-form: fits
-he-narrow-5-meeting: fits
-en-narrow-4-form: fits
-fr-narrow-5-meeting: fits
-he-narrow-6-settings: fits
-en-narrow-5-meeting: fits
-he-narrow: notice after it was answered: 0; notification questions: 0
-NEW TRACK reminders: []
+he-narrow: notices on the board: 0
+he-narrow-board: fits
+fr-narrow: notices on the board: 0
+fr-narrow-board: fits
+en-narrow: notices on the board: 0
+en-narrow-board: fits
+he-narrow-tracks: fits
+fr-narrow-tracks: fits
+en-narrow-tracks: fits
 SAVED reminders in Drive are the same after an edit in the browser
-fr-narrow-6-settings: fits
-en-narrow-6-settings: fits
-fr-narrow: notice after it was answered: 0; notification questions: 0
-en-narrow: notice after it was answered: 0; notification questions: 0
