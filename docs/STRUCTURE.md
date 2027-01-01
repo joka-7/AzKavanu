@@ -399,7 +399,6 @@ AzKavanu/
 │       │   ├── App.tsx                           # App shell: tabs for tracks, calendar, groups and settings
 │       │   ├── AppUpdateNotice.tsx
 │       │   ├── BackupNotice.tsx
-│       │   ├── CalendarMoveNotice.tsx
 │       │   ├── InstallBanner.tsx                 # On a phone without the web app installed: how to install it
 │       │   ├── Introduction.tsx
 │       │   ├── ScreenSwitch.tsx
@@ -476,7 +475,6 @@ AzKavanu/
 │       │   ├── App.test.tsx
 │       │   ├── AppUpdateNotice.test.tsx
 │       │   ├── BackupNotice.test.tsx
-│       │   ├── CalendarMoveNotice.test.tsx
 │       │   ├── InstallBanner.test.tsx
 │       │   ├── Introduction.test.tsx
 │       │   ├── StartupError.test.tsx
