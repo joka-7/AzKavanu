@@ -500,7 +500,7 @@ screen offers the calendar in place of a reminder (`ReminderOrCalendar`, the tra
 nothing is scheduled. Reminders saved on Android, or in a browser before this, stay in the synced data: a track edited
 in a browser keeps its rules as they are (`keptReminders` in `TracksView.tsx`), except that the ones tied to the start of the
 study follow it when it moves. `savedHours.ts` turns them into the hours of the calendar event, one event per distinct
-hour, and `CalendarMoveNotice` says once per device that they wait to be added.
+hour.
 
 On Android, `ensurePermission(notifier)` asks for notification permission if it was
 never asked; `ReminderPanel` and the track form call it on save, and the panel says so when a saved
